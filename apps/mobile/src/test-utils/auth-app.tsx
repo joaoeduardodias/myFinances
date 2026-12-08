@@ -113,6 +113,7 @@ const tabRoutes = {
 
 type AppResult = Awaited<ReturnType<typeof renderRouter>> & {
   session: MobileSession
+  queryClient: QueryClient
 }
 
 function renderApp(
@@ -148,7 +149,7 @@ function renderApp(
   return renderRouter(
     { _layout: TestRoot, ...authRoutes, ...routes },
     { initialUrl },
-  ).then((result) => Object.assign(result, { session }))
+  ).then((result) => Object.assign(result, { session, queryClient }))
 }
 
 /** The real app shell (provider + gated stack) with a stub for the signed-in home. */

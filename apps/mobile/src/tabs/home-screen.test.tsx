@@ -1,4 +1,4 @@
-import { fireEvent } from '@testing-library/react-native'
+import { act, fireEvent } from '@testing-library/react-native'
 import { screen } from 'expo-router/testing-library'
 import { REFRESH_TOKEN_KEY } from '@/auth/session'
 import {
@@ -96,5 +96,18 @@ describe('Home tab', () => {
     expect(
       await screen.findByText('Nenhuma conta conectada ainda.'),
     ).toBeOnTheScreen()
+  })
+  it('forgets the cached data when the API ends the session', async () => {
+    const stub = withFetch((path) =>
+      handle(path, () => jsonResponse(200, dashboard)),
+    )
+    const app = await renderTabsApp(signedInStore())
+    expect(await screen.findByText('Nubank')).toBeOnTheScreen()
+
+    stub.setHandler(() => jsonResponse(401, { message: 'Sessão expirada.' }))
+    await act(() => app.queryClient.refetchQueries({ queryKey: ['dashboard'] }))
+
+    expect(await screen.findByLabelText('E-mail')).toBeOnTheScreen()
+    expect(app.queryClient.getQueryCache().getAll()).toEqual([])
   })
 })

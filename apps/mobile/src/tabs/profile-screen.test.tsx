@@ -16,7 +16,8 @@ function handle(path: string) {
   if (path.endsWith('/mobile/sessions/refresh')) {
     return jsonResponse(201, { token: 'access', refreshToken: 'refresh-2' })
   }
-  if (path.endsWith('/mobile/sessions/logout')) return new Response(null, { status: 204 })
+  if (path.endsWith('/mobile/sessions/logout'))
+    return new Response(null, { status: 204 })
   return jsonResponse(200, { banks: { totalCents: 0, groups: [] } })
 }
 
@@ -46,5 +47,20 @@ describe('Profile tab', () => {
     expect(
       stub.calls.some((c) => c.path.endsWith('/mobile/sessions/logout')),
     ).toBe(true)
+  })
+  it('forgets the cached data of the user who signed out', async () => {
+    withFetch(handle)
+    const { store } = createMemoryStore({ [REFRESH_TOKEN_KEY]: 'refresh-1' })
+    const app = await renderTabsApp(store, '/')
+    expect(
+      await screen.findByText('Nenhuma conta conectada ainda.'),
+    ).toBeOnTheScreen()
+    expect(app.queryClient.getQueryData(['dashboard'])).toBeDefined()
+
+    await fireEvent.press(screen.getByRole('button', { name: /^Perfil/ }))
+    await fireEvent.press(await screen.findByRole('button', { name: 'Sair' }))
+
+    expect(await screen.findByLabelText('E-mail')).toBeOnTheScreen()
+    expect(app.queryClient.getQueryCache().getAll()).toEqual([])
   })
 })

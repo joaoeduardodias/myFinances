@@ -1,4 +1,5 @@
 import type { MobileSessionTokens } from '@myfinances/core/http/mobile-auth'
+import { useQueryClient } from '@tanstack/react-query'
 import {
   createContext,
   type ReactNode,
@@ -34,6 +35,7 @@ interface AuthProviderProps {
 export function AuthProvider({ session, children }: AuthProviderProps) {
   const [status, setStatus] = useState<AuthStatus>('restoring')
   const [restoreAttempt, setRestoreAttempt] = useState(0)
+  const queryClient = useQueryClient()
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: restoreAttempt re-runs the restore on retry
   useEffect(() => {
@@ -53,7 +55,15 @@ export function AuthProvider({ session, children }: AuthProviderProps) {
     }
   }, [session, restoreAttempt])
 
-  useEffect(() => session.onEnd(() => setStatus('signedOut')), [session])
+  // O cache é do usuário que saiu: o próximo a entrar não pode vê-lo.
+  useEffect(
+    () =>
+      session.onEnd(() => {
+        queryClient.clear()
+        setStatus('signedOut')
+      }),
+    [session, queryClient],
+  )
 
   const signIn = useCallback(
     async (tokens: MobileSessionTokens) => {
@@ -65,8 +75,9 @@ export function AuthProvider({ session, children }: AuthProviderProps) {
 
   const signOut = useCallback(async () => {
     await session.end()
+    queryClient.clear()
     setStatus('signedOut')
-  }, [session])
+  }, [session, queryClient])
 
   const retry = useCallback(() => setRestoreAttempt((n) => n + 1), [])
 
