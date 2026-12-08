@@ -57,18 +57,21 @@ Para os tokens, três jeitos de manter claro/escuro em sincronia entre web e app
 | fundo | #FAF8FF | #0E1626 |
 | cartão | #FFFFFF | #162033 |
 | inset (chips, campos, bolha da IA) | #F2F3FF | #1D2940 |
-| elevado (folhas, menus) | #E2E7FF | #26334D |
+| elevado (folhas, menus) | #FFFFFF | #26334D |
 | tinta | #131B2E | #E7ECF5 |
 | tinta 2 | #3E4943 | #B4BFD1 |
-| apagado | #6E7A73 | #8391A8 |
+| apagado | #68726B | #8F9CB0 |
 | ação (texto/ícone) | #047857 | #4CC79A |
 | botão principal / texto dele | #047857 / #FFFFFF | #3DBE8F / #04261A |
-| gradiente IA | #065F46 → #0D9488 | #064E3B → #0F766E |
-| entrada | #059669 | #4CC79A |
+| gradiente IA | #065F46 → #0C857A | #064E3B → #0F766E |
+| entrada | #05875F | #4CC79A |
 | saída | #DC2626 | #FF8A80 |
-| atenção | #D97706 | #F2B856 |
+| atenção | #B36205 | #F2B856 |
 | Open Finance | #2563EB | #7AA7FF |
 | borda fina | rgba(15,23,42,0.06) | rgba(226,232,240,0.08) |
+| borda de campo | #849A8B | #536A99 |
+
+Valores ajustados para passar nos testes de contraste (`packages/tokens/src/themes.test.ts`); a origem de cada ajuste está comentada em `packages/tokens/src/themes.ts`.
 
 - Fundos tingidos de entrada/saída/atenção/Open Finance: a cor a 12–14%.
 - Raios (8/12/16/24/pílula), espaçamentos (4/8/16/24/32, margem 20), tipografia (Plus Jakarta Sans para títulos, corpo e valores; Inter para rótulos e números pequenos; escala do design system: 36/30/26/20/17/16/14/13 e rótulos 14/12/11).
