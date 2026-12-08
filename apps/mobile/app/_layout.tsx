@@ -1,9 +1,11 @@
 import '../global.css'
 import { useFonts } from 'expo-font'
-import { Stack } from 'expo-router'
 import * as SplashScreen from 'expo-splash-screen'
 import { StatusBar } from 'expo-status-bar'
 import { useEffect } from 'react'
+import { AuthProvider } from '@/auth/auth-provider'
+import { SessionStack } from '@/auth/session-stack'
+import { session } from '@/http/api'
 import { fontAssets } from '@/theme/fonts'
 import { ThemeProvider, useTheme } from '@/theme/theme-provider'
 
@@ -16,7 +18,9 @@ function ThemedStack() {
   return (
     <>
       <StatusBar style={resolved === 'dark' ? 'light' : 'dark'} />
-      <Stack screenOptions={{ headerShown: false }} />
+      <AuthProvider session={session}>
+        <SessionStack />
+      </AuthProvider>
     </>
   )
 }
