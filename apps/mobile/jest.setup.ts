@@ -10,3 +10,6 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 // primitives the app renders so tests exercise the real styling runtime.
 cssInterop(View, { className: 'style' })
 cssInterop(Text, { className: 'style' })
+
+// `src/http/api.ts` fails early without the API URL, as the app does.
+process.env.EXPO_PUBLIC_API_URL = 'http://api.test'

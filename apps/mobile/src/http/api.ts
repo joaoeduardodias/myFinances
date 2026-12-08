@@ -2,11 +2,10 @@ import { configureApi, createApiClient } from '@myfinances/core/http/client'
 import * as SecureStore from 'expo-secure-store'
 
 import { createMobileSession, type KeyValueStore } from '@/auth/session'
+import { readApiUrl } from './api-url'
 
-// Sem barra no fim: a renovação monta a URL à mão, fora do `prefixUrl` do ky.
-const API_URL = (
-  process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:3333'
-).replace(/\/+$/, '')
+// Expo inlines `EXPO_PUBLIC_*` only for this literal `process.env.NAME` access.
+const API_URL = readApiUrl(process.env.EXPO_PUBLIC_API_URL)
 
 const secureStore: KeyValueStore = {
   get: (key) => SecureStore.getItemAsync(key),
