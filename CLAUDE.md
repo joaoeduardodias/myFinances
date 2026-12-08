@@ -11,7 +11,9 @@ Monorepo pnpm + Turborepo: `apps/api` (Fastify + Prisma) e `apps/web` (Vite + Re
 - Webhook da Pluggy: `pnpm --filter @myfinances/api pluggy:webhook <https-url>`.
 - Cadastrar o número do WhatsApp: `pnpm --filter @myfinances/api whatsapp:link <email> <telefone>`. Estado e pendências da Meta em `docs/whatsapp-setup.md`.
 - App nativo (`apps/mobile`, Expo SDK 58): `pnpm --filter mobile dev` e `pnpm --filter mobile test`. Para abrir no celular, copie `.env.example` para `.env` e ponha `EXPO_PUBLIC_API_URL=http://<IP do PC>:3333` (mesmo Wi-Fi); no WSL/Windows libere a porta 3333 (e a 8081 do Metro) no firewall e encaminhe-as ao WSL.
-- Mobile: NativeWind 4 com Tailwind 3 (a web fica no Tailwind 4); Metro monorepo com `watchFolders`/`nodeModulesPaths` explícitos, sem linker hoisted (`.npmrc` intacto, então `react-native-css-interop`, `babel-preset-expo` e `@babel/plugin-transform-react-jsx` são deps diretas). Telas e testes ficam em `apps/mobile/src/`; `app/` só tem rotas que reexportam (todo arquivo em `app/` vira rota). RNTL 14: `render` e `fireEvent` são async.
+- Mobile, estilo: NativeWind 4 com Tailwind 3 (a web fica no Tailwind 4).
+- Mobile, Metro: monorepo com `watchFolders`/`nodeModulesPaths` explícitos, sem linker hoisted (`.npmrc` intacto, então `react-native-css-interop`, `babel-preset-expo` e `@babel/plugin-transform-react-jsx` são deps diretas).
+- Mobile, código e testes: telas e testes ficam em `apps/mobile/src/`; `app/` só tem rotas que reexportam (todo arquivo em `app/` vira rota). RNTL 14: `render` e `fireEvent` são async.
 - Portas: API 3333, web 5173, Postgres 127.0.0.1:5435 (bancos `myfinances` e `myfinances_test`).
 - psql no banco de dev: `docker exec myfinances-pg-1 sh -c "psql -U \$POSTGRES_USER -d myfinances"`.
 - Testes da API: `resetPrismaMocks` zera também o `$transaction`; teste de código com transação interativa precisa religar `mockImplementation((cb) => cb(prismaMock))`.
