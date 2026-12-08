@@ -26,7 +26,6 @@ export function TextField({ label, error, ...inputProps }: TextFieldProps) {
         {...inputProps}
         accessibilityLabel={label}
         accessibilityHint={error}
-        aria-invalid={error ? true : undefined}
         className={`min-h-12 rounded-lg border bg-card px-3 font-label text-base text-foreground ${error ? 'border-destructive' : 'border-input'}`}
       />
       {error ? (

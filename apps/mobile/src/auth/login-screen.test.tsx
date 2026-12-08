@@ -72,6 +72,20 @@ describe('LoginScreen', () => {
     expect(calls).toHaveLength(0)
   })
 
+  it('exposes the field error through the input hint', async () => {
+    withFetch(() => jsonResponse(500, {}))
+    const { store } = createMemoryStore()
+    await renderAuthApp(store)
+
+    await fillAndSubmit('not-an-email', 'secret')
+
+    await screen.findByText('Informe um e-mail válido.')
+    const emailInput = screen.getByLabelText('E-mail')
+    expect(emailInput.props.accessibilityHint).toBe('Informe um e-mail válido.')
+    // `aria-invalid` has no effect on React Native.
+    expect(emailInput.props['aria-invalid']).toBeUndefined()
+  })
+
   it('disables the button while signing in', async () => {
     // The API answers only after the test looked at the screen mid-request:
     // awaiting the press would wait for the whole submit to finish.
