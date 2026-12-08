@@ -8,9 +8,11 @@ import { emailSchema } from '@/utils/email'
 
 import { loginRateLimit } from '../../middlewares/rate-limit'
 import { BadRequestError } from '../_errors/bad-request-error'
-import { prismaUserSessionStore } from './prisma-user-session-store'
-import { setSessionCookie } from './session-cookie'
-import { createUserSessionService } from './user-session-service'
+import {
+  issuedSessionResponseSchema,
+  issueUserSession,
+  sessionClientSchema,
+} from './issue-user-session'
 
 export async function authenticateWithPassword(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().post(
@@ -28,16 +30,15 @@ export async function authenticateWithPassword(app: FastifyInstance) {
           // e recusaria antes do `compare` — o que também é um oráculo de
           // qual formato de senha a conta usa.
           password: z.string().min(1, 'Informe a senha.'),
+          client: sessionClientSchema,
         }),
         response: {
-          201: z.object({
-            token: z.string(),
-          }),
+          201: issuedSessionResponseSchema,
         },
       },
     },
     async (request, reply) => {
-      const { email, password } = request.body
+      const { email, password, client } = request.body
       const userFromEmail = await prisma.user.findUnique({
         where: {
           email,
@@ -54,27 +55,8 @@ export async function authenticateWithPassword(app: FastifyInstance) {
         throw new BadRequestError('E-mail ou senha incorretos.')
       }
 
-      const sessionService = createUserSessionService(prismaUserSessionStore)
-      const issuedSession = await sessionService.create({
-        userId: userFromEmail.id,
-      })
-      const token = await reply.jwtSign(
-        {
-          sub: userFromEmail.id,
-        },
-        {
-          sign: {
-            expiresIn: '15m',
-          },
-        },
-      )
-
-      setSessionCookie(
-        reply,
-        issuedSession.refreshToken,
-        issuedSession.session.expiresAt,
-      )
-      return reply.status(201).send({ token })
+      const session = await issueUserSession(reply, userFromEmail.id, client)
+      return reply.status(201).send(session)
     },
   )
 }

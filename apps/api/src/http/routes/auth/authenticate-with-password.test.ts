@@ -109,6 +109,61 @@ describe('POST /sessions/password', () => {
     })
   })
 
+  describe('session client', () => {
+    async function login(payload: Record<string, unknown>) {
+      prismaMock.user.findUnique.mockResolvedValue({
+        id: 'user-1',
+        email: 'a@b.com',
+        passwordHash: await bcrypt.hash('correct-password', 6),
+      })
+      prismaMock.userSession.create.mockResolvedValue({
+        id: 'session-1',
+        userId: 'user-1',
+        refreshTokenHash: 'hash',
+        expiresAt: new Date('2026-11-01T00:00:00.000Z'),
+        revokedAt: null,
+      })
+      const app = await buildTestApp(authenticateWithPassword)
+      return app.inject({
+        method: 'POST',
+        url: '/sessions/password',
+        payload: { email: 'a@b.com', password: 'correct-password', ...payload },
+      })
+    }
+
+    it('returns the refresh token in the body and sets no cookie for mobile clients', async () => {
+      const response = await login({ client: 'mobile' })
+
+      expect(response.statusCode).toBe(201)
+      expect(response.json()).toEqual({
+        token: expect.any(String),
+        refreshToken: expect.any(String),
+      })
+      expect(response.json().refreshToken.length).toBeGreaterThan(0)
+      expect(response.headers['set-cookie']).toBeUndefined()
+    })
+
+    it.each([
+      ['absent', {}],
+      ['web', { client: 'web' }],
+    ])('keeps the refresh token out of the body for web clients (client %s)', async (_label, payload) => {
+      const response = await login(payload)
+
+      expect(response.statusCode).toBe(201)
+      expect(response.json()).toEqual({ token: expect.any(String) })
+      expect(
+        response.cookies.find((cookie) => cookie.name === 'refresh_token'),
+      ).toMatchObject({ value: expect.any(String), httpOnly: true, path: '/sessions' })
+    })
+
+    it('rejects an unknown client with 400', async () => {
+      const response = await login({ client: 'desktop' })
+
+      expect(response.statusCode).toBe(400)
+      expect(prismaMock.userSession.create).not.toHaveBeenCalled()
+    })
+  })
+
   it('returns 400 when body is invalid', async () => {
     const app = await buildTestApp(authenticateWithPassword)
 

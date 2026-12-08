@@ -33,6 +33,8 @@ import { authenticateWithPassword } from './routes/auth/authenticate-with-passwo
 import { createUser } from './routes/auth/create-user'
 import { getProfile } from './routes/auth/get-profile'
 import { logout } from './routes/auth/logout'
+import { mobileLogout } from './routes/auth/mobile-logout'
+import { mobileRefreshSession } from './routes/auth/mobile-refresh-session'
 import { refreshSession } from './routes/auth/refresh-session'
 import { getCards } from './routes/cards/get-cards'
 import { updateCardCycle } from './routes/cards/update-card-cycle'
@@ -162,6 +164,8 @@ app.register(createUser)
 app.register(authenticateWithPassword)
 app.register(refreshSession)
 app.register(logout)
+app.register(mobileRefreshSession)
+app.register(mobileLogout)
 app.register(getProfile)
 app.register(createConnectToken)
 app.register(createConnection)

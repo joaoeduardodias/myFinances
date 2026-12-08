@@ -69,6 +69,51 @@ describe('POST /users', () => {
     expect(data.passwordHash).not.toBe('secret123')
   })
 
+  describe('session client', () => {
+    async function signUp(payload: Record<string, unknown>) {
+      prismaMock.user.findUnique.mockResolvedValueOnce(null)
+      prismaMock.user.create.mockResolvedValue({ id: uuid('user') })
+      prismaMock.userSession.create.mockResolvedValue({
+        id: uuid('session'),
+        userId: uuid('user'),
+        refreshTokenHash: 'hash',
+        expiresAt: new Date('2026-11-01T00:00:00.000Z'),
+        revokedAt: null,
+      })
+      const app = await buildTestApp(createUser)
+      return app.inject({
+        method: 'POST',
+        url: '/users',
+        payload: { name: 'John', email: 'a@b.com', password: 'secret123', ...payload },
+      })
+    }
+
+    it('returns the refresh token in the body and sets no cookie for mobile clients', async () => {
+      const response = await signUp({ client: 'mobile' })
+
+      expect(response.statusCode).toBe(201)
+      expect(response.json()).toEqual({
+        token: expect.any(String),
+        refreshToken: expect.any(String),
+      })
+      expect(response.json().refreshToken.length).toBeGreaterThan(0)
+      expect(response.headers['set-cookie']).toBeUndefined()
+    })
+
+    it.each([
+      ['absent', {}],
+      ['web', { client: 'web' }],
+    ])('keeps the refresh token out of the body for web clients (client %s)', async (_label, payload) => {
+      const response = await signUp(payload)
+
+      expect(response.statusCode).toBe(201)
+      expect(response.json()).toEqual({ token: expect.any(String) })
+      expect(
+        response.cookies.find((cookie) => cookie.name === 'refresh_token'),
+      ).toMatchObject({ value: expect.any(String), httpOnly: true, path: '/sessions' })
+    })
+  })
+
   it('returns 400 on invalid payload', async () => {
     const app = await buildTestApp(createUser)
     const response = await app.inject({

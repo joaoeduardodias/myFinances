@@ -8,9 +8,11 @@ import { emailSchema } from '@/utils/email'
 
 import { signUpRateLimit } from '../../middlewares/rate-limit'
 import { ConflictError } from '../_errors/conflict-error'
-import { prismaUserSessionStore } from './prisma-user-session-store'
-import { setSessionCookie } from './session-cookie'
-import { createUserSessionService } from './user-session-service'
+import {
+  issuedSessionResponseSchema,
+  issueUserSession,
+  sessionClientSchema,
+} from './issue-user-session'
 
 export async function createUser(app: FastifyInstance) {
   app.withTypeProvider<ZodTypeProvider>().post(
@@ -27,14 +29,15 @@ export async function createUser(app: FastifyInstance) {
           password: z
             .string()
             .min(8, 'A senha deve ter pelo menos 8 caracteres.'),
+          client: sessionClientSchema,
         }),
         response: {
-          201: z.object({ token: z.string() }),
+          201: issuedSessionResponseSchema,
         },
       },
     },
     async (request, reply) => {
-      const { name, email, password } = request.body
+      const { name, email, password, client } = request.body
       const userWithSameEmail = await prisma.user.findUnique({
         where: { email },
       })
@@ -52,18 +55,8 @@ export async function createUser(app: FastifyInstance) {
         },
       })
 
-      const sessionService = createUserSessionService(prismaUserSessionStore)
-      const issuedSession = await sessionService.create({ userId: user.id })
-      const token = await reply.jwtSign(
-        { sub: user.id },
-        { sign: { expiresIn: '15m' } },
-      )
-      setSessionCookie(
-        reply,
-        issuedSession.refreshToken,
-        issuedSession.session.expiresAt,
-      )
-      return reply.status(201).send({ token })
+      const session = await issueUserSession(reply, user.id, client)
+      return reply.status(201).send(session)
     },
   )
 }
