@@ -1,7 +1,6 @@
+import { formatBRL } from '@myfinances/core'
 import { Nfc } from 'lucide-react'
-
 import { BILL_STATUS_LABELS, type Bill, type CardAccount } from '@/http/cards'
-import { formatBRL } from '@/lib/format'
 
 /** Cores aproximadas dos cartões mais comuns, achadas pelo nome; o resto fica grafite. */
 const BRANDS: { match: RegExp; gradient: string }[] = [

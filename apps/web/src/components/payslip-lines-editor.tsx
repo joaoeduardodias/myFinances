@@ -1,19 +1,17 @@
+import { getApiErrorMessage, parseReaisToCents } from '@myfinances/core'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Plus, Trash2 } from 'lucide-react'
 import { useFieldArray, useForm } from 'react-hook-form'
 import { toast } from 'sonner'
 import { z } from 'zod'
-
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { getApiErrorMessage } from '@/http/get-api-error-message'
 import {
   type PayslipLine,
   type PayslipLineKind,
   savePayslipLines,
 } from '@/http/payslips'
-import { parseReaisToCents } from '@/lib/money'
 import { zodResolver } from '@/lib/zod-resolver'
 
 const validAmount = (v: string) => parseReaisToCents(v) !== null

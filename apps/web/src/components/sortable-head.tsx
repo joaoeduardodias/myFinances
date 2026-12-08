@@ -1,7 +1,6 @@
+import type { Sort } from '@myfinances/core'
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react'
-
 import { TableHead } from '@/components/ui/table'
-import type { Sort } from '@/lib/sort'
 
 interface SortableHeadProps<K extends string> {
   column: K

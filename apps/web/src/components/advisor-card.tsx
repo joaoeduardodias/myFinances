@@ -1,6 +1,7 @@
+import type { IsoDate } from '@myfinances/core'
+import { formatDate } from '@myfinances/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { RotateCcw } from 'lucide-react'
-
 import { AdvisorChat } from '@/components/advisor-chat'
 import { AdvisorGoals } from '@/components/advisor-goals'
 import { Button } from '@/components/ui/button'
@@ -13,8 +14,6 @@ import {
 } from '@/components/ui/card'
 import { Separator } from '@/components/ui/separator'
 import { type Advisor, clearAdvisorChat, getAdvisor } from '@/http/advisor'
-import { formatDate } from '@/lib/format'
-import type { IsoDate } from '@/lib/types'
 
 export function AdvisorCard({ today }: { today: IsoDate }) {
   const queryClient = useQueryClient()

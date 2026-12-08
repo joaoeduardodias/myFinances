@@ -1,7 +1,7 @@
+import { type Sort, sortRows, toggleSort } from '@myfinances/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { toast } from 'sonner'
-
 import { NativeSelect } from '@/components/native-select'
 import { SortableHead } from '@/components/sortable-head'
 import { Button } from '@/components/ui/button'
@@ -27,7 +27,6 @@ import {
   type Necessity,
   setCategoryNecessity,
 } from '@/http/analysis'
-import { type Sort, sortRows, toggleSort } from '@/lib/sort'
 
 type Column = 'category'
 

@@ -1,3 +1,4 @@
+import { getApiErrorMessage } from '@myfinances/core'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Upload } from 'lucide-react'
 import { useState } from 'react'
@@ -5,7 +6,6 @@ import { useForm } from 'react-hook-form'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { z } from 'zod'
-
 import { NativeSelect } from '@/components/native-select'
 import { Button } from '@/components/ui/button'
 import {
@@ -19,7 +19,6 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { getApiErrorMessage } from '@/http/get-api-error-message'
 import {
   DuplicatePayslipError,
   PAYSLIP_TYPE_LABELS,

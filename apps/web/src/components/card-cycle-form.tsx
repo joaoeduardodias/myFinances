@@ -1,13 +1,12 @@
+import { getApiErrorMessage } from '@myfinances/core'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
 import { z } from 'zod'
-
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { updateCardCycle } from '@/http/cards'
-import { getApiErrorMessage } from '@/http/get-api-error-message'
 import { zodResolver } from '@/lib/zod-resolver'
 
 const day = (message: string) =>

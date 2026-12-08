@@ -1,3 +1,4 @@
+import { formatBRL } from '@myfinances/core'
 import {
   Bar,
   BarChart,
@@ -8,7 +9,6 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
-
 import {
   Card,
   CardContent,
@@ -17,7 +17,6 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import type { Analysis } from '@/http/analysis'
-import { formatBRL } from '@/lib/format'
 import { formatCompetence } from '@/lib/payslip'
 import { spentCents } from '@/lib/spent'
 

@@ -1,10 +1,9 @@
+import type { IsoDate } from '@myfinances/core'
+import { formatBRL, formatDate } from '@myfinances/core'
 import { CalendarClock, CreditCard, Repeat } from 'lucide-react'
 import { Link } from 'react-router-dom'
-
 import { Card } from '@/components/ui/card'
 import type { Payable } from '@/http/dashboard'
-import { formatBRL, formatDate } from '@/lib/format'
-import type { IsoDate } from '@/lib/types'
 
 import { rowLink, sectionLabel } from './accounts-overview'
 

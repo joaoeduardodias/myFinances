@@ -1,10 +1,9 @@
+import { formatBRL } from '@myfinances/core'
 import { ChevronDown, CreditCard, Landmark, Wallet } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-
 import { Card } from '@/components/ui/card'
 import type { BankGroup, CardsSummary } from '@/http/dashboard'
-import { formatBRL } from '@/lib/format'
 
 const share = new Intl.NumberFormat('pt-BR', {
   style: 'percent',

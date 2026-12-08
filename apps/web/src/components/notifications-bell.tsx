@@ -1,8 +1,8 @@
+import { formatDateTimeToDate } from '@myfinances/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { BellIcon, BellRingIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
-
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -11,7 +11,6 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { getNotifications, markNotificationsRead } from '@/http/notifications'
-import { formatDateTimeToDate } from '@/lib/format'
 import { enablePush, isPushSupported, resyncPush } from '@/lib/push'
 import { cn } from '@/lib/utils'
 

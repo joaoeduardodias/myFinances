@@ -1,9 +1,9 @@
+import { formatBRL, formatDate } from '@myfinances/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { RefreshCw, TriangleAlert } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
-
 import { BanksOverview, CardsOverview } from '@/components/accounts-overview'
 import { AdvisorCard } from '@/components/advisor-card'
 import { FlowChart, FlowSummary } from '@/components/monthly-flow'
@@ -18,7 +18,6 @@ import {
 } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { type Dashboard, getDashboard, syncAll } from '@/http/dashboard'
-import { formatBRL, formatDate } from '@/lib/format'
 
 const monthLabel = new Intl.DateTimeFormat('pt-BR', {
   month: 'long',

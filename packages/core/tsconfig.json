@@ -1,0 +1,4 @@
+{
+  "extends": "@myfinances/ts-config/library.json",
+  "include": ["src"]
+}

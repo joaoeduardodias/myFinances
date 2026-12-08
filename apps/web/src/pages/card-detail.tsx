@@ -1,8 +1,8 @@
+import { formatBRL, formatDate } from '@myfinances/core'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, Settings2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-
 import { CardCycleForm } from '@/components/card-cycle-form'
 import { CreditCardFace } from '@/components/credit-card-face'
 import { Badge } from '@/components/ui/badge'
@@ -22,7 +22,6 @@ import {
   currentBill,
   listCards,
 } from '@/http/cards'
-import { formatBRL, formatDate } from '@/lib/format'
 
 function BillView({ bill }: { bill: Bill }) {
   return (

@@ -1,7 +1,7 @@
+import { formatBRL } from '@myfinances/core'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis } from 'recharts'
-
 import { PayslipStatusBadge } from '@/components/payslip-status-badge'
 import { PayslipUploadDialog } from '@/components/payslip-upload-dialog'
 import { Button } from '@/components/ui/button'
@@ -11,7 +11,6 @@ import {
   PAYSLIP_TYPE_LABELS,
   type Payslip,
 } from '@/http/payslips'
-import { formatBRL } from '@/lib/format'
 import { formatCompetence } from '@/lib/payslip'
 
 function NetChart({ payslips }: { payslips: Payslip[] }) {

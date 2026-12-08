@@ -1,4 +1,4 @@
-import type { IsoDate } from '@/lib/types'
+import type { IsoDate } from '@myfinances/core'
 
 import { api } from './api'
 

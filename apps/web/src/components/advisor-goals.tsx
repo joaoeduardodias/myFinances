@@ -1,6 +1,6 @@
+import { formatBRL } from '@myfinances/core'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { X } from 'lucide-react'
-
 import { Button } from '@/components/ui/button'
 import {
   type AdvisorGoal,
@@ -8,7 +8,6 @@ import {
   type GoalMonth,
   type GoalTarget,
 } from '@/http/advisor'
-import { formatBRL } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 export function goalLabel(target: GoalTarget): string {

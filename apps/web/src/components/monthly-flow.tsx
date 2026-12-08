@@ -1,3 +1,4 @@
+import { formatBRL } from '@myfinances/core'
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -17,7 +18,6 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
-
 import {
   Card,
   CardContent,
@@ -26,7 +26,6 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import type { FlowMonth } from '@/http/dashboard'
-import { formatBRL } from '@/lib/format'
 import { formatCompetence } from '@/lib/payslip'
 
 const SERIES = [

@@ -1,15 +1,14 @@
+import { getApiErrorMessage } from '@myfinances/core'
 import { useForm } from 'react-hook-form'
 import { Link, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { z } from 'zod'
-
 import { useAuth } from '@/auth/auth-context'
 import { AuthShell } from '@/components/auth-shell'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { createUser, signInWithPassword } from '@/http/auth'
-import { getApiErrorMessage } from '@/http/get-api-error-message'
 import { zodResolver } from '@/lib/zod-resolver'
 
 const schema = z.object({

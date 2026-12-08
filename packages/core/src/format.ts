@@ -1,4 +1,4 @@
-import type { IsoDate } from '@/lib/types'
+import type { IsoDate } from './types'
 
 const brl = new Intl.NumberFormat('pt-BR', {
   style: 'currency',

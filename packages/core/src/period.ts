@@ -1,4 +1,4 @@
-import type { IsoDate } from '@/lib/types'
+import type { IsoDate } from './types'
 
 const saoPauloDate = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'America/Sao_Paulo',

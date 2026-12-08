@@ -1,5 +1,4 @@
-import type { Sort } from '@/lib/sort'
-import type { IsoDate } from '@/lib/types'
+import type { IsoDate, Sort } from '@myfinances/core'
 
 import { api } from './api'
 
