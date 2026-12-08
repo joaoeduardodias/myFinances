@@ -11,6 +11,8 @@ const textPairs = [
   ['foreground', 'popover'],
   ['muted-foreground', 'card'],
   ['muted-foreground', 'background'],
+  ['muted-foreground', 'muted'],
+  ['muted-foreground', 'popover'],
   ['ink-2', 'card'],
   ['primary-foreground', 'primary'],
   ['sidebar-primary', 'sidebar'],

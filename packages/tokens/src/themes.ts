@@ -62,7 +62,10 @@ const palette: Record<TokenName, Pair> = {
   secondary: ['#F2F3FF', '#1D2940'],
   'secondary-foreground': ['#131B2E', '#E7ECF5'],
   muted: ['#F2F3FF', '#1D2940'],
-  'muted-foreground': ['#6A756E', '#8391A8'], // light darkened from #6E7A73 (4.25:1 on background), same hue
+  // Same hue, lightness only: light darkened from #6E7A73 (4.25:1 on background)
+  // and then from #6A756E (4.34:1 on muted); dark lightened from #8391A8
+  // (3.96:1 on popover).
+  'muted-foreground': ['#68726B', '#8F9CB0'],
   accent: ['#F2F3FF', '#1D2940'],
   'accent-foreground': ['#131B2E', '#E7ECF5'],
   destructive: ['#DC2626', '#FF8A80'],
