@@ -1,0 +1,50 @@
+import AsyncStorage from '@react-native-async-storage/async-storage'
+import { fireEvent, screen } from 'expo-router/testing-library'
+import { REFRESH_TOKEN_KEY } from '@/auth/session'
+import {
+  createMemoryStore,
+  jsonResponse,
+  renderTabsApp,
+  restoreFetch,
+  withFetch,
+} from '@/test-utils/auth-app'
+import { THEME_STORAGE_KEY } from '@/theme/theme-provider'
+
+afterEach(restoreFetch)
+
+function handle(path: string) {
+  if (path.endsWith('/mobile/sessions/refresh')) {
+    return jsonResponse(201, { token: 'access', refreshToken: 'refresh-2' })
+  }
+  if (path.endsWith('/mobile/sessions/logout')) return new Response(null, { status: 204 })
+  return jsonResponse(200, { banks: { totalCents: 0, groups: [] } })
+}
+
+describe('Profile tab', () => {
+  it('switches the theme', async () => {
+    withFetch(handle)
+    const { store } = createMemoryStore({ [REFRESH_TOKEN_KEY]: 'refresh-1' })
+    await renderTabsApp(store, '/profile')
+
+    await fireEvent.press(await screen.findByRole('radio', { name: 'Claro' }))
+
+    expect(screen.getByRole('radio', { name: 'Claro' })).toBeChecked()
+    expect(await AsyncStorage.getItem(THEME_STORAGE_KEY)).toBe('light')
+  })
+
+  it('signs out and returns to login', async () => {
+    const stub = withFetch(handle)
+    const { store, values } = createMemoryStore({
+      [REFRESH_TOKEN_KEY]: 'refresh-1',
+    })
+    await renderTabsApp(store, '/profile')
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'Sair' }))
+
+    expect(await screen.findByLabelText('E-mail')).toBeOnTheScreen()
+    expect(values.has(REFRESH_TOKEN_KEY)).toBe(false)
+    expect(
+      stub.calls.some((c) => c.path.endsWith('/mobile/sessions/logout')),
+    ).toBe(true)
+  })
+})

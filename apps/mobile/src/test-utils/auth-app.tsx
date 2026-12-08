@@ -1,5 +1,7 @@
 import { configureApi, createApiClient } from '@myfinances/core/http/client'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderRouter } from 'expo-router/testing-library'
+import type { ComponentType } from 'react'
 import { Text } from 'react-native'
 import { AuthProvider } from '@/auth/auth-provider'
 import {
@@ -8,9 +10,16 @@ import {
   type MobileSession,
 } from '@/auth/session'
 import { SessionStack } from '@/auth/session-stack'
+import { ThemeProvider } from '@/theme/theme-provider'
 import AuthLayout from '../../app/(auth)/_layout'
 import LoginRoute from '../../app/(auth)/login'
 import RegisterRoute from '../../app/(auth)/register'
+import TabsLayout from '../../app/(tabs)/_layout'
+import AdvisorRoute from '../../app/(tabs)/advisor'
+import GoalsRoute from '../../app/(tabs)/goals'
+import HomeRoute from '../../app/(tabs)/index'
+import ProfileRoute from '../../app/(tabs)/profile'
+import StatementRoute from '../../app/(tabs)/statement'
 
 export const TEST_API_URL = 'http://api.test'
 
@@ -85,13 +94,32 @@ function HomeStub() {
   return <Text>Tela inicial</Text>
 }
 
-/** The real app shell (provider + gated stack) over a test session. */
-export function renderAuthApp(
+type RouteFiles = Record<string, ComponentType>
+
+const authRoutes = {
+  '(auth)/_layout': AuthLayout,
+  '(auth)/login': LoginRoute,
+  '(auth)/register': RegisterRoute,
+}
+
+const tabRoutes = {
+  '(tabs)/_layout': TabsLayout,
+  '(tabs)/index': HomeRoute,
+  '(tabs)/statement': StatementRoute,
+  '(tabs)/advisor': AdvisorRoute,
+  '(tabs)/goals': GoalsRoute,
+  '(tabs)/profile': ProfileRoute,
+}
+
+type AppResult = Awaited<ReturnType<typeof renderRouter>> & {
+  session: MobileSession
+}
+
+function renderApp(
   store: KeyValueStore,
-  initialUrl = '/login',
-): Promise<
-  Awaited<ReturnType<typeof renderRouter>> & { session: MobileSession }
-> {
+  initialUrl: string,
+  routes: RouteFiles,
+): Promise<AppResult> {
   const session = createMobileSession(store, TEST_API_URL)
   configureApi(
     createApiClient({
@@ -101,23 +129,40 @@ export function renderAuthApp(
       session,
     }),
   )
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
 
   function TestRoot() {
     return (
-      <AuthProvider session={session}>
-        <SessionStack />
-      </AuthProvider>
+      <ThemeProvider>
+        <QueryClientProvider client={queryClient}>
+          <AuthProvider session={session}>
+            <SessionStack />
+          </AuthProvider>
+        </QueryClientProvider>
+      </ThemeProvider>
     )
   }
 
   return renderRouter(
-    {
-      _layout: TestRoot,
-      index: HomeStub,
-      '(auth)/_layout': AuthLayout,
-      '(auth)/login': LoginRoute,
-      '(auth)/register': RegisterRoute,
-    },
+    { _layout: TestRoot, ...authRoutes, ...routes },
     { initialUrl },
   ).then((result) => Object.assign(result, { session }))
+}
+
+/** The real app shell (provider + gated stack) with a stub for the signed-in home. */
+export function renderAuthApp(
+  store: KeyValueStore,
+  initialUrl = '/login',
+): Promise<AppResult> {
+  return renderApp(store, initialUrl, { '(tabs)/index': HomeStub })
+}
+
+/** The real app shell with the real tabs. */
+export function renderTabsApp(
+  store: KeyValueStore,
+  initialUrl = '/',
+): Promise<AppResult> {
+  return renderApp(store, initialUrl, tabRoutes)
 }

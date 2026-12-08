@@ -1,4 +1,5 @@
 import '../global.css'
+import { QueryClientProvider } from '@tanstack/react-query'
 import { useFonts } from 'expo-font'
 import * as SplashScreen from 'expo-splash-screen'
 import { StatusBar } from 'expo-status-bar'
@@ -6,6 +7,7 @@ import { useEffect } from 'react'
 import { AuthProvider } from '@/auth/auth-provider'
 import { SessionStack } from '@/auth/session-stack'
 import { session } from '@/http/api'
+import { queryClient } from '@/http/query-client'
 import { fontAssets } from '@/theme/fonts'
 import { ThemeProvider, useTheme } from '@/theme/theme-provider'
 
@@ -18,9 +20,11 @@ function ThemedStack() {
   return (
     <>
       <StatusBar style={resolved === 'dark' ? 'light' : 'dark'} />
-      <AuthProvider session={session}>
-        <SessionStack />
-      </AuthProvider>
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider session={session}>
+          <SessionStack />
+        </AuthProvider>
+      </QueryClientProvider>
     </>
   )
 }

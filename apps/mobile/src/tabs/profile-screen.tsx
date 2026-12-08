@@ -1,0 +1,60 @@
+import { Pressable, Text, View } from 'react-native'
+
+import { useAuth } from '@/auth/auth-provider'
+import { SubmitButton } from '@/components/submit-button'
+import { type ThemePreference, useTheme } from '@/theme/theme-provider'
+
+const THEME_OPTIONS: { value: ThemePreference; label: string }[] = [
+  { value: 'dark', label: 'Escuro' },
+  { value: 'light', label: 'Claro' },
+  { value: 'system', label: 'Sistema' },
+]
+
+export function ProfileScreen() {
+  const { theme, setTheme } = useTheme()
+  const { signOut } = useAuth()
+
+  return (
+    <View className="flex-1 gap-8 bg-background px-6 py-12">
+      <Text
+        accessibilityRole="header"
+        className="font-display text-2xl text-foreground"
+      >
+        Perfil
+      </Text>
+      <View className="gap-3">
+        <Text className="font-label-strong text-base text-foreground">
+          Tema
+        </Text>
+        <View accessibilityRole="radiogroup" className="flex-row gap-2">
+          {THEME_OPTIONS.map((option) => {
+            const selected = option.value === theme
+            return (
+              <Pressable
+                key={option.value}
+                accessibilityRole="radio"
+                accessibilityLabel={option.label}
+                accessibilityState={{ checked: selected }}
+                onPress={() => setTheme(option.value)}
+                className={`min-h-12 flex-1 items-center justify-center rounded-lg border px-3 ${
+                  selected
+                    ? 'border-primary bg-primary'
+                    : 'border-border bg-card'
+                }`}
+              >
+                <Text
+                  className={`font-label-strong text-base ${
+                    selected ? 'text-primary-foreground' : 'text-foreground'
+                  }`}
+                >
+                  {option.label}
+                </Text>
+              </Pressable>
+            )
+          })}
+        </View>
+      </View>
+      <SubmitButton label="Sair" onPress={() => void signOut()} />
+    </View>
+  )
+}
