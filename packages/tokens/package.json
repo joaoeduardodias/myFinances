@@ -1,0 +1,21 @@
+{
+  "name": "@myfinances/tokens",
+  "version": "0.0.0",
+  "private": true,
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./tokens.css": "./tokens.css"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "lint": "biome check",
+    "generate": "tsx scripts/generate-css.ts"
+  },
+  "devDependencies": {
+    "@myfinances/ts-config": "workspace:*",
+    "@types/node": "^24.0.7",
+    "vitest": "^3.2.6"
+  }
+}
