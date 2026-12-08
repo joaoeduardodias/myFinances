@@ -1,3 +1,4 @@
+import { themes } from '@myfinances/tokens'
 import {
   createContext,
   type ReactNode,
@@ -27,8 +28,11 @@ function readStoredTheme(): Theme {
   return DEFAULT_THEME
 }
 
-// As mesmas cores das metas do index.html (fundo de cada tema).
-const THEME_COLORS = { light: '#ffffff', dark: '#09090b' }
+// Fundo de cada tema; o index.html repete os mesmos valores nas metas.
+const THEME_COLORS = {
+  light: themes.light.background,
+  dark: themes.dark.background,
+}
 
 /**
  * O index.html traz uma meta por esquema do sistema, para antes do React. O

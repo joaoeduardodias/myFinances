@@ -1,3 +1,4 @@
+import { themes } from '@myfinances/tokens'
 import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -85,24 +86,35 @@ describe('theme-color', () => {
   it('leaves a single meta with the active theme color', async () => {
     const user = userEvent.setup()
     renderToggle()
-    expect(themeColors()).toEqual([[null, '#09090b']])
+    expect(themeColors()).toEqual([[null, themes.dark.background]])
 
     await user.click(screen.getByRole('button', { name: 'Alterar tema' }))
     await user.click(screen.getByRole('menuitemradio', { name: /Claro/ }))
 
-    expect(themeColors()).toEqual([[null, '#ffffff']])
+    expect(themeColors()).toEqual([[null, themes.light.background]])
   })
 
   it('follows the system on system', () => {
     localStorage.setItem(THEME_STORAGE_KEY, 'system')
     renderToggle()
-    expect(themeColors()).toEqual([[null, '#ffffff']])
+    expect(themeColors()).toEqual([[null, themes.light.background]])
 
     act(() => {
       systemDark = true
       for (const l of listeners) l()
     })
 
-    expect(themeColors()).toEqual([[null, '#09090b']])
+    expect(themeColors()).toEqual([[null, themes.dark.background]])
+  })
+
+  it('sets the theme-color meta to the FINORA background of the active theme', async () => {
+    const user = userEvent.setup()
+    renderToggle()
+    expect(themeColors()).toEqual([[null, '#0E1626']])
+
+    await user.click(screen.getByRole('button', { name: 'Alterar tema' }))
+    await user.click(screen.getByRole('menuitemradio', { name: /Claro/ }))
+
+    expect(themeColors()).toEqual([[null, '#FAF8FF']])
   })
 })
