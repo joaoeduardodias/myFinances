@@ -123,6 +123,50 @@ describe('mobile auth', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
+  it.each([
+    ['without refreshToken', { token: 'new-access' }],
+    ['with an empty token', { token: '', refreshToken: 'new-refresh' }],
+    [
+      'with a non-string refreshToken',
+      { token: 'new-access', refreshToken: 1 },
+    ],
+  ])('refreshMobileSession rejects tokens %s', async (_case, body) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_input: Request) => jsonResponse(201, body)),
+    )
+
+    await expect(refreshMobileSession(BASE_URL, 'old-refresh')).rejects.toThrow(
+      'Invalid session tokens from API',
+    )
+  })
+
+  it('signInMobile rejects tokens without refreshToken', async () => {
+    configureTestApi()
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_input: Request) => jsonResponse(201, { token: 'access' })),
+    )
+
+    await expect(
+      signInMobile({ email: 'a@b.com', password: 'secret' }),
+    ).rejects.toThrow('Invalid session tokens from API')
+  })
+
+  it('signUpMobile rejects tokens without token', async () => {
+    configureTestApi()
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_input: Request) =>
+        jsonResponse(201, { refreshToken: 'refresh' }),
+      ),
+    )
+
+    await expect(
+      signUpMobile({ name: 'Ana', email: 'a@b.com', password: 'secret123' }),
+    ).rejects.toThrow('Invalid session tokens from API')
+  })
+
   it('logoutMobile posts the refresh token in the body', async () => {
     configureTestApi()
     const { fetchMock, bodies } = recordingFetch(
