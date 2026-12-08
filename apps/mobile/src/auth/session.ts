@@ -134,6 +134,9 @@ export function createMobileSession(
         try {
           await clear()
         } finally {
+          // A renovação que começou durante a saída não pode guardar o token
+          // dela depois que `ending` volta a false.
+          generation += 1
           ending = false
         }
       }
