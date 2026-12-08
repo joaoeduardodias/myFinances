@@ -2,15 +2,18 @@ import { createBrowserRouter } from 'react-router-dom'
 
 import { AppLayout } from '@/components/app-layout'
 import { ProtectedRoute } from '@/components/protected-route'
+import { AdvisorPage } from '@/pages/advisor'
 import { AnalysisPage } from '@/pages/analysis'
 import { CardDetail } from '@/pages/card-detail'
 import { Cards } from '@/pages/cards'
 import { Connections } from '@/pages/connections'
+import { GoalsPage } from '@/pages/goals'
 import { Home } from '@/pages/home'
 import { Limits } from '@/pages/limits'
 import { Login } from '@/pages/login'
 import { PayslipDetail } from '@/pages/payslip-detail'
 import { Payslips } from '@/pages/payslips'
+import { Profile } from '@/pages/profile'
 import { Recurring } from '@/pages/recurring'
 import { Register } from '@/pages/register'
 import { Transactions } from '@/pages/transactions'
@@ -26,6 +29,9 @@ export const router = createBrowserRouter([
         children: [
           { path: '/', element: <Home /> },
           { path: '/transacoes', element: <Transactions /> },
+          { path: '/consultor', element: <AdvisorPage /> },
+          { path: '/metas', element: <GoalsPage /> },
+          { path: '/perfil', element: <Profile /> },
           { path: '/analise', element: <AnalysisPage /> },
           { path: '/limites', element: <Limits /> },
           { path: '/cartoes', element: <Cards /> },

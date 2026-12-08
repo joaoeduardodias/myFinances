@@ -209,7 +209,7 @@ export function Transactions() {
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 p-4 sm:p-6">
       <div className="flex items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold">Transações</h1>
+        <h1 className="text-xl font-semibold">Extrato</h1>
         <ManualTransactionDialog />
       </div>
 

@@ -1,42 +1,27 @@
-import {
-  ChartPieIcon,
-  CreditCardIcon,
-  FileTextIcon,
-  GaugeIcon,
-  HomeIcon,
-  LogOutIcon,
-  PlugIcon,
-  RepeatIcon,
-  WalletIcon,
-} from 'lucide-react'
+import { LogOutIcon } from 'lucide-react'
 import { NavLink, useMatch } from 'react-router-dom'
 
 import { useAuth } from '@/auth/auth-context'
 import { Logo } from '@/components/logo'
+import {
+  mainNavItems,
+  moreNavItems,
+  type NavItemConfig,
+} from '@/components/nav-items'
 import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
+  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
 } from '@/components/ui/sidebar'
 
-const navItems = [
-  { to: '/', label: 'Início', icon: HomeIcon, end: true },
-  { to: '/transacoes', label: 'Transações', icon: WalletIcon },
-  { to: '/analise', label: 'Análise', icon: ChartPieIcon },
-  { to: '/limites', label: 'Limites', icon: GaugeIcon },
-  { to: '/cartoes', label: 'Cartões', icon: CreditCardIcon },
-  { to: '/recorrentes', label: 'Recorrentes', icon: RepeatIcon },
-  { to: '/holerites', label: 'Holerites', icon: FileTextIcon },
-  { to: '/conexoes', label: 'Conexões', icon: PlugIcon },
-]
-
-function NavItem({ item }: { item: (typeof navItems)[number] }) {
+function NavItem({ item }: { item: NavItemConfig }) {
   // O `NavLink` responde pela acessibilidade (`aria-current`) e o `useMatch`
   // pelo destaque visual: a mesma pergunta, com a mesma regra de `end`.
   const isActive = !!useMatch({ path: item.to, end: item.end ?? false })
@@ -69,7 +54,18 @@ export function AppSidebar() {
         <SidebarGroup>
           <SidebarGroupContent>
             <SidebarMenu>
-              {navItems.map((item) => (
+              {mainNavItems.map((item) => (
+                <NavItem key={item.to} item={item} />
+              ))}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+
+        <SidebarGroup>
+          <SidebarGroupLabel>Mais</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {moreNavItems.map((item) => (
                 <NavItem key={item.to} item={item} />
               ))}
             </SidebarMenu>
