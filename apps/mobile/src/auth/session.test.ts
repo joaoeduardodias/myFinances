@@ -6,7 +6,11 @@ import {
   restoreFetch,
   withFetch,
 } from '@/test-utils/auth-app'
-import { createMobileSession, REFRESH_TOKEN_KEY } from './session'
+import {
+  createMobileSession,
+  type KeyValueStore,
+  REFRESH_TOKEN_KEY,
+} from './session'
 
 const BASE_URL = 'http://api.test'
 const REFRESH_PATH = '/mobile/sessions/refresh'
@@ -152,6 +156,70 @@ describe('createMobileSession', () => {
     warn.mockRestore()
   })
 
+  it('end waits for an in-flight refresh and revokes the rotated token', async () => {
+    const refreshResponse = deferred<Response>()
+    const { calls } = withFetch((path) =>
+      path === REFRESH_PATH
+        ? refreshResponse.promise
+        : new Response(null, { status: 204 }),
+    )
+    const { store, values } = createMemoryStore({
+      [REFRESH_TOKEN_KEY]: 'refresh-1',
+    })
+    const session = configuredSession(store)
+
+    const refreshing = session.refreshAccessToken().catch(() => undefined)
+    await waitForMicrotasks()
+    const ending = session.end()
+    refreshResponse.resolve(
+      jsonResponse(201, { token: 'access-2', refreshToken: 'refresh-2' }),
+    )
+    await ending
+    await refreshing
+
+    expect(calls.filter((call) => call.path === LOGOUT_PATH)).toEqual([
+      { path: LOGOUT_PATH, body: { refreshToken: 'refresh-2' } },
+    ])
+    expect(values.has(REFRESH_TOKEN_KEY)).toBe(false)
+    expect(session.getAccessToken()).toBeUndefined()
+  })
+
+  it('a refresh started while signing out does not store its tokens', async () => {
+    const refreshResponse = deferred<Response>()
+    const logoutResponse = deferred<Response>()
+    let logouts = 0
+    const { calls } = withFetch((path) => {
+      if (path === REFRESH_PATH) return refreshResponse.promise
+      logouts += 1
+      return logouts === 1
+        ? logoutResponse.promise
+        : new Response(null, { status: 204 })
+    })
+    const { store, values } = createMemoryStore({
+      [REFRESH_TOKEN_KEY]: 'refresh-1',
+    })
+    const session = configuredSession(store)
+
+    const ending = session.end()
+    await waitForMicrotasks()
+    const refreshing = session.refreshAccessToken()
+    await waitForMicrotasks()
+    refreshResponse.resolve(
+      jsonResponse(201, { token: 'access-2', refreshToken: 'refresh-2' }),
+    )
+    await expect(refreshing).rejects.toThrow('Session ended during refresh')
+    logoutResponse.resolve(new Response(null, { status: 204 }))
+    await ending
+
+    expect(values.has(REFRESH_TOKEN_KEY)).toBe(false)
+    expect(session.getAccessToken()).toBeUndefined()
+    expect(
+      calls
+        .filter((call) => call.path === LOGOUT_PATH)
+        .map((call) => call.body),
+    ).toEqual([{ refreshToken: 'refresh-1' }, { refreshToken: 'refresh-2' }])
+  })
+
   it('onSessionEnded clears the store and notifies listeners', async () => {
     const { store, values } = createMemoryStore()
     const session = createMobileSession(store, BASE_URL)
@@ -170,4 +238,24 @@ describe('createMobileSession', () => {
 
 function waitForMicrotasks() {
   return new Promise((resolve) => setTimeout(resolve, 0))
+}
+
+function deferred<T>() {
+  let resolve: (value: T) => void = () => {}
+  const promise = new Promise<T>((settle) => {
+    resolve = settle
+  })
+  return { promise, resolve }
+}
+
+function configuredSession(store: KeyValueStore) {
+  const session = createMobileSession(store, BASE_URL)
+  configureApi(
+    createApiClient({
+      baseUrl: BASE_URL,
+      isRefreshRequest: (url) => url.pathname.endsWith(REFRESH_PATH),
+      session,
+    }),
+  )
+  return session
 }

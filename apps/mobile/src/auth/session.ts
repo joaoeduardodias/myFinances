@@ -39,6 +39,10 @@ export function createMobileSession(
 ): MobileSession {
   let accessToken: string | undefined
   let pendingRefresh: Promise<string> | null = null
+  // Sair ou a API encerrar a sessão muda a geração: uma renovação que começou
+  // antes não pode guardar o token dela depois disso.
+  let generation = 0
+  let ending = false
   const endListeners = new Set<() => void>()
 
   async function clear() {
@@ -46,10 +50,26 @@ export function createMobileSession(
     await store.delete(REFRESH_TOKEN_KEY)
   }
 
+  async function revokeDiscarded(refreshToken: string) {
+    try {
+      await logoutMobile(refreshToken)
+    } catch (error) {
+      console.warn(
+        'Failed to revoke a refresh token rotated after sign-out',
+        error,
+      )
+    }
+  }
+
   async function rotate() {
+    const startedAt = generation
     const refreshToken = await store.get(REFRESH_TOKEN_KEY)
     if (!refreshToken) throw new Error('No refresh token stored')
     const tokens = await refreshMobileSession(baseUrl, refreshToken)
+    if (ending || generation !== startedAt) {
+      await revokeDiscarded(tokens.refreshToken)
+      throw new Error('Session ended during refresh')
+    }
     // A API já invalidou o token antigo: guardar o novo antes de usar o
     // access token, senão a próxima abertura do app levaria um token morto.
     await store.set(REFRESH_TOKEN_KEY, tokens.refreshToken)
@@ -73,6 +93,7 @@ export function createMobileSession(
     refreshAccessToken,
 
     onSessionEnded() {
+      generation += 1
       clear().catch((error: unknown) => {
         console.warn('Failed to clear the stored session', error)
       })
@@ -98,14 +119,23 @@ export function createMobileSession(
     },
 
     async end() {
-      const refreshToken = await store.get(REFRESH_TOKEN_KEY)
+      // A renovação em andamento já trocou o token na API: esperar que ela o
+      // guarde para revogar o token atual, não o antigo (que a API não acha).
+      await pendingRefresh?.catch(() => undefined)
+      generation += 1
+      ending = true
       try {
+        const refreshToken = await store.get(REFRESH_TOKEN_KEY)
         if (refreshToken) await logoutMobile(refreshToken)
       } catch (error) {
         // Sair do aparelho vale mesmo sem a API: a sessão expira sozinha lá.
         console.warn('Failed to revoke the mobile session on the API', error)
       } finally {
-        await clear()
+        try {
+          await clear()
+        } finally {
+          ending = false
+        }
       }
     },
 
