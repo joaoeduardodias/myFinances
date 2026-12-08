@@ -1,9 +1,11 @@
+import type { KyInstance } from 'ky'
 import { describe, expect, it, vi } from 'vitest'
 
-const post = vi.fn()
-vi.mock('./api', () => ({ api: { post } }))
+import { askAdvisor } from './advisor'
+import { configureApi } from './client'
 
-const { askAdvisor } = await import('./advisor')
+const post = vi.fn()
+configureApi({ post } as unknown as KyInstance)
 
 // A API espera o Gemini até 60 s (duas vezes em 503): os 10 s padrão do ky cortariam antes.
 describe('askAdvisor', () => {

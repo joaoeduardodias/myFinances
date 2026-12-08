@@ -1,10 +1,12 @@
+import type { KyInstance } from 'ky'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const post = vi.fn()
-vi.mock('./api', () => ({ api: { post } }))
+import { configureApi } from './client'
+import { createConnection, syncConnection } from './connections'
+import { syncAll } from './dashboard'
 
-const { createConnection, syncConnection } = await import('./connections')
-const { syncAll } = await import('./dashboard')
+const post = vi.fn()
+configureApi({ post } as unknown as KyInstance)
 
 // Adicionar e sincronizar leem um ano da Pluggy: os 10 s padrão do ky não bastam.
 describe('chamadas que sincronizam com a Pluggy', () => {
