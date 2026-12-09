@@ -35,30 +35,37 @@ const DEFAULT_VALUE: HideValuesContextValue = {
 const HideValuesContext = createContext<HideValuesContextValue>(DEFAULT_VALUE)
 
 export function HideValuesProvider({ children }: { children: ReactNode }) {
-  const [hidden, setHidden] = useState(false)
+  const [storedHidden, setStoredHidden] = useState(false)
+  // Until the stored preference is read, values stay masked: showing them for a
+  // moment on a cold start would leak what the eye is meant to hide.
+  const [loaded, setLoaded] = useState(false)
+  const hidden = !loaded || storedHidden
   // A choice made before storage answers must not be overwritten by it.
   const hasUserChosen = useRef(false)
   // Lets `toggle` stay stable and keep the state updater free of side effects.
-  const hiddenRef = useRef(false)
+  const hiddenRef = useRef(true)
 
   useEffect(() => {
     AsyncStorage.getItem(HIDE_VALUES_STORAGE_KEY)
       .then((stored) => {
-        if (!hasUserChosen.current && stored === 'true') {
-          hiddenRef.current = true
-          setHidden(true)
-        }
+        if (hasUserChosen.current) return
+        hiddenRef.current = stored === 'true'
+        setStoredHidden(hiddenRef.current)
       })
       .catch((error: unknown) => {
         console.warn('Failed to read the hide values preference', error)
+        // Without a readable preference the default applies: showing values.
+        if (!hasUserChosen.current) hiddenRef.current = false
       })
+      .finally(() => setLoaded(true))
   }, [])
 
   const toggle = useCallback(() => {
     hasUserChosen.current = true
     const next = !hiddenRef.current
     hiddenRef.current = next
-    setHidden(next)
+    setStoredHidden(next)
+    setLoaded(true)
     AsyncStorage.setItem(HIDE_VALUES_STORAGE_KEY, String(next)).catch(
       (error: unknown) => {
         console.warn('Failed to persist the hide values preference', error)

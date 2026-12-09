@@ -1,3 +1,4 @@
+import { cardLimitShare, monthResultCents } from '@myfinances/core'
 import { CreditCard, Landmark } from 'lucide-react'
 
 import { useHideValues } from '@/components/hide-values'
@@ -7,23 +8,11 @@ import type { Dashboard } from '@/http/dashboard'
 const label =
   'text-muted-foreground flex items-center gap-2 text-xs font-medium'
 
-/** Month result as in the flow: credits - debits - card purchases of the current month. */
-export function monthResultCents(flow: Dashboard['flow']): number {
-  const current = flow.at(-1)
-  return current
-    ? current.creditCents - current.debitCents - current.cardCents
-    : 0
-}
-
 export function NetWorthCard({ data }: { data: Dashboard }) {
   const { hidden, money } = useHideValues()
   const result = monthResultCents(data.flow)
   const sign = hidden || result < 0 ? '' : '+'
-  const { limitCents, limitUsedCents } = data.cards
-  const limitShare =
-    limitCents && limitCents > 0
-      ? Math.round(Math.min(Math.max(limitUsedCents / limitCents, 0), 1) * 100)
-      : null
+  const limitShare = cardLimitShare(data.cards)
   const bankNames = data.banks.groups.map((group) => group.name).join(', ')
 
   return (

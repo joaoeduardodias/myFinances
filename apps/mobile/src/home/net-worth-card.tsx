@@ -1,27 +1,15 @@
+import { cardLimitShare, monthResultCents } from '@myfinances/core'
 import type { Dashboard } from '@myfinances/core/http/dashboard'
 import { Text, View } from 'react-native'
 
 import { useHideValues } from '@/components/hide-values'
 import { SectionCard, SectionTitle } from './section-card'
 
-/** Month result as in the flow: credits - debits - card purchases of the current month. */
-export function monthResultCents(flow: Dashboard['flow']): number {
-  const current = flow.at(-1)
-  return current
-    ? current.creditCents - current.debitCents - current.cardCents
-    : 0
-}
-
-function limitShare({ limitCents, limitUsedCents }: Dashboard['cards']) {
-  if (!limitCents || limitCents <= 0) return null
-  return Math.round(Math.min(Math.max(limitUsedCents / limitCents, 0), 1) * 100)
-}
-
 export function NetWorthCard({ data }: { data: Dashboard }) {
   const { hidden, money } = useHideValues()
   const result = monthResultCents(data.flow)
   const sign = hidden || result < 0 ? '' : '+'
-  const share = limitShare(data.cards)
+  const share = cardLimitShare(data.cards)
   const bankNames = data.banks.groups.map((group) => group.name).join(', ')
 
   return (

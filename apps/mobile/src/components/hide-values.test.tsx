@@ -1,6 +1,7 @@
 import { HIDDEN_MONEY } from '@myfinances/core'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -32,6 +33,7 @@ function renderApp() {
 }
 
 beforeEach(async () => {
+  jest.restoreAllMocks()
   await AsyncStorage.clear()
 })
 
@@ -85,6 +87,52 @@ describe('HideValues', () => {
     expect(
       screen.getByRole('button', { name: 'Mostrar valores' }),
     ).toBeSelected()
+  })
+
+  it('keeps values hidden while the stored preference is still being read', async () => {
+    jest
+      .spyOn(AsyncStorage, 'getItem')
+      .mockReturnValueOnce(new Promise<string | null>(() => {}))
+
+    await renderApp()
+
+    expect(screen.getByTestId('probe')).toHaveTextContent(
+      `true:${HIDDEN_MONEY}`,
+    )
+    expect(
+      screen.getByRole('button', { name: 'Mostrar valores' }),
+    ).toBeSelected()
+  })
+
+  it('a choice made before the read finishes wins over the stored value', async () => {
+    let finishRead: (value: string | null) => void = () => {}
+    jest
+      .spyOn(AsyncStorage, 'getItem')
+      .mockReturnValueOnce(new Promise((resolve) => (finishRead = resolve)))
+    await renderApp()
+
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Mostrar valores' }),
+    )
+    await act(async () => finishRead('true'))
+
+    expect(screen.getByTestId('probe')).toHaveTextContent('false:R$ 123,45')
+  })
+
+  it('toggles back to showing values', async () => {
+    await renderApp()
+    await fireEvent.press(
+      await screen.findByRole('button', { name: 'Esconder valores' }),
+    )
+
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Mostrar valores' }),
+    )
+
+    expect(screen.getByTestId('probe')).toHaveTextContent('false:R$ 123,45')
+    expect(
+      screen.getByRole('button', { name: 'Esconder valores' }),
+    ).not.toBeSelected()
   })
 
   it('shows values without a provider', async () => {

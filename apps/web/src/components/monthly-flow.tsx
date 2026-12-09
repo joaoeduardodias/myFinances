@@ -1,4 +1,4 @@
-import { HIDDEN_MONEY } from '@myfinances/core'
+import { flowMonthResultCents, HIDDEN_MONEY } from '@myfinances/core'
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -61,10 +61,6 @@ const percent = new Intl.NumberFormat('pt-BR', {
   maximumFractionDigits: 0,
   signDisplay: 'exceptZero',
 })
-
-function resultOf(m: FlowMonth) {
-  return m.creditCents - m.debitCents - m.cardCents
-}
 
 /** Variação contra o mês anterior; subir é bom ou ruim conforme o indicador. */
 function Delta({
@@ -141,7 +137,7 @@ export function FlowSummary({ flow }: { flow: FlowMonth[] }) {
   const current = flow.at(-1)
   const previous = flow.at(-2)
   if (!current) return null
-  const result = resultOf(current)
+  const result = flowMonthResultCents(current)
 
   return (
     <section

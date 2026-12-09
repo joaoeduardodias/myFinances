@@ -1,4 +1,9 @@
 export {
+  cardLimitShare,
+  flowMonthResultCents,
+  monthResultCents,
+} from './dashboard-figures'
+export {
   formatBRL,
   formatDate,
   formatDateTimeToDate,

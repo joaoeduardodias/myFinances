@@ -1,3 +1,4 @@
+import { flowMonthResultCents } from '@myfinances/core'
 import type { FlowMonth } from '@myfinances/core/http/dashboard'
 import { Text, View } from 'react-native'
 
@@ -73,7 +74,7 @@ export function FlowSummary({ flow }: { flow: FlowMonth[] }) {
   const current = flow.at(-1)
   const previous = flow.at(-2)
   if (!current) return null
-  const result = current.creditCents - current.debitCents - current.cardCents
+  const result = flowMonthResultCents(current)
 
   return (
     <View testID="flow-summary" className="gap-3">
