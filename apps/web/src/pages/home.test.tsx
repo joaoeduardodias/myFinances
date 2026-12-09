@@ -246,6 +246,25 @@ describe('Home', () => {
     expect(within(caixa).getByText('Limite R$ 5.000,00')).toBeInTheDocument()
   })
 
+  it('hides the limit lines when no card has a limit', async () => {
+    renderHome({
+      cards: {
+        ...base.cards,
+        limitCents: null,
+        limitUsedCents: 0,
+        items: base.cards.items.map((item) => ({
+          ...item,
+          creditLimitCents: null,
+        })),
+      },
+    })
+    const worth = await screen.findByRole('region', { name: 'Seu patrimônio' })
+    expect(within(worth).queryByText(/do limite usado/)).not.toBeInTheDocument()
+    const accounts = screen.getByRole('region', { name: 'Contas conectadas' })
+    expect(within(accounts).getByRole('link', { name: /gold/ })).toBeVisible()
+    expect(within(accounts).queryByText(/^Limite /)).not.toBeInTheDocument()
+  })
+
   it('greets with the first name', async () => {
     renderHome()
     expect(
