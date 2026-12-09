@@ -291,6 +291,16 @@ describe('isolamento entre usuários', () => {
       expect(res.json()[key]).toEqual([])
     })
 
+    it('GET /transactions?accountId=<conta de A> as B returns nothing and zero totals', async () => {
+      const res = await app.inject({ method: 'GET', url: `/transactions?accountId=${bankId}`, headers: asB() })
+      expect(res.statusCode).toBe(200)
+      expect(res.json()).toMatchObject({
+        transactions: [],
+        totals: { incomeCents: 0, expenseCents: 0, netCents: 0 },
+        days: [],
+      })
+    })
+
     it('GET /accounts traz só a Carteira de B', async () => {
       const res = await app.inject({ method: 'GET', url: '/accounts', headers: asB() })
       expect(res.statusCode).toBe(200)

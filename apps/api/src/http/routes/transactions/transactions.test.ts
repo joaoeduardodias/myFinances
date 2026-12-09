@@ -58,6 +58,11 @@ beforeEach(() => {
 })
 
 describe('GET /transactions', () => {
+  beforeEach(() => {
+    prismaMock.transaction.aggregate.mockResolvedValue({ _sum: { amountCents: null } })
+    prismaMock.transaction.groupBy.mockResolvedValue([])
+  })
+
   const row = {
     id: txId,
     accountId: uuid('acc'),
@@ -68,7 +73,12 @@ describe('GET /transactions', () => {
     categoryLocked: false,
     isTransfer: false,
     source: 'PLUGGY',
-    account: { name: 'Nubank', type: 'CHECKING' },
+    account: { name: 'Nubank', type: 'BANK' },
+    necessity: null,
+    recurrenceId: null,
+    installmentNumber: null,
+    totalInstallments: null,
+    descriptionLocked: false,
   }
 
   it('sem tipo deixa as transferências de fora; kind=transfer traz só elas', async () => {
@@ -78,8 +88,8 @@ describe('GET /transactions', () => {
     await call(getTransactions, { method: 'GET', url: '/transactions' })
     await call(getTransactions, { method: 'GET', url: '/transactions?kind=transfer' })
 
-    expect(prismaMock.transaction.findMany.mock.calls[0][0].where.isTransfer).toBe(false)
-    expect(prismaMock.transaction.findMany.mock.calls[1][0].where.isTransfer).toBe(true)
+    expect(prismaMock.transaction.findMany.mock.calls[0][0].where.AND).toContainEqual({ isTransfer: false })
+    expect(prismaMock.transaction.findMany.mock.calls[1][0].where.AND).toContainEqual({ isTransfer: true })
   })
 
   it('devolve a conta do outro lado da transferência', async () => {
@@ -108,14 +118,11 @@ describe('GET /transactions', () => {
     expect(body.page).toBe(2)
     expect(body.totalPages).toBe(3)
     expect(body.transactions[0].date).toBe('2026-10-05')
-    expect(body.transactions[0].account).toEqual({ name: 'Nubank', type: 'CHECKING' })
+    expect(body.transactions[0].account).toEqual({ name: 'Nubank', type: 'BANK' })
     const args = prismaMock.transaction.findMany.mock.calls[0][0]
-    expect(args.where).toMatchObject({
-      userId: userA,
-      account: { type: { not: 'CREDIT' } },
-      amountCents: { lt: 0 },
-      isTransfer: false,
-    })
+    expect(args.where.AND).toEqual(
+      expect.arrayContaining([{ userId: userA }, { amountCents: { lt: 0 }, isTransfer: false }]),
+    )
     expect(args.skip).toBe(50)
     expect(args.take).toBe(50)
     expect(args.orderBy).toEqual([{ date: 'desc' }, { date: 'desc' }, { id: 'asc' }])
@@ -132,6 +139,77 @@ describe('GET /transactions', () => {
     expect(prismaMock.transaction.findMany.mock.calls[1][0].orderBy[0]).toEqual({ account: { name: 'desc' } })
   })
 
+  it('accepts repeated accountId', async () => {
+    prismaMock.transaction.count.mockResolvedValue(0)
+    prismaMock.transaction.findMany.mockResolvedValue([])
+    const a = uuid('acc-1')
+    const b = uuid('acc-2')
+    const res = await call(getTransactions, {
+      method: 'GET',
+      url: `/transactions?accountId=${a}&accountId=${b}`,
+    })
+    expect(res.statusCode).toBe(200)
+    expect(prismaMock.transaction.findMany.mock.calls[0][0].where.AND).toContainEqual({
+      accountId: { in: [a, b] },
+    })
+  })
+
+  it('rejects more than 50 accountIds with 400', async () => {
+    const ids = Array.from({ length: 51 }, (_, i) => `accountId=${uuid(`acc-${i}`)}`).join('&')
+    const res = await call(getTransactions, { method: 'GET', url: `/transactions?${ids}` })
+    expect(res.statusCode).toBe(400)
+  })
+
+  it('rejects an unknown accountType with 400', async () => {
+    const res = await call(getTransactions, { method: 'GET', url: '/transactions?accountType=CHECKING' })
+    expect(res.statusCode).toBe(400)
+  })
+
+  it('rejects from after to with 400 and the pt-BR message', async () => {
+    const res = await call(getTransactions, {
+      method: 'GET',
+      url: '/transactions?from=2026-10-31&to=2026-10-01',
+    })
+    expect(res.statusCode).toBe(400)
+    expect(res.json().message).toContain('A data inicial deve ser antes da final.')
+  })
+
+  it('returns the new transaction fields, the totals and the net per day', async () => {
+    const other = { ...row, id: uuid('tx2'), date: new Date('2026-10-04T00:00:00Z') }
+    prismaMock.transaction.count.mockResolvedValue(2)
+    prismaMock.transaction.findMany.mockResolvedValue([
+      { ...row, necessity: 'ESSENTIAL', installmentNumber: 2, totalInstallments: 5, descriptionLocked: true },
+      other,
+    ])
+    prismaMock.transaction.aggregate
+      .mockResolvedValueOnce({ _sum: { amountCents: 10_000 } })
+      .mockResolvedValueOnce({ _sum: { amountCents: -4_500 } })
+    prismaMock.transaction.groupBy.mockResolvedValue([
+      { date: new Date('2026-10-04T00:00:00Z'), _sum: { amountCents: -100 } },
+    ])
+
+    const res = await call(getTransactions, { method: 'GET', url: '/transactions' })
+
+    const body = res.json()
+    expect(body.transactions[0]).toMatchObject({
+      necessity: 'ESSENTIAL',
+      recurrenceId: null,
+      installmentNumber: 2,
+      totalInstallments: 5,
+      descriptionLocked: true,
+    })
+    expect(body.totals).toEqual({ incomeCents: 10_000, expenseCents: -4_500, netCents: 5_500 })
+    // Page order (2026-10-05 first); a date with only transfers would come back as 0.
+    expect(body.days).toEqual([
+      { date: '2026-10-05', netCents: 0 },
+      { date: '2026-10-04', netCents: -100 },
+    ])
+    expect(prismaMock.transaction.groupBy.mock.calls[0][0].where.AND).toContainEqual({
+      isTransfer: false,
+      date: { in: [row.date, other.date] },
+    })
+  })
+
   it('coluna de ordenação desconhecida dá 400', async () => {
     const res = await call(getTransactions, { method: 'GET', url: '/transactions?sort=id' })
     expect(res.statusCode).toBe(400)
@@ -142,7 +220,7 @@ describe('GET /transactions', () => {
     prismaMock.transaction.findMany.mockResolvedValue([])
     const res = await call(getTransactions, { method: 'GET', url: '/transactions?category=none' })
     expect(res.json().totalPages).toBe(1)
-    expect(prismaMock.transaction.findMany.mock.calls[0][0].where.category).toBeNull()
+    expect(prismaMock.transaction.findMany.mock.calls[0][0].where.AND).toContainEqual({ category: null })
   })
 })
 
@@ -735,6 +813,10 @@ describe('POST /transactions', () => {
       amountCents: -1500,
       category: null,
       necessity: null,
+      recurrenceId: null,
+      installmentNumber: null,
+      totalInstallments: null,
+      descriptionLocked: false,
       categoryLocked: false,
       isTransfer: false,
       source: 'MANUAL',
@@ -767,6 +849,11 @@ describe('POST /transactions', () => {
       description: 'Padaria 123',
       amountCents: -1500,
       category: 'Restaurante',
+      necessity: null,
+      recurrenceId: null,
+      installmentNumber: null,
+      totalInstallments: null,
+      descriptionLocked: false,
       categoryLocked: true,
       isTransfer: false,
       source: 'MANUAL',
@@ -830,6 +917,11 @@ describe('POST /transactions', () => {
       description: 'x',
       amountCents: -100,
       category: null,
+      necessity: null,
+      recurrenceId: null,
+      installmentNumber: null,
+      totalInstallments: null,
+      descriptionLocked: false,
       categoryLocked: false,
       isTransfer: false,
       source: 'MANUAL',

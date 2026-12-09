@@ -3,26 +3,13 @@ import type { ZodTypeProvider } from 'fastify-type-provider-zod'
 import { z } from 'zod'
 
 import { auth } from '@/http/middlewares/auth'
-import { toDbDate } from '@/lib/db-date'
+import { fromDbDate } from '@/lib/db-date'
 import { prisma } from '@/lib/prisma'
-import type { Prisma } from '@/prisma/generated/client'
 
-import {
-  isoDate,
-  serializeTransaction,
-  transactionSchema,
-  transactionSelect,
-} from './transaction-schema'
+import { buildTransactionWhere, TRANSACTION_SORTS, transactionFiltersQuery } from './transaction-filters'
+import { isoDate, serializeTransaction, transactionSchema, transactionSelect } from './transaction-schema'
 
 const PAGE_SIZE = 50
-
-const SORTS = {
-  date: (order) => ({ date: order }),
-  description: (order) => ({ description: order }),
-  account: (order) => ({ account: { name: order } }),
-  category: (order) => ({ category: { sort: order, nulls: 'last' } }),
-  amount: (order) => ({ amountCents: order }),
-} satisfies Record<string, (order: Prisma.SortOrder) => Prisma.TransactionOrderByWithRelationInput>
 
 export async function getTransactions(app: FastifyInstance) {
   app
@@ -33,17 +20,12 @@ export async function getTransactions(app: FastifyInstance) {
       {
         schema: {
           tags: ['Transactions'],
-          summary: 'List the non-card transactions of the authenticated user (50 per page).',
+          summary: 'List the transactions of the authenticated user, cards included (50 per page).',
           operationId: 'getTransactions',
           security: [{ bearerAuth: [] }],
-          querystring: z.object({
-            from: isoDate.optional(),
-            to: isoDate.optional(),
-            accountId: z.uuid().optional(),
-            category: z.string().min(1).optional(),
-            kind: z.enum(['income', 'expense', 'transfer']).optional(),
+          querystring: transactionFiltersQuery.extend({
             page: z.coerce.number().int().min(1).default(1),
-            sort: z.enum(Object.keys(SORTS) as [keyof typeof SORTS]).default('date'),
+            sort: z.enum(Object.keys(TRANSACTION_SORTS) as [keyof typeof TRANSACTION_SORTS]).default('date'),
             order: z.enum(['asc', 'desc']).default('desc'),
           }),
           response: {
@@ -51,43 +33,60 @@ export async function getTransactions(app: FastifyInstance) {
               transactions: z.array(transactionSchema),
               page: z.number().int(),
               totalPages: z.number().int(),
+              totals: z.object({
+                incomeCents: z.number().int(),
+                expenseCents: z.number().int(),
+                netCents: z.number().int(),
+              }),
+              days: z.array(z.object({ date: isoDate, netCents: z.number().int() })),
             }),
           },
         },
       },
       async (request, reply) => {
         const userId = await request.getCurrentUserId()
-        const { from, to, accountId, category, kind, page, sort, order } = request.query
+        const { page, sort, order, ...filters } = request.query
+        const where = buildTransactionWhere(userId, filters)
 
-        // Lançamentos de cartão ficam na tela de cartões.
-        const where: Prisma.TransactionWhereInput = { userId, account: { type: { not: 'CREDIT' } } }
-        if (from || to) {
-          where.date = { ...(from ? { gte: toDbDate(from) } : {}), ...(to ? { lte: toDbDate(to) } : {}) }
+        const sumOf = async (sign: 'gt' | 'lt') => {
+          const { _sum } = await prisma.transaction.aggregate({
+            where: { AND: [where, { isTransfer: false, amountCents: { [sign]: 0 } }] },
+            _sum: { amountCents: true },
+          })
+          return _sum.amountCents ?? 0
         }
-        if (accountId) where.accountId = accountId
-        if (category) where.category = category === 'none' ? null : category
-        if (kind === 'income') Object.assign(where, { amountCents: { gt: 0 }, isTransfer: false })
-        if (kind === 'expense') Object.assign(where, { amountCents: { lt: 0 }, isTransfer: false })
-        // Sem filtro de tipo, transferência entre contas fica de fora: o dinheiro não sai do bolso.
-        if (kind === 'transfer') where.isTransfer = true
-        if (!kind) where.isTransfer = false
 
-        const [count, rows] = await Promise.all([
+        const [count, rows, incomeCents, expenseCents] = await Promise.all([
           prisma.transaction.count({ where }),
           prisma.transaction.findMany({
             select: transactionSelect,
             where,
             // Desempate estável para a paginação não repetir nem pular linhas.
-            orderBy: [SORTS[sort](order), { date: 'desc' }, { id: 'asc' }],
+            orderBy: [TRANSACTION_SORTS[sort](order), { date: 'desc' }, { id: 'asc' }],
             skip: (page - 1) * PAGE_SIZE,
             take: PAGE_SIZE,
           }),
+          sumOf('gt'),
+          sumOf('lt'),
         ])
+
+        // Líquido do dia inteiro (não só da página), para o cabeçalho do dia não mentir quando a página corta o dia.
+        const pageDates = [...new Map(rows.map((row) => [fromDbDate(row.date), row.date])).values()]
+        const dayGroups = pageDates.length
+          ? await prisma.transaction.groupBy({
+              by: ['date'],
+              where: { AND: [where, { isTransfer: false, date: { in: pageDates } }] },
+              _sum: { amountCents: true },
+            })
+          : []
+        const netByDate = new Map(dayGroups.map((group) => [fromDbDate(group.date), group._sum.amountCents ?? 0]))
 
         return reply.send({
           transactions: rows.map(serializeTransaction),
           page,
           totalPages: Math.max(1, Math.ceil(count / PAGE_SIZE)),
+          totals: { incomeCents, expenseCents, netCents: incomeCents + expenseCents },
+          days: pageDates.map((date) => ({ date: fromDbDate(date), netCents: netByDate.get(fromDbDate(date)) ?? 0 })),
         })
       },
     )

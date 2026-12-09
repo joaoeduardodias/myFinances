@@ -12,6 +12,11 @@ export const transactionSelect = {
   categoryLocked: true,
   isTransfer: true,
   source: true,
+  necessity: true,
+  recurrenceId: true,
+  installmentNumber: true,
+  totalInstallments: true,
+  descriptionLocked: true,
   account: { select: { name: true, type: true } },
   transferPair: { select: { account: { select: { name: true } } } },
 } as const
@@ -26,7 +31,12 @@ export const transactionSchema = z.object({
   categoryLocked: z.boolean(),
   isTransfer: z.boolean(),
   source: z.enum(['PLUGGY', 'MANUAL', 'SYSTEM']),
-  account: z.object({ name: z.string(), type: z.string() }),
+  necessity: z.enum(['ESSENTIAL', 'AVOIDABLE', 'EMERGENCY']).nullable(),
+  recurrenceId: z.uuid().nullable(),
+  installmentNumber: z.number().int().nullable(),
+  totalInstallments: z.number().int().nullable(),
+  descriptionLocked: z.boolean(),
+  account: z.object({ name: z.string(), type: z.enum(['BANK', 'CREDIT', 'WALLET']) }),
   /** Conta do outro lado da transferência pareada. */
   transferAccount: z.string().nullable(),
 })
@@ -44,7 +54,7 @@ export const isoDate = z
 
 type TransactionRow = Omit<z.infer<typeof transactionSchema>, 'date' | 'account' | 'transferAccount'> & {
   date: Date
-  account: { name: string; type: string }
+  account: { name: string; type: 'BANK' | 'CREDIT' | 'WALLET' }
   transferPair?: { account: { name: string } } | null
 }
 
