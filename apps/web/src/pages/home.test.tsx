@@ -25,6 +25,7 @@ vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 const base: Dashboard = {
   today: '2026-10-22',
   balanceCents: 250000,
+  netWorthCents: 250000,
   nextIncome: {
     recurrenceId: 'r1',
     description: 'Salário',

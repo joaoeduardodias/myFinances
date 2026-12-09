@@ -47,6 +47,7 @@ export interface FlowMonth {
 export interface Dashboard {
   today: IsoDate
   balanceCents: number
+  netWorthCents: number
   nextIncome: {
     recurrenceId: string
     description: string

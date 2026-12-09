@@ -1,9 +1,10 @@
 import {
-  currentMonthRange,
   formatBRL,
   formatDate,
-  type Sort,
+  parseStatementFilters,
+  todayInSaoPaulo,
   toggleSort,
+  transactionsQueryKey,
 } from '@myfinances/core'
 import {
   keepPreviousData,
@@ -60,14 +61,6 @@ const KINDS: { value: TransactionKind; label: string }[] = [
   { value: 'transfer', label: 'Transferências entre contas' },
 ]
 
-const SORT_COLUMNS: TransactionSortColumn[] = [
-  'date',
-  'description',
-  'account',
-  'category',
-  'amount',
-]
-
 const incomeClass = 'text-income'
 
 function amountClass(t: Transaction) {
@@ -89,17 +82,9 @@ export function Transactions() {
   const [params, setParams] = useSearchParams()
   const [toDelete, setToDelete] = useState<Transaction | null>(null)
 
-  const month = currentMonthRange()
-  const from = params.get('from') || month.from
-  const to = params.get('to') || month.to
-  const accountId = params.get('accountId') || undefined
-  const category = params.get('category') || undefined
-  const kind = KINDS.find((k) => k.value === params.get('kind'))?.value
-  const page = Math.max(1, Number(params.get('page')) || 1)
-  const sort: Sort<TransactionSortColumn> = {
-    column: SORT_COLUMNS.find((c) => c === params.get('sort')) ?? 'date',
-    order: params.get('order') === 'asc' ? 'asc' : 'desc',
-  }
+  const filters = parseStatementFilters(params, todayInSaoPaulo())
+  const { from, to, category, kind, page, sort } = filters
+  const accountId = filters.accountIds[0]
 
   function setFilter(key: string, value: string) {
     setParams(
@@ -144,9 +129,8 @@ export function Transactions() {
     queryKey: ['categories'],
     queryFn: listCategories,
   })
-  const filters = { from, to, accountId, category, kind, page, sort }
   const list = useQuery({
-    queryKey: ['transactions', filters],
+    queryKey: transactionsQueryKey(filters),
     queryFn: () => listTransactions(filters),
     // Trocar página ou ordenação mantém a tabela na tela até chegar a nova.
     placeholderData: keepPreviousData,

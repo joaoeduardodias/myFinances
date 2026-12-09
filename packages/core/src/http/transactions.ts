@@ -1,9 +1,15 @@
-import type { Sort } from '../sort'
+import {
+  type StatementFilters,
+  statementFiltersToApiParams,
+} from '../statement-filters'
 import type { IsoDate } from '../types'
 
 import { getApi } from './client'
 
 export type AccountType = 'BANK' | 'CREDIT' | 'WALLET'
+export type Necessity = 'ESSENTIAL' | 'AVOIDABLE'
+/** Marca de uma transação; emergência não existe como padrão de categoria. */
+export type TransactionNecessity = Necessity | 'EMERGENCY'
 export type TransactionKind = 'income' | 'expense' | 'transfer'
 export type TransactionSortColumn =
   | 'date'
@@ -25,6 +31,7 @@ export interface Account {
 
 export interface Transaction {
   id: string
+  accountId: string
   date: IsoDate
   description: string
   amountCents: number
@@ -34,23 +41,21 @@ export interface Transaction {
   account: { name: string; type: AccountType }
   /** Conta do outro lado, quando a transferência está pareada. */
   transferAccount: string | null
+  necessity: TransactionNecessity | null
+  recurrenceId: string | null
+  installmentNumber: number | null
+  totalInstallments: number | null
+  descriptionLocked: boolean
+  categoryLocked: boolean
 }
 
 export interface TransactionsPage {
   transactions: Transaction[]
   page: number
   totalPages: number
-}
-
-export interface TransactionFilters {
-  from: IsoDate
-  to: IsoDate
-  accountId?: string
-  /** Nome da categoria, ou 'none' para as sem categoria. */
-  category?: string
-  kind?: TransactionKind
-  page: number
-  sort: Sort<TransactionSortColumn>
+  totals: { incomeCents: number; expenseCents: number; netCents: number }
+  /** Saldo do dia, com os dias da página. */
+  days: { date: IsoDate; netCents: number }[]
 }
 
 export interface ManualTransactionInput {
@@ -74,18 +79,26 @@ export async function listCategories() {
   return categories
 }
 
-export function listTransactions(filters: TransactionFilters) {
-  const searchParams: Record<string, string | number> = {
-    from: filters.from,
-    to: filters.to,
-    page: filters.page,
-    sort: filters.sort.column,
-    order: filters.sort.order,
+export function listTransactions(filters: StatementFilters) {
+  return getApi()
+    .get('transactions', { searchParams: statementFiltersToApiParams(filters) })
+    .json<TransactionsPage>()
+}
+
+const DEFAULT_EXPORT_FILE_NAME = 'extrato.csv'
+
+/** Lê os bytes crus: `text()` tiraria o BOM que o Excel precisa para os acentos. */
+export async function exportTransactions(filters: StatementFilters) {
+  const searchParams = new URLSearchParams()
+  for (const [key, value] of statementFiltersToApiParams(filters)) {
+    if (key !== 'page') searchParams.append(key, value)
   }
-  if (filters.accountId) searchParams.accountId = filters.accountId
-  if (filters.category) searchParams.category = filters.category
-  if (filters.kind) searchParams.kind = filters.kind
-  return getApi().get('transactions', { searchParams }).json<TransactionsPage>()
+  const response = await getApi().get('transactions/export', { searchParams })
+  const fileName =
+    /filename="([^"]+)"/.exec(
+      response.headers.get('content-disposition') ?? '',
+    )?.[1] ?? DEFAULT_EXPORT_FILE_NAME
+  return { fileName, bytes: new Uint8Array(await response.arrayBuffer()) }
 }
 
 /** Com `applyToSimilar`, vale também para as iguais (texto do banco, valor e conta). */

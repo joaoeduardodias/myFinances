@@ -1,8 +1,7 @@
 import { getApi } from './client'
+import type { Necessity, TransactionNecessity } from './transactions'
 
-export type Necessity = 'ESSENTIAL' | 'AVOIDABLE'
-/** Marca de uma transação; emergência não existe como padrão de categoria. */
-export type TransactionNecessity = Necessity | 'EMERGENCY'
+export type { Necessity, TransactionNecessity }
 export type SpendGroup =
   | 'essential'
   | 'avoidable'
