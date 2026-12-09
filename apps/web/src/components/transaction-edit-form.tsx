@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import { toast } from 'sonner'
 import { NativeSelect } from '@/components/native-select'
 import { Button } from '@/components/ui/button'
@@ -24,6 +24,7 @@ export interface EditableTransaction {
 }
 
 interface FieldVisibility {
+  description?: boolean
   category: boolean
   recurrence: boolean
   necessity: boolean
@@ -34,6 +35,10 @@ interface Props {
   onClose: () => void
   /** Which fields the form offers; the Análise dialog shows them all. */
   show?: FieldVisibility
+  /** Extra actions, rendered above the Cancelar/Salvar footer. */
+  extraActions?: ReactNode
+  /** The review queue has its own "Revisar depois", so it hides Cancelar. */
+  showCancel?: boolean
 }
 
 const ALL_FIELDS: FieldVisibility = {
@@ -46,6 +51,8 @@ export function TransactionEditForm({
   transaction,
   onClose,
   show = ALL_FIELDS,
+  extraActions,
+  showCancel = true,
 }: Props) {
   const queryClient = useQueryClient()
   const [description, setDescription] = useState(transaction.description)
@@ -125,14 +132,16 @@ export function TransactionEditForm({
         }
       }}
     >
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="transaction-description">Descrição</Label>
-        <Input
-          id="transaction-description"
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-        />
-      </div>
+      {show.description !== false && (
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="transaction-description">Descrição</Label>
+          <Input
+            id="transaction-description"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+          />
+        </div>
+      )}
       {show.category && (
         <div className="flex flex-col gap-2">
           <Label htmlFor="transaction-category">Categoria</Label>
@@ -213,14 +222,19 @@ export function TransactionEditForm({
           </DialogFooter>
         </div>
       ) : (
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={onClose}>
-            Cancelar
-          </Button>
-          <Button type="submit" disabled={save.isPending}>
-            Salvar
-          </Button>
-        </DialogFooter>
+        <>
+          {extraActions}
+          <DialogFooter>
+            {showCancel && (
+              <Button type="button" variant="outline" onClick={onClose}>
+                Cancelar
+              </Button>
+            )}
+            <Button type="submit" disabled={save.isPending}>
+              Salvar
+            </Button>
+          </DialogFooter>
+        </>
       )}
     </form>
   )

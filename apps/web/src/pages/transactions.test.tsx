@@ -180,9 +180,7 @@ describe('Transactions', () => {
     const user = userEvent.setup()
     renderPage([tx()])
 
-    await user.click(
-      await screen.findByRole('button', { name: 'Detalhes: Mercado' }),
-    )
+    await user.click(await screen.findByRole('button', { name: /^Mercado/ }))
 
     expect(
       await screen.findByRole('dialog', { name: 'Transação' }),

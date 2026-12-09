@@ -3,7 +3,14 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { HideValuesProvider } from '@/components/hide-values'
+import {
+  HIDE_VALUES_STORAGE_KEY,
+  HideValuesProvider,
+} from '@/components/hide-values'
+import {
+  getTransactionSimilar,
+  setTransactionDescription,
+} from '@/http/analysis'
 import { dismissRecurrence } from '@/http/recurrences'
 import { confirmRecurrence, getTransactionReview } from '@/http/review'
 import {
@@ -22,6 +29,12 @@ vi.mock('@/http/transactions', () => ({
   listCategories: vi.fn(),
   setTransactionCategory: vi.fn(),
   setTransactionTransfer: vi.fn(),
+}))
+vi.mock('@/http/analysis', () => ({
+  getTransactionSimilar: vi.fn(),
+  saveTransactionRecurrence: vi.fn(),
+  setTransactionDescription: vi.fn(),
+  setTransactionNecessity: vi.fn(),
 }))
 vi.mock('@/http/recurrences', () => ({ dismissRecurrence: vi.fn() }))
 vi.mock('sonner', () => ({
@@ -89,6 +102,12 @@ describe('review queue', () => {
     vi.mocked(setTransactionCategory).mockResolvedValue(undefined)
     vi.mocked(confirmRecurrence).mockResolvedValue(undefined)
     vi.mocked(dismissRecurrence).mockResolvedValue(undefined)
+    vi.mocked(setTransactionDescription).mockResolvedValue(undefined)
+    vi.mocked(getTransactionSimilar).mockResolvedValue({
+      similar: 0,
+      canSaveRecurrence: false,
+      recurrenceStatus: null,
+    })
   })
 
   it('hides the card when the queue is empty', async () => {
@@ -165,11 +184,19 @@ describe('review queue', () => {
     await waitFor(() => expect(dismissRecurrence).toHaveBeenCalledWith('r2'))
   })
 
-  it('choosing a category saves it', async () => {
-    mockReview({ uncategorized: [bankTx('t1', { transferAccount: null })] })
-    const user = userEvent.setup()
+  async function chooseCategory(
+    user: ReturnType<typeof userEvent.setup>,
+    similar: number,
+  ) {
+    vi.mocked(getTransactionSimilar).mockResolvedValue({
+      similar,
+      canSaveRecurrence: false,
+      recurrenceStatus: null,
+    })
+    mockReview({
+      uncategorized: [bankTx('t1', { transferAccount: null }), bankTx('t2')],
+    })
     renderReview()
-
     await user.click(
       await screen.findByRole('button', { name: /Para revisar/ }),
     )
@@ -177,6 +204,14 @@ describe('review queue', () => {
       await screen.findByLabelText('Categoria'),
       'Mercado',
     )
+    await waitFor(() =>
+      expect(getTransactionSimilar).toHaveBeenCalledWith('t1'),
+    )
+  }
+
+  it('choosing a category saves it directly without identical ones', async () => {
+    const user = userEvent.setup()
+    await chooseCategory(user, 0)
     await user.click(screen.getByRole('button', { name: 'Salvar' }))
 
     await waitFor(() =>
@@ -186,6 +221,57 @@ describe('review queue', () => {
         false,
       ),
     )
+    expect(await screen.findByText('Texto t2')).toBeVisible()
+  })
+
+  it('asks about identical ones and applies to all when confirmed', async () => {
+    const user = userEvent.setup()
+    await chooseCategory(user, 2)
+    await user.click(screen.getByRole('button', { name: 'Salvar' }))
+
+    expect(screen.getByText(/Há outras 2 transações iguais/)).toBeVisible()
+    expect(setTransactionCategory).not.toHaveBeenCalled()
+    await user.click(
+      screen.getByRole('button', { name: 'Confirmar para todas' }),
+    )
+
+    await waitFor(() =>
+      expect(setTransactionCategory).toHaveBeenCalledWith(
+        't1',
+        'Mercado',
+        true,
+      ),
+    )
+    expect(await screen.findByText('Texto t2')).toBeVisible()
+  })
+
+  it('asks about identical ones and saves only this one on request', async () => {
+    const user = userEvent.setup()
+    await chooseCategory(user, 2)
+    await user.click(screen.getByRole('button', { name: 'Salvar' }))
+    await user.click(screen.getByRole('button', { name: 'Só nesta' }))
+
+    await waitFor(() =>
+      expect(setTransactionCategory).toHaveBeenCalledWith(
+        't1',
+        'Mercado',
+        false,
+      ),
+    )
+  })
+
+  it('masks reais when values are hidden', async () => {
+    localStorage.setItem(HIDE_VALUES_STORAGE_KEY, 'true')
+    mockReview({ transfers: [bankTx('t1')] })
+    const user = userEvent.setup()
+    renderReview()
+
+    await user.click(
+      await screen.findByRole('button', { name: /Para revisar/ }),
+    )
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog).toHaveTextContent('R$ •••••')
+    expect(dialog.textContent).not.toMatch(/R\$\s?\d/)
   })
 
   it('review later skips without saving', async () => {

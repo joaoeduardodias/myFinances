@@ -101,7 +101,6 @@ export function StatementTable({
               <TableCell className="whitespace-normal break-words">
                 <button
                   type="button"
-                  aria-label={`Detalhes: ${t.description}`}
                   onClick={(e) => {
                     e.stopPropagation()
                     onOpen(t)

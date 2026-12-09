@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { useHideValues } from '@/components/hide-values'
-import { NativeSelect } from '@/components/native-select'
+import { TransactionEditForm } from '@/components/transaction-edit-form'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -13,15 +13,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Label } from '@/components/ui/label'
 import { dismissRecurrence, type Recurrence } from '@/http/recurrences'
 import { confirmRecurrence } from '@/http/review'
-import {
-  listCategories,
-  setTransactionCategory,
-  setTransactionTransfer,
-  type Transaction,
-} from '@/http/transactions'
+import { setTransactionTransfer, type Transaction } from '@/http/transactions'
 
 import { transferRoute } from './transaction-display'
 
@@ -132,14 +126,7 @@ function ReviewContent({ onClose }: { onClose: () => void }) {
         <UncategorizedItem
           key={current.item.id}
           item={current.item}
-          pending={act.isPending}
-          onSave={(category) =>
-            act.mutate({
-              id: current.item.id,
-              run: () =>
-                setTransactionCategory(current.item.id, category, false),
-            })
-          }
+          onDone={() => next(current.item.id)}
         />
       )}
       <DialogFooter>
@@ -250,47 +237,26 @@ function TransferItem({
 
 function UncategorizedItem({
   item,
-  pending,
-  onSave,
+  onDone,
 }: {
   item: Transaction
-  pending: boolean
-  onSave: (category: string) => void
+  onDone: () => void
 }) {
-  const [category, setCategory] = useState('')
-  const categories = useQuery({
-    queryKey: ['categories'],
-    queryFn: listCategories,
-  })
+  // Same save flow as the detail dialog, so identical ones are asked about.
   return (
-    <form
-      className="flex flex-col gap-3"
-      onSubmit={(e) => {
-        e.preventDefault()
-        if (category) onSave(category)
-      }}
-    >
+    <div className="flex flex-col gap-3">
       <TransactionSummary item={item} />
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="review-category">Categoria</Label>
-        <NativeSelect
-          id="review-category"
-          value={category}
-          onChange={(e) => setCategory(e.target.value)}
-        >
-          <option value="" disabled>
-            Sem categoria
-          </option>
-          {(categories.data ?? []).map((c) => (
-            <option key={c} value={c}>
-              {c}
-            </option>
-          ))}
-        </NativeSelect>
-      </div>
-      <Button type="submit" disabled={pending || !category}>
-        Salvar
-      </Button>
-    </form>
+      <TransactionEditForm
+        transaction={item}
+        onClose={onDone}
+        showCancel={false}
+        show={{
+          description: false,
+          category: true,
+          recurrence: false,
+          necessity: false,
+        }}
+      />
+    </div>
   )
 }

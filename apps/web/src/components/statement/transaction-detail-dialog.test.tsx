@@ -3,7 +3,10 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { HideValuesProvider } from '@/components/hide-values'
+import {
+  HIDE_VALUES_STORAGE_KEY,
+  HideValuesProvider,
+} from '@/components/hide-values'
 import {
   getTransactionSimilar,
   setTransactionDescription,
@@ -197,5 +200,14 @@ describe('TransactionDetailDialog', () => {
       expect(setTransactionTransfer).toHaveBeenCalledWith('t1', true),
     )
     await waitFor(() => expect(onClose).toHaveBeenCalled())
+  })
+
+  it('masks reais when values are hidden', async () => {
+    localStorage.setItem(HIDE_VALUES_STORAGE_KEY, 'true')
+    renderDetail(tx())
+
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog).toHaveTextContent('R$ •••••')
+    expect(dialog.textContent).not.toMatch(/R\$\s?\d/)
   })
 })

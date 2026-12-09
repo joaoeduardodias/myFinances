@@ -57,7 +57,6 @@ export function StatementDayList({
                 <li key={t.id} className="flex items-center gap-1 pr-2">
                   <button
                     type="button"
-                    aria-label={`Detalhes: ${t.description}`}
                     onClick={() => onOpen(t)}
                     className="focus-visible:ring-ring/50 flex min-w-0 flex-1 items-center gap-3 rounded-lg p-3 text-left focus-visible:ring-[3px] focus-visible:outline-none"
                   >

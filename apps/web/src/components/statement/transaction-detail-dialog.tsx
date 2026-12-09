@@ -105,32 +105,34 @@ function DetailContent({
           recurrence: actions.recurrence,
           necessity: actions.necessity,
         }}
+        extraActions={
+          actions.transfer || actions.remove ? (
+            <div className="flex flex-wrap gap-2 border-t pt-4">
+              {actions.transfer && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={toggleTransfer.isPending}
+                  onClick={() => toggleTransfer.mutate()}
+                >
+                  {transaction.isTransfer
+                    ? 'Desfazer transferência'
+                    : 'Marcar como transferência'}
+                </Button>
+              )}
+              {actions.remove && (
+                <Button
+                  type="button"
+                  variant="destructive"
+                  onClick={() => setConfirmingDelete(true)}
+                >
+                  Apagar lançamento
+                </Button>
+              )}
+            </div>
+          ) : null
+        }
       />
-      {(actions.transfer || actions.remove) && (
-        <div className="flex flex-wrap gap-2 border-t pt-4">
-          {actions.transfer && (
-            <Button
-              type="button"
-              variant="outline"
-              disabled={toggleTransfer.isPending}
-              onClick={() => toggleTransfer.mutate()}
-            >
-              {transaction.isTransfer
-                ? 'Desfazer transferência'
-                : 'Marcar como transferência'}
-            </Button>
-          )}
-          {actions.remove && (
-            <Button
-              type="button"
-              variant="destructive"
-              onClick={() => setConfirmingDelete(true)}
-            >
-              Apagar lançamento
-            </Button>
-          )}
-        </div>
-      )}
       <AlertDialog open={confirmingDelete} onOpenChange={setConfirmingDelete}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -143,7 +145,11 @@ function DetailContent({
             <AlertDialogCancel>Cancelar</AlertDialogCancel>
             <AlertDialogAction
               disabled={remove.isPending}
-              onClick={() => remove.mutate()}
+              onClick={(e) => {
+                // Keep the confirmation open (and disabled) until the request settles.
+                e.preventDefault()
+                remove.mutate()
+              }}
             >
               Apagar
             </AlertDialogAction>
