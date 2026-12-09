@@ -44,6 +44,8 @@ const dashboardSchema = z.object({
   payableTotalCents: z.number().int(),
   availableCents: z.number().int(),
   perDayCents: z.number().int(),
+  /** Accounts plus Carteira minus what is owed on cards (card balances are positive amounts owed). */
+  netWorthCents: z.number().int(),
   cardsMissingCycle: cardsMissingCycleSchema,
   banks: z.object({
     totalCents: z.number().int(),
@@ -106,10 +108,12 @@ export async function getDashboard(app: FastifyInstance) {
           cardBills,
           cardNames,
         })
+        const overview = accountsOverview(accounts)
         return reply.send({
           ...projection,
           cardsMissingCycle,
-          ...accountsOverview(accounts),
+          ...overview,
+          netWorthCents: overview.banks.totalCents - overview.cards.totalCents,
           flow: monthlyFlow({ today, accounts, transactions }),
         })
       },
