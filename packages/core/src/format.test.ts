@@ -129,6 +129,8 @@ describe('maskMoneyText', () => {
   })
 
   it('returns the text unchanged when not hidden', () => {
-    expect(maskMoneyText('Gastou R$ 1.234,56', false)).toBe('Gastou R$ 1.234,56')
+    expect(maskMoneyText('Gastou R$ 1.234,56', false)).toBe(
+      'Gastou R$ 1.234,56',
+    )
   })
 })

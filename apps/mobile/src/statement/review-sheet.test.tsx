@@ -170,7 +170,7 @@ describe('review queue', () => {
     await openReview()
 
     expect(await screen.findByLabelText('Salvar')).toBeDisabled()
-    await fireEvent.press(screen.getByRole('radio', { name: 'Mercado' }))
+    await fireEvent.press(await screen.findByRole('radio', { name: 'Mercado' }))
     expect(screen.getByLabelText('Salvar')).toBeEnabled()
     expect(writes(stubbed)).toEqual([])
   })

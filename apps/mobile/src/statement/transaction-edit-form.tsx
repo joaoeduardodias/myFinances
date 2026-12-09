@@ -56,6 +56,9 @@ const NECESSITY_OPTIONS = [
   { value: 'EMERGENCY', label: 'Emergência' },
 ] as const
 
+/** Key shared by the sheet's mutations so the sheet locks only on its own work. */
+export const TRANSACTION_SHEET_MUTATION = ['transaction-sheet'] as const
+
 const INVALIDATED_KEYS = [
   'analysis',
   'analysis-transactions',
@@ -111,6 +114,7 @@ export function TransactionEditForm({
   ).map((name) => ({ value: name, label: name }))
 
   const save = useMutation({
+    mutationKey: TRANSACTION_SHEET_MUTATION,
     mutationFn: async (applyToSimilar: boolean) => {
       if (descriptionChanged) {
         await setTransactionDescription(

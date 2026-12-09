@@ -81,8 +81,9 @@ export function StatementFiltersBar({
   latestFilters.current = filters
 
   // The route can change q without typing (link, back button): follow it.
+  // Keep what is typed when the URL only echoes it trimmed (trailing space).
   useEffect(() => {
-    setSearch(urlSearch)
+    setSearch((typed) => (typed.trim() === urlSearch ? typed : urlSearch))
   }, [urlSearch])
 
   useEffect(() => {

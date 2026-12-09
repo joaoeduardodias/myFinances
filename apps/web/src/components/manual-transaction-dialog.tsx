@@ -101,9 +101,13 @@ export function ManualTransactionDialog() {
       createManualTransaction(input),
     onSuccess: async () => {
       await Promise.all(
-        ['transactions', 'dashboard', 'accounts', 'notifications'].map((key) =>
-          queryClient.invalidateQueries({ queryKey: [key] }),
-        ),
+        [
+          'transactions',
+          'dashboard',
+          'accounts',
+          'notifications',
+          'transaction-review',
+        ].map((key) => queryClient.invalidateQueries({ queryKey: [key] })),
       )
       toast.success('Lançamento registrado na Carteira.')
       changeOpen(false)

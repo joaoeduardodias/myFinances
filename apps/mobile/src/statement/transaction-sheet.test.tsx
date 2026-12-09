@@ -1,6 +1,7 @@
 import type { Transaction } from '@myfinances/core/http/transactions'
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import { fireEvent, screen, waitFor } from '@testing-library/react-native'
+import { MutationObserver } from '@tanstack/react-query'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native'
 
 import { HIDE_VALUES_STORAGE_KEY } from '@/components/hide-values'
 import { jsonResponse, restoreFetch, withFetch } from '@/test-utils/auth-app'
@@ -66,6 +67,23 @@ function writes(stubbed: ReturnType<typeof stub>) {
 }
 
 describe('TransactionSheet', () => {
+  it('ignores mutations that are not its own when locking the actions', async () => {
+    stub()
+    const { queryClient } = await renderSheet(tx())
+    await screen.findByLabelText('Descrição')
+
+    await act(async () => {
+      new MutationObserver(queryClient, {
+        mutationKey: ['unrelated'],
+        mutationFn: () => new Promise<void>(() => {}),
+      }).mutate()
+    })
+
+    expect(
+      screen.getByRole('button', { name: 'Marcar como transferência' }),
+    ).toBeEnabled()
+  })
+
   it('offers every control but delete on a bank debit', async () => {
     stub()
     await renderSheet(tx())

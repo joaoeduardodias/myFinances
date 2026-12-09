@@ -76,14 +76,15 @@ function DetailContent({
     mutationFn: () =>
       setTransactionTransfer(transaction.id, !transaction.isTransfer),
     onSuccess: onClose,
-    onSettled: () => invalidate('transactions', 'dashboard'),
+    onSettled: () => invalidate('transactions', 'dashboard', 'analysis'),
     onError: () =>
       toast.error('Não foi possível alterar a transferência. Tente novamente.'),
   })
   const remove = useMutation({
     mutationFn: () => deleteTransaction(transaction.id),
     onSuccess: onClose,
-    onSettled: () => invalidate('transactions', 'dashboard', 'accounts'),
+    onSettled: () =>
+      invalidate('transactions', 'dashboard', 'accounts', 'analysis'),
     onError: () =>
       toast.error('Não foi possível apagar o lançamento. Tente novamente.'),
   })

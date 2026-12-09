@@ -119,6 +119,7 @@ interface RenderOptions {
   total?: number
   page?: number
   hideValues?: boolean
+  client?: QueryClient
 }
 
 function renderPage(
@@ -136,9 +137,11 @@ function renderPage(
     totals: options.totals ?? emptyTotals,
     days: options.days ?? [],
   } as never)
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  })
+  const client =
+    options.client ??
+    new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
   return render(
     <QueryClientProvider client={client}>
       <HideValuesProvider>
@@ -260,6 +263,53 @@ describe('Transactions', () => {
     await waitFor(() =>
       expect(setTransactionTransfer).toHaveBeenCalledWith('t1', false),
     )
+  })
+
+  it('marks the review stale after changing the category, the transfer, deleting or creating', async () => {
+    const user = userEvent.setup()
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    const isStale = () =>
+      client.getQueryState(['transaction-review', 'seed'])?.isInvalidated
+    const reseed = () => client.setQueryData(['transaction-review', 'seed'], {})
+    renderPage(
+      [tx(), tx({ id: 't2', description: 'Pix', source: 'MANUAL' })],
+      1,
+      { client },
+    )
+    await screen.findByText('Pix')
+
+    reseed()
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: 'Categoria de Mercado' }),
+      'Uber e táxi',
+    )
+    await waitFor(() => expect(isStale()).toBe(true))
+
+    reseed()
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Marcar como transferência: Mercado',
+      }),
+    )
+    await waitFor(() => expect(isStale()).toBe(true))
+
+    reseed()
+    await user.click(screen.getByRole('button', { name: 'Excluir: Pix' }))
+    const confirm = await screen.findByRole('alertdialog')
+    await user.click(within(confirm).getByRole('button', { name: 'Excluir' }))
+    await waitFor(() => expect(isStale()).toBe(true))
+
+    reseed()
+    await user.click(screen.getByRole('button', { name: 'Lançar manualmente' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.type(within(dialog).getByLabelText('Descrição'), 'Café')
+    await user.type(within(dialog).getByLabelText('Valor (R$)'), '20,00')
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Lançar saída' }),
+    )
+    await waitFor(() => expect(isStale()).toBe(true))
   })
 
   it('sends a negative amount for a manual expense of 20,00', async () => {
@@ -423,6 +473,29 @@ describe('Transactions', () => {
       expect(screen.getByText('2/6')).toBeInTheDocument()
     })
 
+    it('hides the transfer action on card purchases but keeps it on card credits', async () => {
+      renderPage([
+        tx({ account: { name: 'Elo Mais', type: 'CREDIT' } }),
+        tx({
+          id: 't2',
+          description: 'Estorno',
+          amountCents: 2000,
+          account: { name: 'Elo Mais', type: 'CREDIT' },
+        }),
+      ])
+      await screen.findByRole('table')
+      expect(
+        screen.queryByRole('button', {
+          name: 'Marcar como transferência: Mercado',
+        }),
+      ).not.toBeInTheDocument()
+      expect(
+        screen.getByRole('button', {
+          name: 'Marcar como transferência: Estorno',
+        }),
+      ).toBeInTheDocument()
+    })
+
     it('shows the badges of recurring and transfer transactions', async () => {
       renderPage([
         tx({ recurrenceId: 'r1' }),
@@ -451,6 +524,18 @@ describe('Transactions', () => {
       await screen.findByText('Mercado')
       await user.type(screen.getByRole('searchbox', { name: 'Buscar' }), 'pix')
       expect(screen.getByTestId('search')).not.toHaveTextContent('q=')
+    })
+
+    it('keeps the trailing space while typing after the debounce', async () => {
+      const user = userEvent.setup()
+      renderPage([tx()], 1, { url: '/transacoes' })
+      await screen.findByText('Mercado')
+      const box = screen.getByRole('searchbox', { name: 'Buscar' })
+      await user.type(box, 'cafe ')
+      await waitFor(() =>
+        expect(screen.getByTestId('search')).toHaveTextContent('q=cafe'),
+      )
+      expect(box).toHaveValue('cafe ')
     })
 
     it('search input follows an external change of q', async () => {
@@ -682,6 +767,22 @@ describe('Transactions', () => {
       expect(
         await screen.findByText('Atualizado via Pluggy há 3 h'),
       ).toBeInTheDocument()
+    })
+
+    it('shows the sync age right under the toolbar, before the list', async () => {
+      vi.mocked(listConnections).mockResolvedValue([
+        {
+          id: 'c1',
+          lastSyncedAt: new Date(Date.now() - 3 * 3_600_000).toISOString(),
+        },
+      ] as never)
+      renderPage()
+      const status = await screen.findByText('Atualizado via Pluggy há 3 h')
+      const table = await screen.findByRole('table')
+      expect(
+        status.compareDocumentPosition(table) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy()
     })
 
     it('does not show the total count before the last page', async () => {

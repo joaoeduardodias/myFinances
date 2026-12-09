@@ -1,5 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -200,6 +206,36 @@ describe('TransactionDetailDialog', () => {
       expect(setTransactionTransfer).toHaveBeenCalledWith('t1', true),
     )
     await waitFor(() => expect(onClose).toHaveBeenCalled())
+  })
+
+  it('marks the analysis stale after marking a transfer and after deleting', async () => {
+    const user = userEvent.setup()
+    const first = renderDetail(tx())
+    first.client.setQueryData(['analysis', 'seed'], {})
+    await user.click(
+      await screen.findByRole('button', { name: 'Marcar como transferência' }),
+    )
+    await waitFor(() =>
+      expect(
+        first.client.getQueryState(['analysis', 'seed'])?.isInvalidated,
+      ).toBe(true),
+    )
+    cleanup()
+
+    const second = renderDetail(
+      tx({ source: 'MANUAL', account: { name: 'Carteira', type: 'WALLET' } }),
+    )
+    second.client.setQueryData(['analysis', 'seed'], {})
+    await user.click(
+      await screen.findByRole('button', { name: 'Apagar lançamento' }),
+    )
+    const confirm = await screen.findByRole('alertdialog')
+    await user.click(within(confirm).getByRole('button', { name: 'Apagar' }))
+    await waitFor(() =>
+      expect(
+        second.client.getQueryState(['analysis', 'seed'])?.isInvalidated,
+      ).toBe(true),
+    )
   })
 
   it('masks reais when values are hidden', async () => {

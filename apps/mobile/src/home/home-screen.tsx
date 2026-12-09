@@ -48,7 +48,12 @@ export function HomeScreen() {
 
   const sync = useMutation({
     mutationFn: (force: boolean) => syncAll(force),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
+    onSuccess: () =>
+      Promise.all(
+        ['dashboard', 'connections', 'transactions', 'transaction-review'].map(
+          (key) => queryClient.invalidateQueries({ queryKey: [key] }),
+        ),
+      ),
     // The advisor summary may have changed with what the sync brought.
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['advisor'] }),
     onError: (error) => console.warn('Failed to sync connections', error),

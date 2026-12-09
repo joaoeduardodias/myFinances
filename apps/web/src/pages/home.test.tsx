@@ -148,12 +148,12 @@ function connection(overrides: Partial<Connection> = {}): Connection {
 function renderHome(
   data: Partial<Dashboard> = {},
   connections: Connection[] = [connection()],
+  client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  }),
 ) {
   vi.mocked(getDashboard).mockResolvedValue({ ...base, ...data })
   vi.mocked(listConnections).mockResolvedValue(connections)
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  })
   return render(
     <QueryClientProvider client={client}>
       <HideValuesProvider>
@@ -335,9 +335,39 @@ describe('Home', () => {
 
   it('eye hides every money value on the page', async () => {
     localStorage.setItem(HIDE_VALUES_STORAGE_KEY, 'true')
+    vi.mocked(getAdvisor).mockResolvedValue({
+      summary: {
+        day: '2026-10-22',
+        points: ['Sobra R$ 1.234,56 este mês'],
+      },
+      questionsAvailable: true,
+      messages: [
+        { role: 'USER', text: 'posso gastar R$ 300?', proposals: null },
+        {
+          role: 'ASSISTANT',
+          text: 'Pode, sobram R$ 1.234,56.',
+          proposals: [
+            { kind: 'CATEGORY', category: 'Delivery', targetCents: 30000 },
+          ],
+        },
+      ],
+      goals: [
+        {
+          id: 'g1',
+          target: { kind: 'CATEGORY', category: 'Mercado', targetCents: 80000 },
+          startMonth: '2026-09',
+          months: [
+            { month: '2026-09', value: 70000, met: true, partial: false },
+            { month: '2026-10', value: 45000, met: true, partial: true },
+          ],
+        },
+      ],
+    })
     const { container } = renderHome()
     await screen.findByRole('region', { name: 'Seu patrimônio' })
     await screen.findByText('Dias decorridos: 22/31')
+    await screen.findByText('Sobra R$ ••••• este mês')
+    expect(screen.getByText(/Mercado até R\$ •••••/)).toBeInTheDocument()
     expect(container.innerHTML).not.toMatch(/R\$\s?\d/)
     expect(container.textContent).not.toMatch(/R\$\s?\d/)
   })
@@ -512,6 +542,23 @@ describe('Home', () => {
     await waitFor(() => expect(getAdvisor).toHaveBeenCalledTimes(1))
     finishSync({ synced: 1 })
     await waitFor(() => expect(getAdvisor).toHaveBeenCalledTimes(2))
+  })
+
+  it('marks transactions, connections and the review stale when the sync ends', async () => {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    for (const key of ['transactions', 'connections', 'transaction-review']) {
+      client.setQueryData([key, 'seed'], {})
+    }
+    renderHome({}, [connection()], client)
+    await waitFor(() => expect(syncAll).toHaveBeenCalledTimes(1))
+    await waitFor(() => {
+      for (const key of ['transactions', 'transaction-review']) {
+        expect(client.getQueryState([key, 'seed'])?.isInvalidated).toBe(true)
+      }
+    })
+    expect(listConnections).toHaveBeenCalledTimes(2)
   })
 
   it('forces a sync from the button', async () => {

@@ -16,7 +16,10 @@ import { BottomSheet } from '@/components/bottom-sheet'
 import { FormError } from '@/components/form-error'
 import { useHideValues } from '@/components/hide-values'
 import { SubmitButton } from '@/components/submit-button'
-import { TransactionEditForm } from './transaction-edit-form'
+import {
+  TRANSACTION_SHEET_MUTATION,
+  TransactionEditForm,
+} from './transaction-edit-form'
 
 interface TransactionSheetProps {
   transaction: Transaction | null
@@ -55,7 +58,7 @@ function DetailContent({
   const queryClient = useQueryClient()
   const actions = transactionActions(transaction)
   // One action at a time: the form's save counts too.
-  const busy = useIsMutating() > 0
+  const busy = useIsMutating({ mutationKey: TRANSACTION_SHEET_MUTATION }) > 0
   const [confirmingDelete, setConfirmingDelete] = useState(false)
 
   function invalidate(...keys: string[]) {
@@ -67,6 +70,7 @@ function DetailContent({
   }
 
   const toggleTransfer = useMutation({
+    mutationKey: TRANSACTION_SHEET_MUTATION,
     mutationFn: () =>
       setTransactionTransfer(transaction.id, !transaction.isTransfer),
     onSuccess: onClose,
@@ -74,6 +78,7 @@ function DetailContent({
     onError: (error) => console.warn('Failed to change the transfer', error),
   })
   const remove = useMutation({
+    mutationKey: TRANSACTION_SHEET_MUTATION,
     mutationFn: () => deleteTransaction(transaction.id),
     onSuccess: onClose,
     onSettled: () =>

@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import { act, fireEvent, within } from '@testing-library/react-native'
+import { act, fireEvent, waitFor, within } from '@testing-library/react-native'
 import { screen } from 'expo-router/testing-library'
 import { REFRESH_TOKEN_KEY } from '@/auth/session'
 import { HIDE_VALUES_STORAGE_KEY } from '@/components/hide-values'
@@ -491,10 +491,20 @@ describe('Home tab', () => {
 
   it('eye hides every money value on the page', async () => {
     await AsyncStorage.setItem(HIDE_VALUES_STORAGE_KEY, 'true')
-    await renderHome()
+    await renderHome({
+      advisor: () =>
+        jsonResponse(200, {
+          ...advisor,
+          summary: {
+            day: '2026-10-22',
+            points: ['Sobra R$ 1.234,56 este mês'],
+          },
+        }),
+    })
 
     await screen.findByText('Dias decorridos: 22/31')
     await screen.findByRole('button', { name: 'Mostrar valores' })
+    await screen.findByText('Sobra R$ ••••• este mês')
 
     expect(screen.queryAllByText(/R\$\s?\d/)).toHaveLength(0)
     const chart = screen.getByLabelText(/Gráfico da evolução mensal/)
@@ -522,6 +532,24 @@ describe('Home tab', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Sincronizar' }))
 
     expect(syncs()).toHaveLength(2)
+  })
+
+  it('marks transactions, connections and the review stale when the sync ends', async () => {
+    const { app } = await renderHome()
+    await screen.findByText('Nubank')
+    for (const key of ['transactions', 'transaction-review']) {
+      app.queryClient.setQueryData([key, 'seed'], {})
+    }
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Sincronizar' }))
+
+    await waitFor(() => {
+      for (const key of ['transactions', 'transaction-review']) {
+        expect(
+          app.queryClient.getQueryState([key, 'seed'])?.isInvalidated,
+        ).toBe(true)
+      }
+    })
   })
 
   it('pull to refresh refetches the dashboard and the connections', async () => {

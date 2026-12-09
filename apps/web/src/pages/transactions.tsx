@@ -134,7 +134,7 @@ export function Transactions() {
           },
         )
       }
-      return invalidate(['transactions'])
+      return invalidate(['transactions'], ['transaction-review'])
     },
     onError: () =>
       toast.error('Não foi possível alterar a categoria. Tente novamente.'),
@@ -142,13 +142,20 @@ export function Transactions() {
   const changeTransfer = useMutation({
     mutationFn: (v: { id: string; isTransfer: boolean }) =>
       setTransactionTransfer(v.id, v.isTransfer),
-    onSuccess: () => invalidate(['transactions'], ['dashboard']),
+    onSuccess: () =>
+      invalidate(['transactions'], ['dashboard'], ['transaction-review']),
     onError: () =>
       toast.error('Não foi possível alterar a transferência. Tente novamente.'),
   })
   const remove = useMutation({
     mutationFn: (id: string) => deleteTransaction(id),
-    onSuccess: () => invalidate(['transactions'], ['dashboard'], ['accounts']),
+    onSuccess: () =>
+      invalidate(
+        ['transactions'],
+        ['dashboard'],
+        ['accounts'],
+        ['transaction-review'],
+      ),
     onError: () =>
       toast.error('Não foi possível excluir o lançamento. Tente novamente.'),
   })
@@ -171,6 +178,11 @@ export function Transactions() {
 
       <ReviewCard />
       <StatementToolbar filters={filters} onChange={applyFilters} />
+      {syncedAt && (
+        <p className="text-muted-foreground text-xs">
+          {`Atualizado via Pluggy ${formatTimeAgo(syncedAt, new Date())}`}
+        </p>
+      )}
       {data && <StatementSummary totals={data.totals} />}
       <StatementFiltersBar
         filters={filters}
@@ -249,14 +261,9 @@ export function Transactions() {
           </nav>
         </>
       )}
-      {data && (isLastPage || syncedAt) && (
-        <footer className="text-muted-foreground flex flex-col items-center gap-1 text-xs">
-          {isLastPage && data.transactions.length > 0 && (
-            <p>{`Todas as ${data.total} transações do período`}</p>
-          )}
-          {syncedAt && (
-            <p>{`Atualizado via Pluggy ${formatTimeAgo(syncedAt, new Date())}`}</p>
-          )}
+      {data && isLastPage && data.transactions.length > 0 && (
+        <footer className="text-muted-foreground text-center text-xs">
+          <p>{`Todas as ${data.total} transações do período`}</p>
         </footer>
       )}
       <TransactionDetailDialog

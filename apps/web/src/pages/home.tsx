@@ -101,7 +101,12 @@ export function Home() {
 
   const sync = useMutation({
     mutationFn: (force: boolean) => syncAll(force),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
+    onSuccess: () =>
+      Promise.all(
+        ['dashboard', 'connections', 'transactions', 'transaction-review'].map(
+          (key) => queryClient.invalidateQueries({ queryKey: [key] }),
+        ),
+      ),
     // O resumo do consultor pode ter mudado com o que o sync trouxe.
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['advisor'] }),
     onError: () =>
