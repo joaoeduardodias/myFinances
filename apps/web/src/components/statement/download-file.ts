@@ -7,5 +7,6 @@ export function downloadFile(fileName: string, bytes: BlobPart, type: string) {
   document.body.append(link)
   link.click()
   link.remove()
-  URL.revokeObjectURL(url)
+  // Revoking right after click can cancel the download in some browsers.
+  setTimeout(() => URL.revokeObjectURL(url), 0)
 }

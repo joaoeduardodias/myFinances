@@ -32,6 +32,7 @@ export async function getTransactions(app: FastifyInstance) {
               transactions: z.array(transactionSchema),
               page: z.number().int(),
               totalPages: z.number().int(),
+              total: z.number().int(),
               totals: z.object({
                 incomeCents: z.number().int(),
                 expenseCents: z.number().int(),
@@ -83,6 +84,7 @@ export async function getTransactions(app: FastifyInstance) {
           transactions: rows.map(serializeTransaction),
           page,
           totalPages: Math.max(1, Math.ceil(count / PAGE_SIZE)),
+          total: count,
           totals: { incomeCents, expenseCents, netCents: incomeCents + expenseCents },
           days: pageDates.map((date) => ({ date: fromDbDate(date), netCents: netByDate.get(fromDbDate(date)) ?? 0 })),
         })

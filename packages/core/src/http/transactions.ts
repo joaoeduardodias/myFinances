@@ -53,6 +53,8 @@ export interface TransactionsPage {
   transactions: Transaction[]
   page: number
   totalPages: number
+  /** Count of the whole filter, not only of this page. */
+  total: number
   totals: { incomeCents: number; expenseCents: number; netCents: number }
   /** Saldo do dia, com os dias da página. */
   days: { date: IsoDate; netCents: number }[]

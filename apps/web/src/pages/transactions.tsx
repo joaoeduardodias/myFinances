@@ -50,9 +50,6 @@ import {
   type TransactionSortColumn,
 } from '@/http/transactions'
 
-// Mirrors the API page size: the list response carries no total count.
-const STATEMENT_PAGE_SIZE = 50
-
 function latestSync(connections: { lastSyncedAt: string | null }[]) {
   const dates = connections.flatMap((c) =>
     c.lastSyncedAt ? [c.lastSyncedAt] : [],
@@ -249,7 +246,7 @@ export function Transactions() {
       {data && (isLastPage || syncedAt) && (
         <footer className="text-muted-foreground flex flex-col items-center gap-1 text-xs">
           {isLastPage && data.transactions.length > 0 && (
-            <p>{`Todas as ${(data.page - 1) * STATEMENT_PAGE_SIZE + data.transactions.length} transações do período`}</p>
+            <p>{`Todas as ${data.total} transações do período`}</p>
           )}
           {syncedAt && (
             <p>{`Atualizado via Pluggy ${formatTimeAgo(syncedAt, new Date())}`}</p>

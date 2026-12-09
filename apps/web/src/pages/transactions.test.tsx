@@ -8,7 +8,7 @@ import {
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { HTTPError } from 'ky'
-import { MemoryRouter, useLocation } from 'react-router-dom'
+import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -96,13 +96,23 @@ function setViewport(width: number) {
 }
 
 function LocationProbe() {
-  return <output data-testid="search">{useLocation().search}</output>
+  const navigate = useNavigate()
+  return (
+    <>
+      <output data-testid="search">{useLocation().search}</output>
+      <button type="button" onClick={() => navigate('/transacoes?q=boleto')}>
+        Simular link externo
+      </button>
+    </>
+  )
 }
 
 interface RenderOptions {
   url?: string
   totals?: typeof emptyTotals
   days?: { date: string; netCents: number }[]
+  total?: number
+  page?: number
   hideValues?: boolean
 }
 
@@ -115,8 +125,9 @@ function renderPage(
   vi.mocked(listCategories).mockResolvedValue(['Restaurante', 'Uber e táxi'])
   vi.mocked(listTransactions).mockResolvedValue({
     transactions,
-    page: 1,
+    page: options.page ?? 1,
     totalPages,
+    total: options.total ?? transactions.length,
     totals: options.totals ?? emptyTotals,
     days: options.days ?? [],
   } as never)
@@ -421,6 +432,18 @@ describe('Transactions', () => {
       expect(screen.getByTestId('search')).not.toHaveTextContent('q=')
     })
 
+    it('search input follows an external change of q', async () => {
+      const user = userEvent.setup()
+      renderPage([tx()], 1, { url: '/transacoes?q=pix' })
+      const input = await screen.findByRole('searchbox', { name: 'Buscar' })
+      expect(input).toHaveValue('pix')
+      // The route changes q without the user typing (e.g. a link or back button).
+      await user.click(
+        screen.getByRole('button', { name: 'Simular link externo' }),
+      )
+      await waitFor(() => expect(input).toHaveValue('boleto'))
+    })
+
     it('bank chip filters by all accounts of the bank', async () => {
       const user = userEvent.setup()
       renderPage()
@@ -593,7 +616,9 @@ describe('Transactions', () => {
       expect(downloads[0]).toBe('extrato-2026-10.csv|blob:extrato')
       const blob = (createObjectURL.mock.calls[0] as unknown[])[0] as Blob
       expect(blob.type).toBe('text/csv;charset=utf-8')
-      expect(revokeObjectURL).toHaveBeenCalledWith('blob:extrato')
+      await waitFor(() =>
+        expect(revokeObjectURL).toHaveBeenCalledWith('blob:extrato'),
+      )
       expect(exportTransactions).toHaveBeenCalledWith(
         expect.objectContaining({ page: 1 }),
       )
@@ -629,9 +654,9 @@ describe('Transactions', () => {
         },
         { id: 'c2', lastSyncedAt: null },
       ] as never)
-      renderPage([tx(), tx({ id: 't2' })])
+      renderPage([tx(), tx({ id: 't2' })], 3, { total: 102, page: 3 })
       expect(
-        await screen.findByText('Todas as 2 transações do período'),
+        await screen.findByText('Todas as 102 transações do período'),
       ).toBeInTheDocument()
       expect(
         await screen.findByText('Atualizado via Pluggy há 3 h'),

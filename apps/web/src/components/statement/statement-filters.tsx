@@ -1,6 +1,6 @@
 import type { StatementFilters } from '@myfinances/core'
 import { Search } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { useHideValues } from '@/components/hide-values'
 import { NativeSelect } from '@/components/native-select'
@@ -76,15 +76,25 @@ export function StatementFiltersBar({
   const { money } = useHideValues()
   const [search, setSearch] = useState(filters.q ?? '')
 
+  const urlSearch = filters.q ?? ''
+  const latestFilters = useRef(filters)
+  latestFilters.current = filters
+
+  // The route can change q without typing (link, back button): follow it.
+  useEffect(() => {
+    setSearch(urlSearch)
+  }, [urlSearch])
+
   useEffect(() => {
     const term = search.trim()
-    if (term === (filters.q ?? '')) return
+    if (term === urlSearch) return
     const timer = setTimeout(
-      () => onChange({ ...filters, q: term || undefined, page: 1 }),
+      () =>
+        onChange({ ...latestFilters.current, q: term || undefined, page: 1 }),
       SEARCH_DELAY_MS,
     )
     return () => clearTimeout(timer)
-  }, [search, filters, onChange])
+  }, [search, urlSearch, onChange])
 
   const chips = buildChips(dashboard)
 

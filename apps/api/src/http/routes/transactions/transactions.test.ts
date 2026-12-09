@@ -184,6 +184,17 @@ describe('GET /transactions', () => {
     expect(res.json().message).toContain('A data inicial deve ser antes da final.')
   })
 
+  it('returns the total count of the filter, not only of the page', async () => {
+    prismaMock.transaction.count.mockResolvedValue(120)
+    prismaMock.transaction.findMany.mockResolvedValue([row])
+    prismaMock.transaction.aggregate.mockResolvedValue({ _sum: { amountCents: 0 } })
+    prismaMock.transaction.groupBy.mockResolvedValue([])
+
+    const res = await call(getTransactions, { method: 'GET', url: '/transactions' })
+
+    expect(res.json()).toMatchObject({ total: 120, totalPages: 3 })
+  })
+
   it('returns the new transaction fields, the totals and the net per day', async () => {
     const other = { ...row, id: uuid('tx2'), date: new Date('2026-10-04T00:00:00Z') }
     prismaMock.transaction.count.mockResolvedValue(2)
