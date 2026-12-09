@@ -34,6 +34,7 @@ import { linkTransactions } from './recurrences/link-transactions'
 import { unlinkTransaction } from './recurrences/unlink-transaction'
 import { updateRecurrence } from './recurrences/update-recurrence'
 import { exportTransactions } from './transactions/export-transactions'
+import { getTransactionReview } from './transactions/get-transaction-review'
 import { getTransactionSimilar } from './transactions/get-transaction-similar'
 import { getTransactions } from './transactions/get-transactions'
 import { saveTransactionRecurrence } from './transactions/save-transaction-recurrence'
@@ -202,6 +203,7 @@ describe('isolamento entre usuários', () => {
       getAccounts,
       getTransactions,
       exportTransactions,
+      getTransactionReview,
       updateTransactionCategory,
       updateTransactionDescription,
       getTransactionSimilar,
@@ -311,6 +313,43 @@ describe('isolamento entre usuários', () => {
       })
       expect(res.statusCode).toBe(200)
       expect(res.body.trimEnd().split('\r\n')).toHaveLength(1)
+    })
+
+    it("GET /transactions/review as B never lists A's items", async () => {
+      // Created here and removed after: a shared fixture would change the counts of the other list tests.
+      const unpairedTransfer = await prisma.transaction.create({
+        data: {
+          userId: userAId,
+          accountId: bankId,
+          date: toDbDate(isoMonthsAgo(0, 1)),
+          description: 'PIX A',
+          descriptionKey: 'pix a',
+          amountCents: -5_000,
+          category: 'Outros',
+          isTransfer: true,
+          status: 'POSTED',
+          source: 'MANUAL',
+        },
+      })
+      try {
+        const tokenA = await signToken(app, { sub: userAId })
+        const asA = await app.inject({ method: 'GET', url: '/transactions/review', headers: authHeaders(tokenA) })
+        expect(asA.json()).toMatchObject({
+          recurrences: { total: 1 },
+          transfers: { total: 1 },
+          uncategorized: { total: 1 },
+        })
+
+        const res = await app.inject({ method: 'GET', url: '/transactions/review', headers: asB() })
+        expect(res.statusCode).toBe(200)
+        expect(res.json()).toEqual({
+          recurrences: { total: 0, items: [] },
+          transfers: { total: 0, items: [] },
+          uncategorized: { total: 0, items: [] },
+        })
+      } finally {
+        await prisma.transaction.delete({ where: { id: unpairedTransfer.id } })
+      }
     })
 
     it('GET /accounts traz só a Carteira de B', async () => {
