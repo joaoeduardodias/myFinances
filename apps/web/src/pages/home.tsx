@@ -1,28 +1,18 @@
-import { formatBRL, formatDate } from '@myfinances/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { RefreshCw, TriangleAlert } from 'lucide-react'
+import { TriangleAlert } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
-import { BanksOverview, CardsOverview } from '@/components/accounts-overview'
+import { ConnectedAccounts } from '@/components/accounts-overview'
 import { AdvisorCard } from '@/components/advisor-card'
+import { HomeHeader } from '@/components/home/home-header'
+import { NetWorthCard } from '@/components/home/net-worth-card'
+import { SpendCard } from '@/components/home/spend-card'
 import { FlowChart, FlowSummary } from '@/components/monthly-flow'
 import { PayablesOverview } from '@/components/payables-overview'
 import { Button } from '@/components/ui/button'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { type Dashboard, getDashboard, syncAll } from '@/http/dashboard'
-
-const monthLabel = new Intl.DateTimeFormat('pt-BR', {
-  month: 'long',
-  year: 'numeric',
-})
 
 const linkClass = 'font-medium underline underline-offset-4'
 
@@ -44,67 +34,60 @@ function DashboardSkeleton() {
       className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_400px] xl:gap-6"
       aria-busy="true"
     >
-      <div className="flex flex-col gap-4 xl:order-2">
+      <div className="flex flex-col gap-4 xl:gap-6">
+        <Skeleton className="h-52" />
         <Skeleton className="h-64" />
-        <Skeleton className="h-64" />
-        <Skeleton className="h-48" />
-        <Skeleton className="h-40" />
-      </div>
-      <div className="flex flex-col gap-4 xl:order-1 xl:gap-6">
-        <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-4">
-          {[0, 1, 2, 3].map((i) => (
-            <Skeleton key={i} className="h-32" />
-          ))}
-        </div>
+        <Skeleton className="h-32" />
         <Skeleton className="h-[30rem]" />
+      </div>
+      <div className="flex flex-col gap-4 xl:gap-6">
+        <Skeleton className="h-48" />
+        <Skeleton className="h-64" />
+        <Skeleton className="h-40" />
       </div>
     </div>
   )
 }
 
+// Phone: one column in the spec's order (the `order-*` classes). Wide screen: the two
+// wrappers become columns and the order classes are dropped (each side keeps its source order).
 function DashboardContent({ data }: { data: Dashboard }) {
-  const { nextIncome, windowEnd } = data
-  const perDayTarget = nextIncome
-    ? `${nextIncome.description} (${formatDate(nextIncome.date)})`
-    : `o fim do mês (${formatDate(windowEnd)})`
-
-  // No celular, contas e cartões vêm primeiro; na tela larga, ficam na coluna da direita.
   return (
-    <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_400px] xl:gap-6">
-      <aside className="flex flex-col gap-4 xl:order-2">
-        <BanksOverview banks={data.banks} />
-        <CardsOverview cards={data.cards} />
-        <PayablesOverview
-          payables={data.payables}
-          totalCents={data.payableTotalCents}
-          today={data.today}
-          windowEnd={windowEnd}
-        />
-
-        <Card>
-          <CardHeader>
-            <CardDescription>Quanto posso gastar</CardDescription>
-            <CardTitle
-              className={`text-4xl font-semibold tabular-nums ${
-                data.availableCents < 0 ? 'text-destructive' : ''
-              }`}
-            >
-              {formatBRL(data.availableCents)}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-muted-foreground tabular-nums">
-              {`${formatBRL(data.perDayCents)}/dia até ${perDayTarget}`}
-            </p>
-          </CardContent>
-        </Card>
-      </aside>
-
-      <div className="flex min-w-0 flex-col gap-4 xl:order-1 xl:gap-6">
-        <AdvisorCard today={data.today} />
-        <FlowSummary flow={data.flow} />
-        <FlowChart flow={data.flow} />
+    <div className="flex flex-col gap-4 xl:grid xl:grid-cols-[minmax(0,1fr)_400px] xl:items-start xl:gap-6">
+      <div className="contents xl:flex xl:min-w-0 xl:flex-col xl:gap-6">
+        <div className="order-1 xl:order-none">
+          <NetWorthCard data={data} />
+        </div>
+        <div className="order-3 xl:order-none">
+          <AdvisorCard today={data.today} />
+        </div>
+        <div className="order-4 xl:order-none">
+          <FlowSummary flow={data.flow} />
+        </div>
+        <div className="order-6 xl:order-none">
+          <FlowChart flow={data.flow} />
+        </div>
       </div>
+      <aside className="contents xl:flex xl:flex-col xl:gap-6">
+        <div className="order-2 xl:order-none">
+          <ConnectedAccounts
+            banks={data.banks}
+            cards={data.cards}
+            today={data.today}
+          />
+        </div>
+        <div className="order-7 xl:order-none">
+          <PayablesOverview
+            payables={data.payables}
+            totalCents={data.payableTotalCents}
+            today={data.today}
+            windowEnd={data.windowEnd}
+          />
+        </div>
+        <div className="order-5 xl:order-none">
+          <SpendCard data={data} />
+        </div>
+      </aside>
     </div>
   )
 }
@@ -136,28 +119,7 @@ export function Home() {
 
   return (
     <div className="flex w-full flex-col gap-4 p-4 sm:p-6 lg:p-8">
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Início</h1>
-          {data && (
-            <p className="text-muted-foreground text-sm">
-              {`Visão geral · ${monthLabel.format(new Date(`${data.today}T12:00:00`))}`}
-            </p>
-          )}
-        </div>
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={sync.isPending}
-          onClick={() => sync.mutate(true)}
-        >
-          <RefreshCw
-            className={sync.isPending ? 'animate-spin' : ''}
-            aria-hidden
-          />
-          Sincronizar
-        </Button>
-      </div>
+      <HomeHeader syncing={sync.isPending} onSync={() => sync.mutate(true)} />
 
       {data?.noIncomeConfigured && (
         <Notice>

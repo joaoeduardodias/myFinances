@@ -1,27 +1,12 @@
 import type { IsoDate } from '@myfinances/core'
-import { formatBRL, formatDate } from '@myfinances/core'
+import { dueLabel, formatDate } from '@myfinances/core'
 import { CalendarClock, CreditCard, Repeat } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { useHideValues } from '@/components/hide-values'
 import { Card } from '@/components/ui/card'
 import type { Payable } from '@/http/dashboard'
 
 import { rowLink, sectionLabel } from './accounts-overview'
-
-const DAY_MS = 86_400_000
-
-function daysBetween(from: IsoDate, to: IsoDate): number {
-  return Math.round(
-    (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS,
-  )
-}
-
-function dueLabel(dueDate: IsoDate, today: IsoDate): string {
-  const days = daysBetween(dueDate, today)
-  if (days === 0) return 'Vence hoje'
-  if (days === 1) return 'Venceu ontem'
-  if (days > 1) return `Venceu há ${days} dias`
-  return `Vence em ${formatDate(dueDate)}`
-}
 
 /** Fatura vai para o cartão (o `refId` é `accountId:vencimento`); recorrente, para Recorrentes. */
 function payableHref(payable: Payable): string {
@@ -32,6 +17,7 @@ function payableHref(payable: Payable): string {
 
 function PayableRow({ payable, today }: { payable: Payable; today: IsoDate }) {
   const overdue = payable.dueDate < today
+  const { money } = useHideValues()
   const Icon = payable.kind === 'BILL' ? CreditCard : Repeat
   return (
     <li>
@@ -46,14 +32,26 @@ function PayableRow({ payable, today }: { payable: Payable; today: IsoDate }) {
           <span className="block truncate font-medium">
             {payable.description}
           </span>
-          <span
-            className={`block text-xs ${overdue ? 'text-destructive font-medium' : 'text-muted-foreground'}`}
-          >
-            {dueLabel(payable.dueDate, today)}
+          <span className="flex flex-wrap items-center gap-x-2 text-xs">
+            <span className="bg-muted rounded px-1.5 py-0.5 tabular-nums">
+              {formatDate(payable.dueDate).slice(0, 5)}
+            </span>
+            <span
+              className={
+                overdue
+                  ? 'text-destructive font-medium'
+                  : 'text-muted-foreground'
+              }
+            >
+              {dueLabel(payable.dueDate, today)}
+            </span>
+            <span className="text-muted-foreground">
+              {payable.kind === 'BILL' ? 'Fatura' : 'Recorrente'}
+            </span>
           </span>
         </span>
         <span className="text-destructive font-semibold tabular-nums">
-          {formatBRL(payable.amountCents)}
+          {money(payable.amountCents)}
         </span>
       </Link>
     </li>
@@ -72,6 +70,7 @@ export function PayablesOverview({
   today: IsoDate
   windowEnd: IsoDate
 }) {
+  const { money } = useHideValues()
   const overdue = payables.filter((p) => p.dueDate < today)
   const upcoming = payables.filter((p) => p.dueDate >= today)
   const groups = [
@@ -83,13 +82,14 @@ export function PayablesOverview({
     <Card role="region" className="gap-0 py-0" aria-labelledby="payables-title">
       <header className="flex flex-col gap-2 border-b px-6 py-5">
         <h2 id="payables-title" className={sectionLabel}>
-          <CalendarClock className="text-destructive size-4" aria-hidden />A
-          pagar
+          <CalendarClock className="text-destructive size-4" aria-hidden />
+          Próximos compromissos
         </h2>
+        <p className="text-muted-foreground text-xs">A pagar</p>
         <p
           className={`text-3xl font-semibold tabular-nums ${totalCents > 0 ? 'text-destructive' : ''}`}
         >
-          {formatBRL(totalCents)}
+          {money(totalCents)}
         </p>
       </header>
       {groups.length === 0 ? (

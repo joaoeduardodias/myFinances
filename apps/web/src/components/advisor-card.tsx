@@ -33,7 +33,8 @@ export function AdvisorCard({ today }: { today: IsoDate }) {
   if (!data) return null
 
   return (
-    <Card>
+    // FINORA gradient; the muted tone is lifted so secondary text stays readable on it.
+    <Card className="from-ai-from to-ai-to border-0 bg-gradient-to-br text-white [--muted-foreground:rgb(255_255_255/0.8)]">
       <CardHeader>
         <CardDescription>Consultor</CardDescription>
         {data.messages.length > 0 && (

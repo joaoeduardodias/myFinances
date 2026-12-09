@@ -4,7 +4,13 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import {
+  HIDE_VALUES_STORAGE_KEY,
+  HideValuesProvider,
+} from '@/components/hide-values'
 import { getAdvisor } from '@/http/advisor'
+import { getProfile } from '@/http/auth'
+import { type Connection, listConnections } from '@/http/connections'
 import { type Dashboard, getDashboard, syncAll } from '@/http/dashboard'
 
 import { Home } from './home'
@@ -13,6 +19,8 @@ vi.mock('@/http/dashboard', () => ({
   getDashboard: vi.fn(),
   syncAll: vi.fn(),
 }))
+vi.mock('@/http/auth', () => ({ getProfile: vi.fn() }))
+vi.mock('@/http/connections', () => ({ listConnections: vi.fn() }))
 vi.mock('@/http/advisor', () => ({
   getAdvisor: vi.fn(() => new Promise(() => {})),
   askAdvisor: vi.fn(),
@@ -122,16 +130,37 @@ const base: Dashboard = {
   ],
 }
 
-function renderHome(data: Partial<Dashboard> = {}) {
+const hoursAgo = (hours: number) =>
+  new Date(Date.now() - hours * 3_600_000).toISOString()
+
+function connection(overrides: Partial<Connection> = {}): Connection {
+  return {
+    id: 'c1',
+    connectorName: 'Bradesco',
+    status: 'UPDATED',
+    consentExpiresAt: null,
+    lastSyncedAt: hoursAgo(3),
+    lastError: null,
+    ...overrides,
+  }
+}
+
+function renderHome(
+  data: Partial<Dashboard> = {},
+  connections: Connection[] = [connection()],
+) {
   vi.mocked(getDashboard).mockResolvedValue({ ...base, ...data })
+  vi.mocked(listConnections).mockResolvedValue(connections)
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter>
-        <Home />
-      </MemoryRouter>
+      <HideValuesProvider>
+        <MemoryRouter>
+          <Home />
+        </MemoryRouter>
+      </HideValuesProvider>
     </QueryClientProvider>,
   )
 }
@@ -139,7 +168,12 @@ function renderHome(data: Partial<Dashboard> = {}) {
 describe('Home', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    localStorage.clear()
     vi.mocked(syncAll).mockResolvedValue({ synced: 0 })
+    vi.mocked(listConnections).mockResolvedValue([connection()])
+    vi.mocked(getProfile).mockResolvedValue({
+      user: { name: 'João Dias' },
+    } as Awaited<ReturnType<typeof getProfile>>)
     vi.mocked(getAdvisor).mockReturnValue(new Promise(() => {}))
   })
 
@@ -151,58 +185,142 @@ describe('Home', () => {
     ).toBeInTheDocument()
   })
 
-  it('shows bank accounts grouped by institution, with share and wallet', async () => {
+  it('shows the net worth and the month result', async () => {
     renderHome()
-    const banks = await screen.findByRole('region', {
-      name: 'Contas bancárias',
-    })
-    expect(within(banks).getByText('R$ 1.009,40')).toBeInTheDocument()
-    expect(within(banks).getByText('2 contas · 55,3%')).toBeInTheDocument()
-    // O primeiro é o total do grupo; o segundo, a conta dentro dele.
-    expect(within(banks).getAllByText('R$ 558,23')[0]).toHaveClass(
+    const worth = await screen.findByRole('region', { name: 'Seu patrimônio' })
+    expect(within(worth).getByText('R$ 2.500,00')).toBeInTheDocument()
+    expect(within(worth).getByText('+R$ 3.350,00 este mês')).toHaveClass(
       'text-income',
     )
-    expect(within(banks).getAllByText('-R$ 10,00')[0]).toHaveClass(
-      'text-destructive',
-    )
-    expect(within(banks).getByText('Banco Bradesco')).not.toBeVisible()
-    await userEvent.setup().click(within(banks).getByText('Bradesco'))
-    expect(within(banks).getByText('Banco Bradesco')).toBeVisible()
-    expect(
-      within(banks).getByRole('link', { name: /Banco Bradesco/ }),
-    ).toHaveAttribute('href', '/transacoes?accountId=a1')
+    expect(within(worth).getByText('Saldo em contas')).toBeInTheDocument()
+    expect(within(worth).getByText('R$ 1.009,40')).toBeInTheDocument()
+    expect(within(worth).getByText('Cartões')).toBeInTheDocument()
+    expect(within(worth).getByText('R$ 4.885,39')).toBeInTheDocument()
+    expect(within(worth).getByText('84% do limite usado')).toBeInTheDocument()
   })
 
-  it('shows credit cards with the used share of the limit', async () => {
-    renderHome()
-    const cards = await screen.findByRole('region', {
-      name: 'Cartões de crédito',
-    })
-    expect(within(cards).getByText('R$ 4.885,39')).toHaveClass(
-      'text-destructive',
-    )
-    expect(within(cards).getByText('84% utilizado')).toBeInTheDocument()
-    expect(within(cards).getByText('Limite: R$ 5.847,07')).toBeInTheDocument()
-    expect(within(cards).getByRole('progressbar')).toHaveAttribute(
-      'aria-valuenow',
-      '84',
-    )
-    expect(within(cards).getByText('xxxx 0187')).toBeInTheDocument()
-    expect(within(cards).getByText('R$ 0,00')).toHaveClass('text-destructive')
-    expect(within(cards).getByRole('link', { name: /gold/ })).toHaveAttribute(
-      'href',
-      '/cartoes/k2',
-    )
-  })
-
-  it('hides the limit bar when no card has a limit', async () => {
+  it('signs a negative month result with a minus', async () => {
     renderHome({
-      cards: { ...base.cards, limitCents: null, limitUsedCents: 0 },
+      flow: [
+        ...base.flow.slice(0, -1),
+        { month: '2026-10', creditCents: 0, debitCents: 20000, cardCents: 0 },
+      ],
     })
-    const cards = await screen.findByRole('region', {
-      name: 'Cartões de crédito',
+    const worth = await screen.findByRole('region', { name: 'Seu patrimônio' })
+    expect(within(worth).getByText('-R$ 200,00 este mês')).toHaveClass(
+      'text-destructive',
+    )
+  })
+
+  it('bank card links to the statement filtered by its accounts', async () => {
+    renderHome()
+    const accounts = await screen.findByRole('region', {
+      name: 'Contas conectadas',
     })
-    expect(within(cards).queryByRole('progressbar')).not.toBeInTheDocument()
+    const bank = within(accounts).getByRole('link', { name: /Bradesco/ })
+    expect(bank).toHaveAttribute(
+      'href',
+      '/transacoes?accountId=a1&accountId=a2',
+    )
+    expect(within(bank).getByText('R$ 558,23')).toHaveClass('text-income')
+    expect(within(bank).getByText('2 contas')).toBeInTheDocument()
+    const wallet = within(accounts).getByRole('link', { name: /Carteira/ })
+    expect(wallet).toHaveAttribute('href', '/transacoes?accountId=w')
+    expect(within(wallet).getByText('-R$ 10,00')).toHaveClass(
+      'text-destructive',
+    )
+  })
+
+  it('card links to the statement filtered by the card', async () => {
+    renderHome()
+    const accounts = await screen.findByRole('region', {
+      name: 'Contas conectadas',
+    })
+    const card = within(accounts).getByRole('link', { name: /gold/ })
+    expect(card).toHaveAttribute('href', '/transacoes?accountId=k2')
+    const caixa = within(accounts).getByRole('link', { name: /CAIXA ELO/ })
+    expect(within(caixa).getByText('R$ 4.233,73')).toHaveClass(
+      'text-destructive',
+    )
+    expect(within(caixa).getByText('xxxx 0187')).toBeInTheDocument()
+    expect(within(caixa).getByText('Limite R$ 5.000,00')).toBeInTheDocument()
+  })
+
+  it('greets with the first name', async () => {
+    renderHome()
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: /^(Bom dia|Boa tarde|Boa noite), João$/,
+      }),
+    ).toBeInTheDocument()
+  })
+
+  it('shows only the greeting while the profile is not loaded', async () => {
+    vi.mocked(getProfile).mockReturnValue(new Promise(() => {}))
+    renderHome()
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: /^(Bom dia|Boa tarde|Boa noite)$/,
+      }),
+    ).toBeInTheDocument()
+  })
+
+  it('shows the connection status with the last sync', async () => {
+    renderHome({}, [
+      connection({ id: 'c1', lastSyncedAt: hoursAgo(5) }),
+      connection({ id: 'c2', lastSyncedAt: hoursAgo(2) }),
+    ])
+    expect(
+      await screen.findByText(
+        '2 contas conectadas via Pluggy · sincronizado há 2 h',
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('links to connections when none is connected', async () => {
+    renderHome({}, [])
+    const link = await screen.findByRole('link', {
+      name: 'Nenhuma conta conectada',
+    })
+    expect(link).toHaveAttribute('href', '/conexoes')
+  })
+
+  it('shows the attention notice when a connection has an error', async () => {
+    renderHome({}, [connection({ lastError: 'boom' })])
+    const link = await screen.findByRole('link', {
+      name: 'Uma conexão precisa de atenção',
+    })
+    expect(link).toHaveAttribute('href', '/conexoes')
+    expect(screen.queryByText(/via Pluggy/)).not.toBeInTheDocument()
+  })
+
+  it('shows elapsed days and how much can be spent per day', async () => {
+    renderHome()
+    const spend = await screen.findByRole('region', {
+      name: 'Quanto posso gastar',
+    })
+    expect(within(spend).getByText('R$ 700,00')).toBeInTheDocument()
+    expect(
+      within(spend).getByText('Dias decorridos: 22/31'),
+    ).toBeInTheDocument()
+    expect(within(spend).getByRole('progressbar')).toHaveAttribute(
+      'aria-valuenow',
+      '22',
+    )
+    expect(
+      within(spend).getByText('R$ 46,66/dia até Salário (05/11/2026)'),
+    ).toBeInTheDocument()
+  })
+
+  it('eye hides every money value on the page', async () => {
+    localStorage.setItem(HIDE_VALUES_STORAGE_KEY, 'true')
+    const { container } = renderHome()
+    await screen.findByRole('region', { name: 'Seu patrimônio' })
+    await screen.findByText('Dias decorridos: 22/31')
+    expect(container.innerHTML).not.toMatch(/R\$\s?\d/)
+    expect(container.textContent).not.toMatch(/R\$\s?\d/)
   })
 
   it('shows the month credits, debits and card purchases against the previous month', async () => {
@@ -227,7 +345,7 @@ describe('Home', () => {
     ).toBeInTheDocument()
   })
 
-  it('lists overdue and upcoming payables with links', async () => {
+  it('lists payables with due label and type', async () => {
     renderHome({
       payables: [
         {
@@ -241,25 +359,30 @@ describe('Home', () => {
           kind: 'RECURRENCE',
           refId: 'r9',
           description: 'Aluguel',
-          dueDate: '2026-10-22',
+          dueDate: '2026-10-25',
           amountCents: 150000,
         },
       ],
       payableTotalCents: 181833,
     })
-    const payables = await screen.findByRole('region', { name: 'A pagar' })
+    const payables = await screen.findByRole('region', {
+      name: 'Próximos compromissos',
+    })
     expect(within(payables).getByText('R$ 1.818,33')).toHaveClass(
       'text-destructive',
     )
     const overdue = within(payables).getByRole('region', { name: 'Vencidas' })
-    expect(within(overdue).getByText('Venceu há 12 dias')).toHaveClass(
+    expect(within(overdue).getByText('vencida há 12 dias')).toHaveClass(
       'text-destructive',
     )
+    expect(within(overdue).getByText('10/10')).toBeInTheDocument()
+    expect(within(overdue).getByText('Fatura')).toBeInTheDocument()
     expect(
       within(overdue).getByRole('link', { name: /Fatura Caixa/ }),
     ).toHaveAttribute('href', '/cartoes/k1')
     const upcoming = within(payables).getByRole('region', { name: 'A vencer' })
-    expect(within(upcoming).getByText('Vence hoje')).toBeInTheDocument()
+    expect(within(upcoming).getByText('em 3 dias')).toBeInTheDocument()
+    expect(within(upcoming).getByText('Recorrente')).toBeInTheDocument()
     expect(
       within(upcoming).getByRole('link', { name: /Aluguel/ }),
     ).toHaveAttribute('href', '/recorrentes')
@@ -267,7 +390,9 @@ describe('Home', () => {
 
   it('says there is nothing to pay until the window end', async () => {
     renderHome({ payables: [], payableTotalCents: 0 })
-    const payables = await screen.findByRole('region', { name: 'A pagar' })
+    const payables = await screen.findByRole('region', {
+      name: 'Próximos compromissos',
+    })
     expect(
       within(payables).getByText('Nada a pagar até 05/11/2026.'),
     ).toBeInTheDocument()
@@ -319,9 +444,8 @@ describe('Home', () => {
       cards: { totalCents: 0, limitCents: null, limitUsedCents: 0, items: [] },
     })
     expect(
-      await screen.findByText('Nenhuma conta conectada.'),
+      await screen.findByText('Nenhuma conta ou cartão para mostrar.'),
     ).toBeInTheDocument()
-    expect(screen.getByText('Nenhum cartão de crédito.')).toBeInTheDocument()
   })
 
   it('offers retry on error', async () => {
