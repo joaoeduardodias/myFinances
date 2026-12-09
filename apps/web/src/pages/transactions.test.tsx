@@ -1,14 +1,25 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { HTTPError } from 'ky'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { toast } from 'sonner'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { HideValuesProvider } from '@/components/hide-values'
 import { getTransactionSimilar } from '@/http/analysis'
+import { listConnections } from '@/http/connections'
+import { getDashboard } from '@/http/dashboard'
 import {
   createManualTransaction,
   deleteTransaction,
+  exportTransactions,
   listAccounts,
   listCategories,
   listTransactions,
@@ -22,12 +33,15 @@ vi.mock('@/http/transactions', () => ({
   listAccounts: vi.fn(),
   listCategories: vi.fn(),
   listTransactions: vi.fn(),
+  exportTransactions: vi.fn(),
   setTransactionCategory: vi.fn(),
   setTransactionTransfer: vi.fn(),
   createManualTransaction: vi.fn(),
   deleteTransaction: vi.fn(),
 }))
 vi.mock('@/http/analysis', () => ({ getTransactionSimilar: vi.fn() }))
+vi.mock('@/http/dashboard', () => ({ getDashboard: vi.fn() }))
+vi.mock('@/http/connections', () => ({ listConnections: vi.fn() }))
 vi.mock('sonner', () => ({
   toast: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn() }),
 }))
@@ -43,33 +57,93 @@ function tx(over: Record<string, unknown> = {}) {
     source: 'PLUGGY',
     account: { name: 'Nubank', type: 'BANK' },
     transferAccount: null,
+    recurrenceId: null,
+    installmentNumber: null,
+    totalInstallments: null,
     ...over,
   }
 }
 
-function renderPage(transactions = [tx()], totalPages = 1) {
+const dashboard = {
+  banks: {
+    totalCents: 100940,
+    groups: [
+      {
+        key: '237',
+        kind: 'BANK',
+        name: 'Bradesco',
+        logoUrl: null,
+        balanceCents: 55823,
+        accounts: [
+          { id: 'a1', name: 'Banco Bradesco', balanceCents: 55823 },
+          { id: 'a2', name: 'Poupança', balanceCents: 0 },
+        ],
+      },
+    ],
+  },
+  cards: {
+    items: [{ id: 'k1', name: 'Elo Mais', balanceCents: 1000 }],
+  },
+}
+
+const emptyTotals = { incomeCents: 0, expenseCents: 0, netCents: 0 }
+
+function setViewport(width: number) {
+  Object.defineProperty(window, 'innerWidth', {
+    configurable: true,
+    value: width,
+  })
+}
+
+function LocationProbe() {
+  return <output data-testid="search">{useLocation().search}</output>
+}
+
+interface RenderOptions {
+  url?: string
+  totals?: typeof emptyTotals
+  days?: { date: string; netCents: number }[]
+  hideValues?: boolean
+}
+
+function renderPage(
+  transactions = [tx()],
+  totalPages = 1,
+  options: RenderOptions = {},
+) {
   vi.mocked(listAccounts).mockResolvedValue([])
   vi.mocked(listCategories).mockResolvedValue(['Restaurante', 'Uber e táxi'])
   vi.mocked(listTransactions).mockResolvedValue({
     transactions,
     page: 1,
     totalPages,
+    totals: options.totals ?? emptyTotals,
+    days: options.days ?? [],
   } as never)
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter>
-        <Transactions />
-      </MemoryRouter>
+      <HideValuesProvider>
+        <MemoryRouter initialEntries={[options.url ?? '/transacoes']}>
+          <Transactions />
+          <LocationProbe />
+        </MemoryRouter>
+      </HideValuesProvider>
     </QueryClientProvider>,
   )
 }
 
+const lastRequest = () =>
+  vi.mocked(listTransactions).mock.calls.at(-1)?.[0] as unknown
+
 describe('Transactions', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    localStorage.clear()
+    vi.mocked(listConnections).mockResolvedValue([])
+    vi.mocked(getDashboard).mockResolvedValue(dashboard as never)
     vi.mocked(setTransactionCategory).mockResolvedValue(undefined)
     vi.mocked(setTransactionTransfer).mockResolvedValue(undefined)
     vi.mocked(createManualTransaction).mockResolvedValue(undefined)
@@ -299,5 +373,290 @@ describe('Transactions', () => {
         expect.objectContaining({ sort: { column: 'amount', order: 'desc' } }),
       ),
     )
+  })
+
+  describe('statement', () => {
+    afterEach(() => setViewport(1024))
+
+    it('lists card purchases with the card account type', async () => {
+      renderPage([
+        tx({
+          account: { name: 'Elo Mais', type: 'CREDIT' },
+          installmentNumber: 2,
+          totalInstallments: 6,
+        }),
+      ])
+      const table = await screen.findByRole('table')
+      expect(within(table).getAllByText('Elo Mais').length).toBeGreaterThan(0)
+      expect(screen.getByText('2/6')).toBeInTheDocument()
+    })
+
+    it('shows the badges of recurring and transfer transactions', async () => {
+      renderPage([
+        tx({ recurrenceId: 'r1' }),
+        tx({ id: 't2', isTransfer: true, transferAccount: 'Caixa' }),
+      ])
+      expect(await screen.findByText('Recorrente')).toBeInTheDocument()
+      const table = screen.getByRole('table')
+      expect(within(table).getAllByText('Transferência')).not.toHaveLength(0)
+    })
+
+    it('search updates the URL and the request', async () => {
+      const user = userEvent.setup()
+      renderPage([tx()], 1, { url: '/transacoes?page=2' })
+      await screen.findByText('Mercado')
+      await user.type(screen.getByRole('searchbox', { name: 'Buscar' }), 'pix')
+      await waitFor(() =>
+        expect(screen.getByTestId('search')).toHaveTextContent('q=pix'),
+      )
+      expect(screen.getByTestId('search')).not.toHaveTextContent('page=')
+      expect(lastRequest()).toMatchObject({ q: 'pix', page: 1 })
+    })
+
+    it('debounces the search before touching the URL', async () => {
+      const user = userEvent.setup()
+      renderPage()
+      await screen.findByText('Mercado')
+      await user.type(screen.getByRole('searchbox', { name: 'Buscar' }), 'pix')
+      expect(screen.getByTestId('search')).not.toHaveTextContent('q=')
+    })
+
+    it('bank chip filters by all accounts of the bank', async () => {
+      const user = userEvent.setup()
+      renderPage()
+      await screen.findByText('Mercado')
+      const chip = await screen.findByRole('button', { name: /Bradesco/ })
+      expect(chip).toHaveAttribute('aria-pressed', 'false')
+      await user.click(chip)
+      await waitFor(() =>
+        expect(lastRequest()).toMatchObject({ accountIds: ['a1', 'a2'] }),
+      )
+      expect(screen.getByTestId('search')).toHaveTextContent(
+        'accountId=a1&accountId=a2',
+      )
+      expect(chip).toHaveAttribute('aria-pressed', 'true')
+      await user.click(chip)
+      await waitFor(() =>
+        expect(lastRequest()).toMatchObject({ accountIds: [] }),
+      )
+    })
+
+    it('shows the bank chip active for a link with all its accounts', async () => {
+      renderPage([tx()], 1, { url: '/transacoes?accountId=a1&accountId=a2' })
+      const chip = await screen.findByRole('button', { name: /Bradesco/ })
+      expect(chip).toHaveAttribute('aria-pressed', 'true')
+      expect(lastRequest()).toMatchObject({ accountIds: ['a1', 'a2'] })
+    })
+
+    it('card chip filters by the card account', async () => {
+      const user = userEvent.setup()
+      renderPage()
+      await user.click(await screen.findByRole('button', { name: /Elo Mais/ }))
+      await waitFor(() =>
+        expect(lastRequest()).toMatchObject({ accountIds: ['k1'] }),
+      )
+    })
+
+    it('account type, source and kind filters go to the URL', async () => {
+      const user = userEvent.setup()
+      renderPage()
+      await screen.findByText('Mercado')
+      await user.selectOptions(
+        screen.getByLabelText('Tipo de conta'),
+        'Cartão de crédito',
+      )
+      await user.selectOptions(screen.getByLabelText('Origem'), 'Lançado à mão')
+      await user.selectOptions(screen.getByLabelText('Tipo'), 'Entradas')
+      await waitFor(() =>
+        expect(lastRequest()).toMatchObject({
+          accountType: 'CREDIT',
+          source: 'MANUAL',
+          kind: 'income',
+        }),
+      )
+      const search = screen.getByTestId('search')
+      expect(search).toHaveTextContent('accountType=CREDIT')
+      expect(search).toHaveTextContent('source=MANUAL')
+      expect(search).toHaveTextContent('kind=income')
+    })
+
+    it('previous month arrow loads the previous month', async () => {
+      const user = userEvent.setup()
+      renderPage([tx()], 1, {
+        url: '/transacoes?from=2026-10-01&to=2026-10-31',
+      })
+      await screen.findByText('Mercado')
+      expect(screen.getByText('outubro de 2026')).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'Mês anterior' }))
+      await waitFor(() =>
+        expect(lastRequest()).toMatchObject({
+          from: '2026-09-01',
+          to: '2026-09-30',
+        }),
+      )
+    })
+
+    it('custom period sends from and to', async () => {
+      const user = userEvent.setup()
+      renderPage()
+      await screen.findByText('Mercado')
+      await user.click(screen.getByRole('button', { name: 'Período livre' }))
+      fireEvent.change(screen.getByLabelText('De'), {
+        target: { value: '2026-08-10' },
+      })
+      fireEvent.change(screen.getByLabelText('Até'), {
+        target: { value: '2026-08-20' },
+      })
+      await waitFor(() =>
+        expect(lastRequest()).toMatchObject({
+          from: '2026-08-10',
+          to: '2026-08-20',
+        }),
+      )
+    })
+
+    it('shows income, expense and net of the filter', async () => {
+      renderPage([tx()], 1, {
+        totals: {
+          incomeCents: 500000,
+          expenseCents: -120000,
+          netCents: 380000,
+        },
+      })
+      const summary = await screen.findByRole('region', {
+        name: 'Resumo do período',
+      })
+      expect(within(summary).getByText('Entradas')).toBeInTheDocument()
+      expect(within(summary).getByText('R$ 5.000,00')).toBeInTheDocument()
+      expect(within(summary).getByText('-R$ 1.200,00')).toBeInTheDocument()
+      expect(within(summary).getByText('R$ 3.800,00')).toBeInTheDocument()
+    })
+
+    it('groups by day with the day net on mobile', async () => {
+      setViewport(390)
+      const today = new Date().toLocaleDateString('en-CA', {
+        timeZone: 'America/Sao_Paulo',
+      })
+      renderPage(
+        [
+          tx({ id: 't1', date: today, amountCents: -5000 }),
+          tx({ id: 't2', date: today, description: 'Pão', amountCents: -3000 }),
+          tx({ id: 't3', date: '2020-01-05', description: 'Antiga' }),
+        ],
+        1,
+        {
+          days: [
+            { date: today, netCents: -8000 },
+            { date: '2020-01-05', netCents: -5000 },
+          ],
+        },
+      )
+      const hoje = await screen.findByRole('region', { name: 'Hoje' })
+      expect(within(hoje).getByText('-R$ 80,00')).toBeInTheDocument()
+      expect(within(hoje).getByText('Pão')).toBeInTheDocument()
+      expect(
+        screen.getByRole('region', { name: '05 de janeiro de 2020' }),
+      ).toBeInTheDocument()
+      expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    })
+
+    it('shows the origin column on desktop', async () => {
+      renderPage([tx(), tx({ id: 't2', description: 'Pix', source: 'MANUAL' })])
+      await screen.findByText('Pix')
+      expect(
+        screen.getByRole('columnheader', { name: 'Origem' }),
+      ).toBeInTheDocument()
+      const table = screen.getByRole('table')
+      expect(within(table).getByText('Pluggy')).toBeInTheDocument()
+      expect(within(table).getByText('Lançado à mão')).toBeInTheDocument()
+    })
+
+    it('export downloads the csv with the file name', async () => {
+      const user = userEvent.setup()
+      const createObjectURL = vi.fn(() => 'blob:extrato')
+      const revokeObjectURL = vi.fn()
+      Object.assign(URL, { createObjectURL, revokeObjectURL })
+      const downloads: string[] = []
+      vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(
+        function (this: HTMLAnchorElement) {
+          downloads.push(`${this.download}|${this.href}`)
+        },
+      )
+      vi.mocked(exportTransactions).mockResolvedValue({
+        fileName: 'extrato-2026-10.csv',
+        bytes: new Uint8Array([239, 187, 191, 97]),
+      })
+      renderPage()
+      await screen.findByText('Mercado')
+      await user.click(screen.getByRole('button', { name: 'Exportar' }))
+      await waitFor(() => expect(downloads).toHaveLength(1))
+      expect(downloads[0]).toBe('extrato-2026-10.csv|blob:extrato')
+      const blob = (createObjectURL.mock.calls[0] as unknown[])[0] as Blob
+      expect(blob.type).toBe('text/csv;charset=utf-8')
+      expect(revokeObjectURL).toHaveBeenCalledWith('blob:extrato')
+      expect(exportTransactions).toHaveBeenCalledWith(
+        expect.objectContaining({ page: 1 }),
+      )
+    })
+
+    it('export shows the API message when the period is too big', async () => {
+      const user = userEvent.setup()
+      vi.mocked(exportTransactions).mockRejectedValue(
+        new HTTPError(
+          new Response(
+            JSON.stringify({ message: 'Período grande demais para exportar.' }),
+            { status: 422, headers: { 'content-type': 'application/json' } },
+          ),
+          new Request('http://localhost/transactions/export'),
+          {} as never,
+        ),
+      )
+      renderPage()
+      await screen.findByText('Mercado')
+      await user.click(screen.getByRole('button', { name: 'Exportar' }))
+      await waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith(
+          'Período grande demais para exportar.',
+        ),
+      )
+    })
+
+    it('shows the total count only on the last page and the sync age', async () => {
+      vi.mocked(listConnections).mockResolvedValue([
+        {
+          id: 'c1',
+          lastSyncedAt: new Date(Date.now() - 3 * 3_600_000).toISOString(),
+        },
+        { id: 'c2', lastSyncedAt: null },
+      ] as never)
+      renderPage([tx(), tx({ id: 't2' })])
+      expect(
+        await screen.findByText('Todas as 2 transações do período'),
+      ).toBeInTheDocument()
+      expect(
+        await screen.findByText('Atualizado via Pluggy há 3 h'),
+      ).toBeInTheDocument()
+    })
+
+    it('does not show the total count before the last page', async () => {
+      renderPage([tx()], 3)
+      await screen.findByText('Mercado')
+      expect(screen.queryByText(/^Todas as/)).not.toBeInTheDocument()
+    })
+
+    it('eye hides totals, day nets and amounts', async () => {
+      setViewport(390)
+      const user = userEvent.setup()
+      renderPage([tx({ date: '2026-10-20' })], 1, {
+        totals: { incomeCents: 500000, expenseCents: -5000, netCents: 495000 },
+        days: [{ date: '2026-10-20', netCents: -5000 }],
+      })
+      expect(await screen.findByText('R$ 5.000,00')).toBeInTheDocument()
+      expect(screen.getAllByText('-R$ 50,00').length).toBeGreaterThan(0)
+      await user.click(screen.getByRole('button', { name: 'Esconder valores' }))
+      expect(screen.queryByText('R$ 5.000,00')).not.toBeInTheDocument()
+      expect(screen.queryByText('-R$ 50,00')).not.toBeInTheDocument()
+      expect(screen.queryByText('R$ 4.950,00')).not.toBeInTheDocument()
+    })
   })
 })
