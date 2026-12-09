@@ -1,14 +1,15 @@
 import {
   getApiErrorMessage,
-  parseReaisToCents,
+  type ManualTransactionForm,
+  manualTransactionSchema,
   todayInSaoPaulo,
+  toManualTransactionInput,
 } from '@myfinances/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowDownLeft, ArrowUpRight, Loader2Icon, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { type FieldError, useForm } from 'react-hook-form'
 import { toast } from 'sonner'
-import { z } from 'zod'
 import { NativeSelect } from '@/components/native-select'
 import { Button } from '@/components/ui/button'
 import {
@@ -31,17 +32,7 @@ import {
 import { cn } from '@/lib/utils'
 import { zodResolver } from '@/lib/zod-resolver'
 
-const schema = z.object({
-  kind: z.enum(['expense', 'income']),
-  date: z.string().min(1, { message: 'Informe a data' }),
-  description: z.string().trim().min(1, { message: 'Descrição obrigatória' }),
-  amount: z.string().refine((v) => parseReaisToCents(v) !== null, {
-    message: 'Informe um valor válido',
-  }),
-  category: z.string(),
-})
-
-type FormData = z.infer<typeof schema>
+type FormData = ManualTransactionForm
 
 function emptyForm(): FormData {
   return {
@@ -89,7 +80,7 @@ export function ManualTransactionDialog() {
     watch,
     formState: { errors },
   } = useForm<FormData>({
-    resolver: zodResolver(schema),
+    resolver: zodResolver(manualTransactionSchema),
     defaultValues: emptyForm(),
   })
   const isIncome = watch('kind') === 'income'
@@ -127,14 +118,8 @@ export function ManualTransactionDialog() {
   })
 
   function onSubmit(data: FormData) {
-    const cents = parseReaisToCents(data.amount)
-    if (cents === null) return
-    create.mutate({
-      date: data.date,
-      description: data.description.trim(),
-      amountCents: data.kind === 'income' ? cents : -cents,
-      category: data.category || undefined,
-    })
+    const input = toManualTransactionInput(data)
+    if (input) create.mutate(input)
   }
 
   return (
