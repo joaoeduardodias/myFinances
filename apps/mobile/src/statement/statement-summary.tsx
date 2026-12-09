@@ -15,7 +15,11 @@ export function StatementSummary({ totals }: StatementSummaryProps) {
       cents: totals.expenseCents,
       className: 'text-destructive',
     },
-    { label: 'Líquido', cents: totals.netCents, className: 'text-foreground' },
+    {
+      label: 'Líquido no filtro',
+      cents: totals.netCents,
+      className: 'text-foreground',
+    },
   ]
   return (
     <View accessibilityLabel="Resumo do período" className="flex-row gap-2">

@@ -51,9 +51,11 @@ function BankCard({ group }: { group: BankGroup }) {
       onPress={() =>
         router.push({
           pathname: '/statement',
+          // `at` changes on every jump so the Statement re-applies even for the same accounts.
           // One comma-joined value: Expo Router would join an array the same way.
           params: {
             accountId: group.accounts.map((account) => account.id).join(','),
+            at: Date.now().toString(),
           },
         })
       }
@@ -101,7 +103,10 @@ function CreditCardCard({ card }: { card: CardsSummary['items'][number] }) {
     <Pressable
       accessibilityRole="button"
       onPress={() =>
-        router.push({ pathname: '/statement', params: { accountId: card.id } })
+        router.push({
+          pathname: '/statement',
+          params: { accountId: card.id, at: Date.now().toString() },
+        })
       }
       className={cardClass}
     >

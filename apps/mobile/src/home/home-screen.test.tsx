@@ -401,7 +401,10 @@ describe('Home tab', () => {
     )
 
     expect(app.getPathname()).toBe('/statement')
-    expect(screen).toHaveSearchParams({ accountId: 'a1,a2' })
+    expect(app.getSearchParams()).toMatchObject({
+      accountId: 'a1,a2',
+      at: expect.any(String),
+    })
   })
 
   it('card opens the statement filtered by the card', async () => {
@@ -418,7 +421,10 @@ describe('Home tab', () => {
     await fireEvent.press(caixa)
 
     expect(app.getPathname()).toBe('/statement')
-    expect(screen).toHaveSearchParams({ accountId: 'k1' })
+    expect(app.getSearchParams()).toMatchObject({
+      accountId: 'k1',
+      at: expect.any(String),
+    })
   })
 
   it('shows elapsed days and how much can be spent per day', async () => {

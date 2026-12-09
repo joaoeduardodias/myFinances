@@ -1,6 +1,7 @@
 import { formatBRL, todayInSaoPaulo } from '@myfinances/core'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { act, fireEvent, waitFor, within } from '@testing-library/react-native'
+import { router } from 'expo-router'
 import { screen } from 'expo-router/testing-library'
 import * as Sharing from 'expo-sharing'
 import { REFRESH_TOKEN_KEY } from '@/auth/session'
@@ -285,6 +286,7 @@ describe('Statement tab', () => {
     await screen.findByText('Compra t1')
 
     const summary = screen.getByLabelText('Resumo do período')
+    expect(within(summary).getByText('Líquido no filtro')).toBeOnTheScreen()
     expect(within(summary).getByText(formatBRL(200000))).toBeOnTheScreen()
     expect(within(summary).getByText(formatBRL(-50000))).toBeOnTheScreen()
     expect(within(summary).getByText(formatBRL(150000))).toBeOnTheScreen()
@@ -293,9 +295,8 @@ describe('Statement tab', () => {
   it('eye hides amounts', async () => {
     await renderStatement()
     await screen.findByText('Compra t1')
-    await waitFor(() =>
-      expect(screen.getAllByText(formatBRL(-1000)).length).toBeGreaterThan(0),
-    )
+    await screen.findByRole('button', { name: /Nubank, R\$ 1\.500,50/ })
+    expect(screen.getAllByText(formatBRL(-1000)).length).toBeGreaterThan(0)
 
     await fireEvent.press(
       screen.getByRole('button', { name: 'Esconder valores' }),
@@ -304,6 +305,11 @@ describe('Statement tab', () => {
     await waitFor(() =>
       expect(screen.queryByText(formatBRL(-1000))).not.toBeOnTheScreen(),
     )
+    expect(screen.getAllByText('R$ •••••').length).toBeGreaterThan(0)
+    expect(screen.queryByText(/R\$\s*\d/)).not.toBeOnTheScreen()
+    expect(
+      screen.getByRole('button', { name: 'Nubank, R$ •••••' }),
+    ).toBeOnTheScreen()
     expect(screen.getByText('Compra t1')).toBeOnTheScreen()
   })
 
@@ -381,5 +387,158 @@ describe('Statement tab', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Mês anterior' }))
 
     await waitFor(() => expect(froms.at(-1)).not.toBe(froms[0]))
+  })
+
+  it('keeps trailing spaces while typing in the search box', async () => {
+    const queries: (string | null)[] = []
+    await renderStatement({
+      transactions: (search) => {
+        queries.push(search.get('q'))
+        return jsonResponse(200, pageOf(1, 1, [transaction('t1')]))
+      },
+    })
+    await screen.findByText('Compra t1')
+    const input = screen.getByLabelText('Buscar')
+
+    await fireEvent.changeText(input, 'pão ')
+    await waitFor(() => expect(queries.at(-1)).toBe('pão'))
+
+    expect(screen.getByLabelText('Buscar').props.value).toBe('pão ')
+  })
+
+  it('export shows a Portuguese message on a network failure', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+    await renderStatement({
+      export: () => {
+        throw new TypeError('Network request failed')
+      },
+    })
+    await screen.findByText('Compra t1')
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Exportar' }))
+
+    expect(
+      await screen.findByText(
+        'Não foi possível exportar o extrato. Tente novamente.',
+      ),
+    ).toBeOnTheScreen()
+    expect(screen.queryByText('Network request failed')).not.toBeOnTheScreen()
+    expect(warn).toHaveBeenCalled()
+    warn.mockRestore()
+  })
+
+  it('export shows a Portuguese message when writing the file fails', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {})
+    mockWrite.mockRejectedValueOnce(new Error('ENOSPC: disk full'))
+    await renderStatement()
+    await screen.findByText('Compra t1')
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Exportar' }))
+
+    expect(
+      await screen.findByText(
+        'Não foi possível exportar o extrato. Tente novamente.',
+      ),
+    ).toBeOnTheScreen()
+    expect(screen.queryByText(/ENOSPC/)).not.toBeOnTheScreen()
+    warn.mockRestore()
+  })
+
+  it('export tells when sharing is unavailable on the device', async () => {
+    jest.mocked(Sharing.isAvailableAsync).mockResolvedValue(false)
+    await renderStatement()
+    await screen.findByText('Compra t1')
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Exportar' }))
+
+    expect(
+      await screen.findByText('Não foi possível compartilhar neste aparelho.'),
+    ).toBeOnTheScreen()
+  })
+
+  it('a new jump from Home with the same accounts resets the filters', async () => {
+    const accounts: string[][] = []
+    await renderStatement(
+      {
+        transactions: (search) => {
+          accounts.push(search.getAll('accountId'))
+          return jsonResponse(200, pageOf(1, 1, [transaction('t1')]))
+        },
+      },
+      '/statement?accountId=a1,a2&at=1',
+    )
+    await screen.findByText('Compra t1')
+    // The chip is on; turn it off, as the user clearing the filter would.
+    await fireEvent.press(
+      await screen.findByRole('button', { name: /Nubank/, selected: true }),
+    )
+    await waitFor(() => expect(accounts.at(-1)).toEqual([]))
+
+    await act(async () => {
+      router.setParams({ accountId: 'a1,a2', at: '2' })
+    })
+
+    await waitFor(() => expect(accounts.at(-1)).toEqual(['a1', 'a2']))
+  })
+
+  it('shows the sync status under the toolbar even with an empty list', async () => {
+    const stub = withFetch((path, search) =>
+      path.endsWith('/connections')
+        ? jsonResponse(200, {
+            connections: [
+              {
+                id: 'c1',
+                connectorName: 'Nubank',
+                status: 'UPDATED',
+                consentExpiresAt: null,
+                lastSyncedAt: new Date(
+                  Date.now() - 3 * 3_600_000,
+                ).toISOString(),
+                lastError: null,
+              },
+            ],
+          })
+        : path.endsWith('/transactions')
+          ? jsonResponse(200, pageOf(1, 1, []))
+          : handle()(path, search),
+    )
+    const { store } = createMemoryStore({ [REFRESH_TOKEN_KEY]: 'refresh-1' })
+    await renderTabsApp(store, '/statement')
+
+    expect(
+      await screen.findByText('Nenhuma transação neste período.'),
+    ).toBeOnTheScreen()
+    expect(
+      await screen.findByText('Atualizado via Pluggy há 3 h'),
+    ).toBeOnTheScreen()
+    stub.restore()
+  })
+
+  it('opens the free period panel for a range that is not a whole month', async () => {
+    await renderStatement({}, '/statement?from=2026-12-03&to=2026-12-20')
+    await screen.findByText('Compra t1')
+
+    expect(screen.getByLabelText('De')).toBeOnTheScreen()
+    expect(screen.getByLabelText('Até')).toBeOnTheScreen()
+  })
+
+  it('does not commit a start date after the end date', async () => {
+    const froms: (string | null)[] = []
+    await renderStatement({
+      transactions: (search) => {
+        froms.push(search.get('from'))
+        return jsonResponse(200, pageOf(1, 1, [transaction('t1')]))
+      },
+    })
+    await screen.findByText('Compra t1')
+    await fireEvent.press(screen.getByRole('button', { name: 'Período livre' }))
+    const before = froms.length
+
+    await fireEvent.changeText(screen.getByLabelText('De'), '31/12/2099')
+
+    expect(
+      await screen.findByText('A data inicial deve ser antes da final.'),
+    ).toBeOnTheScreen()
+    expect(froms.length).toBe(before)
   })
 })

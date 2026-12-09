@@ -13,7 +13,7 @@ export function StatementSummary({ totals }: StatementSummaryProps) {
       cents: totals.expenseCents,
       className: 'text-destructive',
     },
-    { label: 'Líquido', cents: totals.netCents, className: '' },
+    { label: 'Líquido no filtro', cents: totals.netCents, className: '' },
   ]
   return (
     <section

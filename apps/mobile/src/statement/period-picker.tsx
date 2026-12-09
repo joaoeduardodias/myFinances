@@ -82,7 +82,21 @@ export function PeriodPicker({ filters, onChange }: PeriodPickerProps) {
   const color = themes[resolved].foreground
   const month = shiftMonth(filters, 0)
   const isWholeMonth = month.from === filters.from && month.to === filters.to
-  const [customOpen, setCustomOpen] = useState(!isWholeMonth)
+  const [customOpen, setCustomOpen] = useState(false)
+  // A range that is not a whole month can only be shown in the free panel.
+  const panelOpen = customOpen || !isWholeMonth
+  const [rangeError, setRangeError] = useState(false)
+
+  function commitFrom(from: string) {
+    if (from > filters.to) return setRangeError(true)
+    setRangeError(false)
+    onChange({ ...filters, from, page: 1 })
+  }
+  function commitTo(to: string) {
+    if (to < filters.from) return setRangeError(true)
+    setRangeError(false)
+    onChange({ ...filters, to, page: 1 })
+  }
 
   const [year, monthNumber] = filters.from.split('-').map(Number)
   const label = isWholeMonth
@@ -118,7 +132,7 @@ export function PeriodPicker({ filters, onChange }: PeriodPickerProps) {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Período livre"
-          accessibilityState={{ expanded: customOpen }}
+          accessibilityState={{ expanded: panelOpen }}
           onPress={() => setCustomOpen((open) => !open)}
           className="min-h-11 justify-center px-2"
         >
@@ -127,18 +141,20 @@ export function PeriodPicker({ filters, onChange }: PeriodPickerProps) {
           </Text>
         </Pressable>
       </View>
-      {customOpen ? (
-        <View className="flex-row gap-3">
-          <DateField
-            label="De"
-            value={filters.from}
-            onCommit={(from) => onChange({ ...filters, from, page: 1 })}
-          />
-          <DateField
-            label="Até"
-            value={filters.to}
-            onCommit={(to) => onChange({ ...filters, to, page: 1 })}
-          />
+      {panelOpen ? (
+        <View className="gap-2">
+          <View className="flex-row gap-3">
+            <DateField label="De" value={filters.from} onCommit={commitFrom} />
+            <DateField label="Até" value={filters.to} onCommit={commitTo} />
+          </View>
+          {rangeError ? (
+            <Text
+              accessibilityRole="alert"
+              className="font-label text-sm text-destructive"
+            >
+              A data inicial deve ser antes da final.
+            </Text>
+          ) : null}
         </View>
       ) : null}
     </View>

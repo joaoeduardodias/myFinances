@@ -243,10 +243,14 @@ export function StatementFiltersBar({
   const routeSearch = filters.q ?? ''
   const latestFilters = useRef(filters)
   latestFilters.current = filters
+  const latestSearch = useRef(search)
+  latestSearch.current = search
 
-  // The route can change q without typing: follow it.
+  // The route can change q without typing: follow it. The committed q is
+  // trimmed, so only overwrite the field when it really differs from what is
+  // typed; otherwise a trailing space would be eaten mid-typing.
   useEffect(() => {
-    setSearch(routeSearch)
+    if (routeSearch !== latestSearch.current.trim()) setSearch(routeSearch)
   }, [routeSearch])
 
   useEffect(() => {

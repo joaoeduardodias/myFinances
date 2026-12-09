@@ -20,16 +20,26 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import { useLocalSearchParams } from 'expo-router'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  type ReactElement,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { ActivityIndicator, Pressable, Text, View } from 'react-native'
 
 import { HideValuesToggle } from '@/components/hide-values'
 import { SubmitButton } from '@/components/submit-button'
-import { exportStatement } from './export-statement'
+import { exportStatement, SharingUnavailableError } from './export-statement'
 import { PeriodPicker } from './period-picker'
 import { StatementDayList } from './statement-day-list'
 import { StatementFiltersBar } from './statement-filters'
 import { StatementSummary } from './statement-summary'
+
+const EXPORT_FAILED_MESSAGE =
+  'Não foi possível exportar o extrato. Tente novamente.'
 
 type RouteParams = Record<string, string | string[] | undefined>
 
@@ -114,15 +124,14 @@ export function StatementScreen({ onPressTransaction }: StatementScreenProps) {
   const exportCsv = useMutation({
     mutationFn: () => exportStatement(filters),
     onMutate: () => setExportError(null),
-    onError: async (error) =>
+    onError: async (error) => {
+      console.warn('Failed to export the statement', error)
       setExportError(
-        error instanceof Error && !('response' in error)
+        error instanceof SharingUnavailableError
           ? error.message
-          : await getApiErrorMessage(
-              error,
-              'Não foi possível exportar o extrato. Tente novamente.',
-            ),
-      ),
+          : await getApiErrorMessage(error, EXPORT_FAILED_MESSAGE),
+      )
+    },
   })
 
   const pages = list.data?.pages
@@ -159,7 +168,7 @@ export function StatementScreen({ onPressTransaction }: StatementScreenProps) {
     if (list.hasNextPage && !list.isFetchingNextPage) list.fetchNextPage()
   }
 
-  let empty: React.ReactElement
+  let empty: ReactElement
   if (list.isPending) {
     empty = (
       <View className="items-center gap-3 py-8">
@@ -226,6 +235,11 @@ export function StatementScreen({ onPressTransaction }: StatementScreenProps) {
         </Text>
       ) : null}
       <PeriodPicker filters={filters} onChange={applyFilters} />
+      {syncedAt ? (
+        <Text className="font-label text-xs text-muted-foreground">
+          {`Atualizado via Pluggy ${formatTimeAgo(syncedAt, new Date())}`}
+        </Text>
+      ) : null}
       {totals ? <StatementSummary totals={totals} /> : null}
       <StatementFiltersBar
         filters={filters}
@@ -244,11 +258,6 @@ export function StatementScreen({ onPressTransaction }: StatementScreenProps) {
         {allLoaded && transactions.length > 0 ? (
           <Text className="font-label text-xs text-muted-foreground">
             {`Todas as ${total} transações do período`}
-          </Text>
-        ) : null}
-        {syncedAt ? (
-          <Text className="font-label text-xs text-muted-foreground">
-            {`Atualizado via Pluggy ${formatTimeAgo(syncedAt, new Date())}`}
           </Text>
         ) : null}
       </View>
