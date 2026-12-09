@@ -39,12 +39,14 @@ Monorepo pnpm + Turborepo: `apps/api` (Fastify + Prisma) e `apps/web` (Vite + Re
 - O webhook só liga com `PLUGGY_WEBHOOK_SECRET`.
 - Leitor de holerite: só o layout da Base Frigosul (feito a partir de um print, sem o PDF original); aceita PDF ou print em PNG (OCR local com tesseract.js, sem IA; a imagem é ampliada 2× porque abaixo de 2000 px o OCR come vírgulas); reconhece só quando as verbas batem com os totais e o líquido fecha, senão fica para lançar à mão. FGTS (tipo 04) fica fora. "Ler de novo" (`POST /payslips/:id/reprocess`) troca linhas lançadas à mão só depois de confirmar.
 - Tema escuro por padrão, com seletor (decisão do João).
-- Transações: "Todos" esconde transferência entre contas; ela só aparece no filtro próprio (decisão do João).
+- Extrato: "Todos" esconde transferência entre contas; ela só aparece no filtro próprio. Inclui o cartão; "Líquido no filtro" soma entradas e saídas, e estorno no cartão é entrada (decisão do João).
 - Toda tabela tem ordenação por coluna (`SortableHead`; decisão do João). Tabela paginada no servidor ordena na API, não no cliente.
-- Início no estilo meu.pluggy: contas por banco (Carteira junto), cartões e "A pagar" (vencidas e a vencer) em cima, "Quanto posso gastar" embaixo; sem "Saldo hoje" (decisão do João).
+- Início FINORA: patrimônio = contas + Carteira − faturas; "Quanto posso gastar" fica dentro do fluxo; sem "Saldo hoje"; indicadores e gráfico à esquerda e contas/cartões/"A pagar" à direita em tela larga; salta para o Extrato (decisão do João).
 - Fatura vencida e não paga entra em "a pagar" sem limite de dias; recorrente vencido, só até 5 dias (não há registro de pago). Logos oficiais pelo CDN da Pluggy.
 - Fluxo do Início (cards do mês + gráfico de 12 meses): créditos/débitos só das contas e Carteira, compras no cartão à parte, sem transferências (decisão do João).
-- Início ocupa a tela toda: em tela larga, indicadores e gráfico à esquerda e a coluna acima (contas, cartões, "Quanto posso gastar") à direita (decisão do João).
+- Extrato: busca livre também casa o valor em reais; CSV até 10.000 linhas (no app, pela folha de compartilhar com `expo-file-system` + `expo-sharing`); rolagem infinita no app.
+- Fila de revisão do Extrato (últimos 90 dias), por regra: sugestões, transferência sem par e sem trava, e sem categoria. Escolher categoria na fila usa a mesma confirmação das "iguais".
+- Olho (ocultar valores) só no Início e no Extrato, guardado por aparelho; no app os valores ficam ocultos até a preferência ser lida.
 - Sync serializado por usuário em memória: vale para uma instância só.
 - Lançamento pelo WhatsApp (Cloud API oficial; Gemini grátis aceito pelo João): só o número cadastrado é atendido, com ou sem o 9 depois do DDD.
 - Lançamento do WhatsApp fica fora de pareamento e recorrentes até a Pluggy trazer a transação; ela o substitui mantendo a descrição do João.
