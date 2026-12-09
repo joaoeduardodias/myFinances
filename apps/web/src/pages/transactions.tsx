@@ -19,11 +19,13 @@ import { useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { HideValuesToggle } from '@/components/hide-values'
 import { ManualTransactionDialog } from '@/components/manual-transaction-dialog'
+import { ReviewCard } from '@/components/statement/review-card'
 import { StatementDayList } from '@/components/statement/statement-day-list'
 import { StatementFiltersBar } from '@/components/statement/statement-filters'
 import { StatementSummary } from '@/components/statement/statement-summary'
 import { StatementTable } from '@/components/statement/statement-table'
 import { StatementToolbar } from '@/components/statement/statement-toolbar'
+import { TransactionDetailDialog } from '@/components/statement/transaction-detail-dialog'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -61,6 +63,7 @@ export function Transactions() {
   const queryClient = useQueryClient()
   const [params, setParams] = useSearchParams()
   const [toDelete, setToDelete] = useState<Transaction | null>(null)
+  const [selected, setSelected] = useState<Transaction | null>(null)
 
   const today = todayInSaoPaulo()
   const filters = parseStatementFilters(params, today)
@@ -166,6 +169,7 @@ export function Transactions() {
         </div>
       </div>
 
+      <ReviewCard />
       <StatementToolbar filters={filters} onChange={applyFilters} />
       {data && <StatementSummary totals={data.totals} />}
       <StatementFiltersBar
@@ -200,6 +204,7 @@ export function Transactions() {
               days={data.days}
               today={today}
               onDelete={setToDelete}
+              onOpen={setSelected}
             />
           ) : (
             <StatementTable
@@ -214,6 +219,7 @@ export function Transactions() {
                 changeTransfer.mutate({ id: t.id, isTransfer: !t.isTransfer })
               }
               onDelete={setToDelete}
+              onOpen={setSelected}
             />
           )}
 
@@ -253,6 +259,10 @@ export function Transactions() {
           )}
         </footer>
       )}
+      <TransactionDetailDialog
+        transaction={selected}
+        onClose={() => setSelected(null)}
+      />
       <AlertDialog
         open={toDelete !== null}
         onOpenChange={(open) => !open && setToDelete(null)}

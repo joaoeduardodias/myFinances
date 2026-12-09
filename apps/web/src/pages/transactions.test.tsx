@@ -16,6 +16,7 @@ import { HideValuesProvider } from '@/components/hide-values'
 import { getTransactionSimilar } from '@/http/analysis'
 import { listConnections } from '@/http/connections'
 import { getDashboard } from '@/http/dashboard'
+import { getTransactionReview } from '@/http/review'
 import {
   createManualTransaction,
   deleteTransaction,
@@ -38,6 +39,10 @@ vi.mock('@/http/transactions', () => ({
   setTransactionTransfer: vi.fn(),
   createManualTransaction: vi.fn(),
   deleteTransaction: vi.fn(),
+}))
+vi.mock('@myfinances/core/http/review', () => ({
+  getTransactionReview: vi.fn(),
+  confirmRecurrence: vi.fn(),
 }))
 vi.mock('@/http/analysis', () => ({ getTransactionSimilar: vi.fn() }))
 vi.mock('@/http/dashboard', () => ({ getDashboard: vi.fn() }))
@@ -154,6 +159,11 @@ describe('Transactions', () => {
     vi.clearAllMocks()
     localStorage.clear()
     vi.mocked(listConnections).mockResolvedValue([])
+    vi.mocked(getTransactionReview).mockResolvedValue({
+      recurrences: { total: 0, items: [] },
+      transfers: { total: 0, items: [] },
+      uncategorized: { total: 0, items: [] },
+    })
     vi.mocked(getDashboard).mockResolvedValue(dashboard as never)
     vi.mocked(setTransactionCategory).mockResolvedValue(undefined)
     vi.mocked(setTransactionTransfer).mockResolvedValue(undefined)
@@ -164,6 +174,19 @@ describe('Transactions', () => {
       canSaveRecurrence: false,
       recurrenceStatus: null,
     })
+  })
+
+  it('opens the detail dialog from a row', async () => {
+    const user = userEvent.setup()
+    renderPage([tx()])
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Detalhes: Mercado' }),
+    )
+
+    expect(
+      await screen.findByRole('dialog', { name: 'Transação' }),
+    ).toBeVisible()
   })
 
   it('lists transactions with signed, colored amounts', async () => {

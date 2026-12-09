@@ -26,6 +26,7 @@ interface StatementTableProps {
   onCategoryChange: (id: string, category: string) => void
   onToggleTransfer: (transaction: Transaction) => void
   onDelete: (transaction: Transaction) => void
+  onOpen: (transaction: Transaction) => void
 }
 
 export function StatementTable({
@@ -36,6 +37,7 @@ export function StatementTable({
   onCategoryChange,
   onToggleTransfer,
   onDelete,
+  onOpen,
 }: StatementTableProps) {
   const { money } = useHideValues()
   return (
@@ -88,26 +90,40 @@ export function StatementTable({
         </TableHeader>
         <TableBody>
           {transactions.map((t) => (
-            <TableRow key={t.id}>
+            <TableRow
+              key={t.id}
+              className="cursor-pointer"
+              onClick={() => onOpen(t)}
+            >
               <TableCell className="tabular-nums">
                 {formatDate(t.date)}
               </TableCell>
               <TableCell className="whitespace-normal break-words">
-                {t.isTransfer ? (
-                  <div className="flex flex-col">
-                    <span>Transferência entre contas</span>
-                    <span className="text-muted-foreground text-xs">
-                      {transferRoute(t)}
+                <button
+                  type="button"
+                  aria-label={`Detalhes: ${t.description}`}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    onOpen(t)
+                  }}
+                  className="focus-visible:ring-ring/50 rounded-sm text-left focus-visible:ring-[3px] focus-visible:outline-none"
+                >
+                  {t.isTransfer ? (
+                    <span className="flex flex-col">
+                      <span>Transferência entre contas</span>
+                      <span className="text-muted-foreground text-xs">
+                        {transferRoute(t)}
+                      </span>
                     </span>
-                  </div>
-                ) : (
-                  <>
-                    <span>{t.description}</span>
-                    <span className="block text-muted-foreground text-xs md:hidden">
-                      {t.account.name}
-                    </span>
-                  </>
-                )}
+                  ) : (
+                    <>
+                      <span>{t.description}</span>
+                      <span className="block text-muted-foreground text-xs md:hidden">
+                        {t.account.name}
+                      </span>
+                    </>
+                  )}
+                </button>
                 <div className="mt-1 flex flex-wrap gap-1 empty:hidden">
                   <TransactionBadges transaction={t} />
                 </div>
@@ -118,7 +134,7 @@ export function StatementTable({
               <TableCell className="hidden text-muted-foreground text-xs md:table-cell">
                 {originLabel(t.source)}
               </TableCell>
-              <TableCell>
+              <TableCell onClick={(e) => e.stopPropagation()}>
                 {t.isTransfer ? (
                   <span className="text-muted-foreground">—</span>
                 ) : (
@@ -146,7 +162,7 @@ export function StatementTable({
               <TableCell className="text-right tabular-nums">
                 <span className={amountClass(t)}>{money(t.amountCents)}</span>
               </TableCell>
-              <TableCell>
+              <TableCell onClick={(e) => e.stopPropagation()}>
                 <div className="flex items-center justify-end gap-1">
                   <Button
                     variant="ghost"

@@ -14,6 +14,7 @@ interface StatementDayListProps {
   days: { date: IsoDate; netCents: number }[]
   today: IsoDate
   onDelete: (transaction: Transaction) => void
+  onOpen: (transaction: Transaction) => void
 }
 
 function groupByDay(transactions: Transaction[]) {
@@ -29,6 +30,7 @@ export function StatementDayList({
   days,
   today,
   onDelete,
+  onOpen,
 }: StatementDayListProps) {
   const { money } = useHideValues()
   const netByDay = new Map(days.map((day) => [day.date, day.netCents]))
@@ -52,27 +54,34 @@ export function StatementDayList({
             </header>
             <ul className="divide-y rounded-lg border">
               {items.map((t) => (
-                <li key={t.id} className="flex items-center gap-3 p-3">
-                  <span className="bg-muted flex size-9 shrink-0 items-center justify-center rounded-full">
-                    <CategoryIcon category={t.category} />
-                  </span>
-                  <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span className="truncate text-sm">
-                      {t.isTransfer
-                        ? 'Transferência entre contas'
-                        : t.description}
+                <li key={t.id} className="flex items-center gap-1 pr-2">
+                  <button
+                    type="button"
+                    aria-label={`Detalhes: ${t.description}`}
+                    onClick={() => onOpen(t)}
+                    className="focus-visible:ring-ring/50 flex min-w-0 flex-1 items-center gap-3 rounded-lg p-3 text-left focus-visible:ring-[3px] focus-visible:outline-none"
+                  >
+                    <span className="bg-muted flex size-9 shrink-0 items-center justify-center rounded-full">
+                      <CategoryIcon category={t.category} />
                     </span>
-                    <span className="text-muted-foreground truncate text-xs">
-                      {t.isTransfer ? transferRoute(t) : t.account.name}
-                      {!t.isTransfer && t.category && ` · ${t.category}`}
-                    </span>
-                    <div className="flex flex-wrap gap-1 empty:hidden">
-                      <TransactionBadges transaction={t} showOrigin />
+                    <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <span className="truncate text-sm">
+                        {t.isTransfer
+                          ? 'Transferência entre contas'
+                          : t.description}
+                      </span>
+                      <span className="text-muted-foreground truncate text-xs">
+                        {t.isTransfer ? transferRoute(t) : t.account.name}
+                        {!t.isTransfer && t.category && ` · ${t.category}`}
+                      </span>
+                      <div className="flex flex-wrap gap-1 empty:hidden">
+                        <TransactionBadges transaction={t} showOrigin />
+                      </div>
                     </div>
-                  </div>
-                  <span className={`text-sm tabular-nums ${amountClass(t)}`}>
-                    {money(t.amountCents)}
-                  </span>
+                    <span className={`text-sm tabular-nums ${amountClass(t)}`}>
+                      {money(t.amountCents)}
+                    </span>
+                  </button>
                   {t.source === 'MANUAL' && (
                     <Button
                       variant="ghost"
