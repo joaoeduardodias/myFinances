@@ -12,7 +12,6 @@ afterEach(restoreFetch)
 
 describe('Placeholder tabs', () => {
   it.each([
-    ['/statement', 'O Extrato novo chega na parte 2.'],
     ['/advisor', 'O Consultor chega na parte 3.'],
     ['/goals', 'As Metas chegam na parte 6.'],
   ])('%s shows its empty state', async (url, text) => {
