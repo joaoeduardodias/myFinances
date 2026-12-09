@@ -250,6 +250,7 @@ function UncategorizedItem({
         transaction={item}
         onClose={onDone}
         showCancel={false}
+        requireCategory
         show={{
           description: false,
           category: true,

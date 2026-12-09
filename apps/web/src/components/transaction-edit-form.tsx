@@ -39,6 +39,8 @@ interface Props {
   extraActions?: ReactNode
   /** The review queue has its own "Revisar depois", so it hides Cancelar. */
   showCancel?: boolean
+  /** Saving makes no sense until a category is chosen (the review queue). */
+  requireCategory?: boolean
 }
 
 const ALL_FIELDS: FieldVisibility = {
@@ -53,6 +55,7 @@ export function TransactionEditForm({
   show = ALL_FIELDS,
   extraActions,
   showCancel = true,
+  requireCategory = false,
 }: Props) {
   const queryClient = useQueryClient()
   const [description, setDescription] = useState(transaction.description)
@@ -230,7 +233,10 @@ export function TransactionEditForm({
                 Cancelar
               </Button>
             )}
-            <Button type="submit" disabled={save.isPending}>
+            <Button
+              type="submit"
+              disabled={save.isPending || (requireCategory && !categoryChanged)}
+            >
               Salvar
             </Button>
           </DialogFooter>

@@ -224,6 +224,19 @@ describe('review queue', () => {
     expect(await screen.findByText('Texto t2')).toBeVisible()
   })
 
+  it('keeps Salvar disabled until a category is chosen', async () => {
+    mockReview({ uncategorized: [bankTx('t1')] })
+    const user = userEvent.setup()
+    renderReview()
+    await user.click(
+      await screen.findByRole('button', { name: /Para revisar/ }),
+    )
+
+    expect(await screen.findByRole('button', { name: 'Salvar' })).toBeDisabled()
+    await user.selectOptions(screen.getByLabelText('Categoria'), 'Mercado')
+    expect(screen.getByRole('button', { name: 'Salvar' })).toBeEnabled()
+  })
+
   it('asks about identical ones and applies to all when confirmed', async () => {
     const user = userEvent.setup()
     await chooseCategory(user, 2)

@@ -41,6 +41,12 @@ interface Props {
   extraActions?: ReactNode
   /** The review queue has its own "Revisar depois", so it hides Cancelar. */
   showCancel?: boolean
+  /** Saving makes no sense until a category is chosen (the review queue). */
+  requireCategory?: boolean
+  /** A manual entry has no bank text to fall back to, so it needs a description. */
+  requireDescription?: boolean
+  /** Another action of the sheet is running. */
+  disabled?: boolean
 }
 
 const NECESSITY_OPTIONS = [
@@ -69,6 +75,9 @@ export function TransactionEditForm({
   show,
   extraActions,
   showCancel = true,
+  requireCategory = false,
+  requireDescription = false,
+  disabled = false,
 }: Props) {
   const queryClient = useQueryClient()
   const [description, setDescription] = useState(transaction.description)
@@ -77,6 +86,7 @@ export function TransactionEditForm({
   // With identical ones and something that applies to them, saving asks first.
   const [confirming, setConfirming] = useState(false)
   const [saveRecurrence, setSaveRecurrence] = useState(false)
+  const [descriptionError, setDescriptionError] = useState<string>()
 
   const similar = useQuery({
     queryKey: ['transaction-similar', transaction.id],
@@ -134,6 +144,10 @@ export function TransactionEditForm({
   })
 
   function submit() {
+    if (requireDescription && !description.trim()) {
+      setDescriptionError('Descrição obrigatória')
+      return
+    }
     if (similarCount > 0 && (descriptionChanged || categoryChanged)) {
       setConfirming(true)
     } else {
@@ -147,7 +161,11 @@ export function TransactionEditForm({
         <TextField
           label="Descrição"
           value={description}
-          onChangeText={setDescription}
+          onChangeText={(text) => {
+            setDescription(text)
+            setDescriptionError(undefined)
+          }}
+          error={descriptionError}
         />
       )}
       {show.category && (
@@ -224,6 +242,7 @@ export function TransactionEditForm({
           <SubmitButton
             label="Salvar"
             loading={save.isPending}
+            disabled={disabled || (requireCategory && !categoryChanged)}
             onPress={submit}
           />
           {showCancel ? (

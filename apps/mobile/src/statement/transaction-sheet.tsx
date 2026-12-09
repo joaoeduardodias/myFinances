@@ -4,7 +4,11 @@ import {
   setTransactionTransfer,
   type Transaction,
 } from '@myfinances/core/http/transactions'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import {
+  useIsMutating,
+  useMutation,
+  useQueryClient,
+} from '@tanstack/react-query'
 import { useState } from 'react'
 import { Pressable, Text, View } from 'react-native'
 
@@ -50,6 +54,8 @@ function DetailContent({
   const { money } = useHideValues()
   const queryClient = useQueryClient()
   const actions = transactionActions(transaction)
+  // One action at a time: the form's save counts too.
+  const busy = useIsMutating() > 0
   const [confirmingDelete, setConfirmingDelete] = useState(false)
 
   function invalidate(...keys: string[]) {
@@ -64,13 +70,14 @@ function DetailContent({
     mutationFn: () =>
       setTransactionTransfer(transaction.id, !transaction.isTransfer),
     onSuccess: onClose,
-    onSettled: () => invalidate('transactions', 'dashboard'),
+    onSettled: () => invalidate('transactions', 'dashboard', 'analysis'),
     onError: (error) => console.warn('Failed to change the transfer', error),
   })
   const remove = useMutation({
     mutationFn: () => deleteTransaction(transaction.id),
     onSuccess: onClose,
-    onSettled: () => invalidate('transactions', 'dashboard', 'accounts'),
+    onSettled: () =>
+      invalidate('transactions', 'dashboard', 'accounts', 'analysis'),
     onError: (error) => console.warn('Failed to delete the entry', error),
   })
 
@@ -85,6 +92,7 @@ function DetailContent({
                 : 'Marcar como transferência'
             }
             loading={toggleTransfer.isPending}
+            disabled={busy}
             onPress={() => toggleTransfer.mutate()}
           />
         ) : null}
@@ -95,8 +103,10 @@ function DetailContent({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Apagar lançamento"
+            accessibilityState={{ disabled: busy }}
+            disabled={busy}
             onPress={() => setConfirmingDelete(true)}
-            className="min-h-12 items-center justify-center rounded-lg border border-destructive px-4"
+            className="min-h-12 items-center justify-center rounded-lg border border-destructive px-4 disabled:opacity-60"
           >
             <Text className="font-label-strong text-base text-destructive">
               Apagar lançamento
@@ -120,6 +130,8 @@ function DetailContent({
           necessity: actions.necessity,
         }}
         extraActions={extraActions}
+        requireDescription={actions.remove}
+        disabled={busy}
       />
       {confirmingDelete ? (
         <View
@@ -138,6 +150,7 @@ function DetailContent({
           <SubmitButton
             label="Apagar"
             loading={remove.isPending}
+            disabled={busy}
             onPress={() => remove.mutate()}
           />
           <Pressable

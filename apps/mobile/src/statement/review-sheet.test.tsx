@@ -165,6 +165,16 @@ describe('review queue', () => {
     return stubbed
   }
 
+  it('keeps Salvar disabled until a category is chosen', async () => {
+    const stubbed = stubReview({ uncategorized: [bankTx('t1')] })
+    await openReview()
+
+    expect(await screen.findByLabelText('Salvar')).toBeDisabled()
+    await fireEvent.press(screen.getByRole('radio', { name: 'Mercado' }))
+    expect(screen.getByLabelText('Salvar')).toBeEnabled()
+    expect(writes(stubbed)).toEqual([])
+  })
+
   it('choosing a category saves it directly without identical ones', async () => {
     const stubbed = await chooseCategory(0)
     await fireEvent.press(screen.getByText('Salvar'))

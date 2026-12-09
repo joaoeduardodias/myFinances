@@ -257,4 +257,60 @@ describe('TransactionSheet', () => {
     expect(await screen.findByText(/R\$ •••••/)).toBeOnTheScreen()
     expect(screen.queryByText(/R\$\s?\d/)).not.toBeOnTheScreen()
   })
+
+  it('shows a field error for an empty description on a manual entry', async () => {
+    const stubbed = stub()
+    const { onClose } = await renderSheet(tx(manual))
+
+    await fireEvent.changeText(await screen.findByLabelText('Descrição'), '  ')
+    await fireEvent.press(screen.getByText('Salvar'))
+
+    expect(await screen.findByText('Descrição obrigatória')).toBeOnTheScreen()
+    expect(writes(stubbed)).toEqual([])
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('sends an empty description on a bank transaction (restores the bank text)', async () => {
+    const stubbed = stub()
+    const { onClose } = await renderSheet(tx())
+
+    await fireEvent.changeText(await screen.findByLabelText('Descrição'), '')
+    await fireEvent.press(screen.getByText('Salvar'))
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled())
+    expect(writes(stubbed)).toEqual([
+      {
+        path: '/transactions/t1/description',
+        body: { description: '', applyToSimilar: false },
+      },
+    ])
+  })
+
+  it('blocks the other actions while one is pending', async () => {
+    let release: (response: Response) => void = () => {}
+    const pending = new Promise<Response>((resolve) => {
+      release = resolve
+    })
+    const stubbed = withFetch((path) => {
+      if (path.endsWith('/categories')) {
+        return jsonResponse(200, { categories: ['Restaurante'] })
+      }
+      if (path.endsWith('/similar')) {
+        return jsonResponse(200, {
+          similar: 0,
+          canSaveRecurrence: false,
+          recurrenceStatus: null,
+        })
+      }
+      return pending
+    })
+    await renderSheet(tx(manual))
+
+    await fireEvent.press(await screen.findByText('Marcar como transferência'))
+
+    await waitFor(() => expect(screen.getByLabelText('Salvar')).toBeDisabled())
+    expect(screen.getByLabelText('Apagar lançamento')).toBeDisabled()
+    release(new Response(null, { status: 204 }))
+    await waitFor(() => expect(writes(stubbed)).toHaveLength(1))
+  })
 })

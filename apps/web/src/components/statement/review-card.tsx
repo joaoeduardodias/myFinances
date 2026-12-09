@@ -1,21 +1,9 @@
-import { transactionReviewQuery } from '@myfinances/core'
+import { reviewTotal, transactionReviewQuery } from '@myfinances/core'
 import { useQuery } from '@tanstack/react-query'
 import { ChevronRight } from 'lucide-react'
 import { useState } from 'react'
 
 import { ReviewDialog } from './review-dialog'
-
-export function reviewTotal(review: {
-  recurrences: { total: number }
-  transfers: { total: number }
-  uncategorized: { total: number }
-}) {
-  return (
-    review.recurrences.total +
-    review.transfers.total +
-    review.uncategorized.total
-  )
-}
 
 export function ReviewCard() {
   const [open, setOpen] = useState(false)

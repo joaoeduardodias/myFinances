@@ -1,4 +1,8 @@
-import { formatDate, transactionReviewQuery } from '@myfinances/core'
+import {
+  formatDate,
+  reviewTotal,
+  transactionReviewQuery,
+} from '@myfinances/core'
 import {
   dismissRecurrence,
   type Recurrence,
@@ -18,18 +22,6 @@ import { useHideValues } from '@/components/hide-values'
 import { SubmitButton } from '@/components/submit-button'
 import { transferRoute } from './statement-day-list'
 import { TransactionEditForm } from './transaction-edit-form'
-
-export function reviewTotal(review: {
-  recurrences: { total: number }
-  transfers: { total: number }
-  uncategorized: { total: number }
-}) {
-  return (
-    review.recurrences.total +
-    review.transfers.total +
-    review.uncategorized.total
-  )
-}
 
 /** "Para revisar (N)" entry of the statement; hidden while the queue is empty. */
 export function ReviewCard() {
@@ -302,6 +294,7 @@ function UncategorizedItem({
         transaction={item}
         onClose={onDone}
         showCancel={false}
+        requireCategory
         show={{
           description: false,
           category: true,

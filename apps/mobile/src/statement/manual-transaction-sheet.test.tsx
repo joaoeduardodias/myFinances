@@ -1,4 +1,4 @@
-import { todayInSaoPaulo } from '@myfinances/core'
+import { formatBrDate, todayInSaoPaulo } from '@myfinances/core'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { fireEvent, screen, waitFor } from '@testing-library/react-native'
 
@@ -120,4 +120,38 @@ describe('ManualTransactionSheet', () => {
     expect(await screen.findByRole('alert')).toBeOnTheScreen()
     expect(onClose).not.toHaveBeenCalled()
   })
+
+  it('shows today as dd/mm/aaaa and sends the typed date as ISO', async () => {
+    const stubbed = stub()
+    const { onClose } = await renderSheet()
+
+    expect(screen.getByLabelText('Data').props.value).toBe(
+      formatBrDate(todayInSaoPaulo()),
+    )
+    await fireEvent.changeText(screen.getByLabelText('Valor (R$)'), '5')
+    await fireEvent.changeText(screen.getByLabelText('Descrição'), 'Café')
+    await fireEvent.changeText(screen.getByLabelText('Data'), '10/12/2026')
+    await fireEvent.press(screen.getByText('Lançar saída'))
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled())
+    expect(creates(stubbed)[0]?.body).toMatchObject({ date: '2026-12-10' })
+  })
+
+  it.each(['2026-12-10', '31/02/2026'])(
+    'rejects the date "%s" before calling the API',
+    async (date) => {
+      const stubbed = stub()
+      await renderSheet()
+
+      await fireEvent.changeText(screen.getByLabelText('Valor (R$)'), '5')
+      await fireEvent.changeText(screen.getByLabelText('Descrição'), 'Café')
+      await fireEvent.changeText(screen.getByLabelText('Data'), date)
+      await fireEvent.press(screen.getByText('Lançar saída'))
+
+      expect(
+        await screen.findByText('Informe uma data válida'),
+      ).toBeOnTheScreen()
+      expect(creates(stubbed)).toEqual([])
+    },
+  )
 })

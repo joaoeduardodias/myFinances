@@ -27,6 +27,10 @@ describe('manualTransactionSchema', () => {
     expect(messages({ ...valid, date: '' })).toEqual(['Informe a data'])
   })
 
+  it.each(['10/12/2026', '2026-02-31'])('rejects the date "%s"', (date) => {
+    expect(messages({ ...valid, date })).toEqual(['Informe uma data válida'])
+  })
+
   it('requires a description after trimming', () => {
     expect(messages({ ...valid, description: '   ' })).toEqual([
       'Descrição obrigatória',

@@ -1,5 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons'
-import { type StatementFilters, shiftMonth } from '@myfinances/core'
+import {
+  formatBrDate,
+  parseBrDate,
+  type StatementFilters,
+  shiftMonth,
+} from '@myfinances/core'
 import { themes } from '@myfinances/tokens'
 import { useState } from 'react'
 import { Pressable, Text, TextInput, View } from 'react-native'
@@ -20,21 +25,6 @@ const MONTH_NAMES = [
   'novembro',
   'dezembro',
 ]
-
-function formatBrDate(date: string) {
-  const [year, month, day] = date.split('-')
-  return `${day}/${month}/${year}`
-}
-
-/** "31/12/2026" to "2026-12-31"; null unless it is a real calendar date. */
-function parseBrDate(text: string): string | null {
-  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(text.trim())
-  if (!match) return null
-  const [, day, month, year] = match
-  const date = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)))
-  const iso = `${year}-${month}-${day}`
-  return date.toISOString().slice(0, 10) === iso ? iso : null
-}
 
 function DateField({
   label,

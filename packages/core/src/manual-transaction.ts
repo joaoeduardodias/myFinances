@@ -1,12 +1,16 @@
 import { z } from 'zod'
 
+import { isRealIsoDate } from './date-input'
 import type { ManualTransactionInput } from './http/transactions'
 import { parseReaisToCents } from './money'
 
 /** Form of "Lançar manualmente", shared by the web dialog and the app sheet. */
 export const manualTransactionSchema = z.object({
   kind: z.enum(['expense', 'income']),
-  date: z.string().min(1, { message: 'Informe a data' }),
+  date: z
+    .string()
+    .min(1, { message: 'Informe a data', abort: true })
+    .refine(isRealIsoDate, { message: 'Informe uma data válida' }),
   description: z.string().trim().min(1, { message: 'Descrição obrigatória' }),
   amount: z.string().refine((v) => parseReaisToCents(v) !== null, {
     message: 'Informe um valor válido',

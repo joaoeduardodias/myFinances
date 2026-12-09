@@ -20,7 +20,11 @@ export async function renderWithApi(ui: ReactElement) {
     }),
   )
   const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
+    defaultOptions: {
+      // gcTime Infinity: the default 5 min timers keep the jest worker alive.
+      queries: { retry: false, gcTime: Number.POSITIVE_INFINITY },
+      mutations: { gcTime: Number.POSITIVE_INFINITY },
+    },
   })
   const result = await render(
     <QueryClientProvider client={queryClient}>

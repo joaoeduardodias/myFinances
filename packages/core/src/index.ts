@@ -3,6 +3,7 @@ export {
   flowMonthResultCents,
   monthResultCents,
 } from './dashboard-figures'
+export { formatBrDate, isRealIsoDate, parseBrDate } from './date-input'
 export {
   formatBRL,
   formatDate,
@@ -31,6 +32,7 @@ export {
   transactionReviewQuery,
   transactionsQueryKey,
 } from './queries'
+export { reviewTotal } from './review-total'
 export type { Sort, SortOrder } from './sort'
 export { sortRows, toggleSort } from './sort'
 export type {
