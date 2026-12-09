@@ -1,4 +1,4 @@
-import { formatBRL } from '@myfinances/core'
+import { HIDDEN_MONEY } from '@myfinances/core'
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -18,6 +18,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
+import { useHideValues } from '@/components/hide-values'
 import {
   Card,
   CardContent,
@@ -75,10 +76,11 @@ function Delta({
   previous: number
   upIsGood: boolean
 }) {
+  const { money } = useHideValues()
   if (previous === 0 || current === previous) {
     return (
       <span className="text-muted-foreground">
-        {`Mês anterior: ${formatBRL(previous)}`}
+        {`Mês anterior: ${money(previous)}`}
       </span>
     )
   }
@@ -93,7 +95,7 @@ function Delta({
         <Icon className="size-3.5" aria-hidden />
         {percent.format(ratio)}
       </span>
-      {`vs mês anterior (${formatBRL(previous)})`}
+      {`vs mês anterior (${money(previous)})`}
     </span>
   )
 }
@@ -111,6 +113,7 @@ function Kpi({
   tone: string
   children?: React.ReactNode
 }) {
+  const { money } = useHideValues()
   return (
     <Card className="gap-3 py-5">
       <CardHeader className="px-5">
@@ -121,7 +124,7 @@ function Kpi({
           </span>
         </CardDescription>
         <CardTitle className={`text-2xl font-semibold tabular-nums ${tone}`}>
-          {formatBRL(valueCents)}
+          {money(valueCents)}
         </CardTitle>
       </CardHeader>
       {children && (
@@ -181,8 +184,14 @@ const compactBRL = new Intl.NumberFormat('pt-BR', {
   maximumFractionDigits: 1,
 })
 
+/** Axis tick label: compact value, or the mask when values are hidden. */
+export function formatAxisTick(cents: number, hidden: boolean): string {
+  return hidden ? HIDDEN_MONEY : compactBRL.format(cents / 100)
+}
+
 /** Evolução mensal dos créditos, débitos e compras no cartão nos últimos 12 meses. */
 export function FlowChart({ flow }: { flow: FlowMonth[] }) {
+  const { hidden, money } = useHideValues()
   const data = flow.map((m) => ({ ...m, label: formatCompetence(m.month) }))
   const totals = SERIES.map(({ key, label, color }) => ({
     key,
@@ -210,7 +219,7 @@ export function FlowChart({ flow }: { flow: FlowMonth[] }) {
                 {`${label} em 12 meses`}
               </dt>
               <dd className="text-lg font-semibold tabular-nums">
-                {formatBRL(cents)}
+                {money(cents)}
               </dd>
             </div>
           ))}
@@ -220,9 +229,7 @@ export function FlowChart({ flow }: { flow: FlowMonth[] }) {
           aria-label={`Gráfico da evolução mensal: ${data
             .map(
               (d) =>
-                `${d.label} créditos ${formatBRL(d.creditCents)}, débitos ${formatBRL(
-                  d.debitCents,
-                )}, cartão ${formatBRL(d.cardCents)}`,
+                `${d.label} créditos ${money(d.creditCents)}, débitos ${money(d.debitCents)}, cartão ${money(d.cardCents)}`,
             )
             .join('; ')}`}
           className="h-80 xl:h-96"
@@ -264,11 +271,11 @@ export function FlowChart({ flow }: { flow: FlowMonth[] }) {
                 tickLine={false}
                 axisLine={false}
                 tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }}
-                tickFormatter={(v) => compactBRL.format(Number(v) / 100)}
+                tickFormatter={(v) => formatAxisTick(Number(v), hidden)}
               />
               <Tooltip
                 cursor={{ stroke: 'var(--border)' }}
-                formatter={(value, name) => [formatBRL(Number(value)), name]}
+                formatter={(value, name) => [money(Number(value)), name]}
                 contentStyle={{
                   background: 'var(--popover)',
                   color: 'var(--popover-foreground)',
