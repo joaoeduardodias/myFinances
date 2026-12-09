@@ -1,8 +1,21 @@
-export { formatBRL, formatDate, formatDateTimeToDate } from './format'
+export {
+  formatBRL,
+  formatDate,
+  formatDateTimeToDate,
+  formatDayLabel,
+  formatTimeAgo,
+  greeting,
+  HIDDEN_MONEY,
+} from './format'
 export { getApiErrorMessage } from './http/get-api-error-message'
 export { getErrorStatus } from './http/get-error-status'
 export { parseReaisToCents } from './money'
-export { currentMonthRange, todayInSaoPaulo } from './period'
+export {
+  currentMonthRange,
+  dueLabel,
+  monthProgress,
+  todayInSaoPaulo,
+} from './period'
 export {
   dashboardQuery,
   transactionReviewQuery,
@@ -21,4 +34,6 @@ export {
   statementFiltersToApiParams,
   statementFiltersToParams,
 } from './statement-filters'
+export type { TransactionActions } from './transaction-actions'
+export { transactionActions } from './transaction-actions'
 export type { IsoDate } from './types'

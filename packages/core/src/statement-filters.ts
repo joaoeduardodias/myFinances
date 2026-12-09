@@ -2,6 +2,7 @@ import type {
   TransactionKind,
   TransactionSortColumn,
 } from './http/transactions'
+import { monthRange } from './period'
 import type { Sort } from './sort'
 import type { IsoDate } from './types'
 
@@ -36,15 +37,6 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
 
 function pick<T extends string>(options: T[], value: string | null) {
   return options.find((option) => option === value)
-}
-
-function monthRange(year: number, month: number) {
-  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate()
-  const mm = String(month).padStart(2, '0')
-  return {
-    from: `${year}-${mm}-01`,
-    to: `${year}-${mm}-${String(lastDay).padStart(2, '0')}`,
-  }
 }
 
 function monthRangeOf(date: IsoDate) {
