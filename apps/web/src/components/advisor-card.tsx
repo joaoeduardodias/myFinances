@@ -1,9 +1,10 @@
 import type { IsoDate } from '@myfinances/core'
-import { formatDate } from '@myfinances/core'
+import { formatDate, maskMoneyText } from '@myfinances/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { RotateCcw } from 'lucide-react'
 import { AdvisorChat } from '@/components/advisor-chat'
 import { AdvisorGoals } from '@/components/advisor-goals'
+import { useHideValues } from '@/components/hide-values'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -17,6 +18,7 @@ import { type Advisor, clearAdvisorChat, getAdvisor } from '@/http/advisor'
 
 export function AdvisorCard({ today }: { today: IsoDate }) {
   const queryClient = useQueryClient()
+  const { hidden } = useHideValues()
   const { data } = useQuery({
     queryKey: ['advisor'],
     queryFn: getAdvisor,
@@ -58,7 +60,9 @@ export function AdvisorCard({ today }: { today: IsoDate }) {
             <ul className="marker:text-muted-foreground list-disc space-y-1.5 pl-5">
               {data.summary.points.map((point, index) => (
                 // biome-ignore lint/suspicious/noArrayIndexKey: pontos podem repetir
-                <li key={`${index}-${point}`}>{point}</li>
+                <li key={`${index}-${point}`}>
+                  {maskMoneyText(point, hidden)}
+                </li>
               ))}
             </ul>
             {data.summary.day !== today && (

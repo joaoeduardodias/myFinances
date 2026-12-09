@@ -1,5 +1,5 @@
 import type { IsoDate } from '@myfinances/core'
-import { formatDate } from '@myfinances/core'
+import { formatDate, maskMoneyText } from '@myfinances/core'
 import { getAdvisor } from '@myfinances/core/http/advisor'
 import { themes } from '@myfinances/tokens'
 import { useQuery } from '@tanstack/react-query'
@@ -7,12 +7,14 @@ import { LinearGradient } from 'expo-linear-gradient'
 import { useRouter } from 'expo-router'
 import { Pressable, Text, View } from 'react-native'
 
+import { useHideValues } from '@/components/hide-values'
 import { useTheme } from '@/theme/theme-provider'
 
 /** FINORA gradient card with the advisor summary; the chat lives in the Consultor tab. */
 export function AdvisorSummaryCard({ today }: { today: IsoDate }) {
   const { resolved } = useTheme()
   const router = useRouter()
+  const { hidden } = useHideValues()
   const { data } = useQuery({ queryKey: ['advisor'], queryFn: getAdvisor })
   const palette = themes[resolved]
 
@@ -35,7 +37,7 @@ export function AdvisorSummaryCard({ today }: { today: IsoDate }) {
             <View key={`${index}-${point}`} className="flex-row gap-2">
               <Text className="font-label text-base text-white">•</Text>
               <Text className="flex-1 font-label text-base text-white">
-                {point}
+                {maskMoneyText(point, hidden)}
               </Text>
             </View>
           ))}

@@ -9,6 +9,13 @@ const brl = new Intl.NumberFormat('pt-BR', {
 /** Texto no lugar do valor quando o olho de esconder está ativo. */
 export const HIDDEN_MONEY = 'R$ •••••'
 
+const MONEY_IN_TEXT = /-?R\$\s?-?\d[\d.]*(?:,\d{1,2})?/g
+
+/** Esconde os valores em reais de um texto livre (ex.: resumo escrito pela IA). */
+export function maskMoneyText(text: string, hidden: boolean): string {
+  return hidden ? text.replace(MONEY_IN_TEXT, HIDDEN_MONEY) : text
+}
+
 /** Centavos inteiros em reais. O Intl separa "R$" do número com NBSP; aqui vira espaço normal. */
 export function formatBRL(
   cents: number,

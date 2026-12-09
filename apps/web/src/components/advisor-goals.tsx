@@ -1,6 +1,7 @@
 import { formatBRL } from '@myfinances/core'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { X } from 'lucide-react'
+import { useHideValues } from '@/components/hide-values'
 import { Button } from '@/components/ui/button'
 import {
   type AdvisorGoal,
@@ -10,9 +11,12 @@ import {
 } from '@/http/advisor'
 import { cn } from '@/lib/utils'
 
-export function goalLabel(target: GoalTarget): string {
+export function goalLabel(
+  target: GoalTarget,
+  money: (cents: number) => string = formatBRL,
+): string {
   return target.kind === 'CATEGORY'
-    ? `${target.category} até ${formatBRL(target.targetCents)} por mês`
+    ? `${target.category} até ${money(target.targetCents)} por mês`
     : `Guardar ${target.targetPercent}% da renda`
 }
 
@@ -39,13 +43,21 @@ function monthName(month: string): string {
   return monthFormat.format(new Date(Date.UTC(year, m - 1, 1)))
 }
 
-function valueText(target: GoalTarget, value: number): string {
-  return target.kind === 'CATEGORY' ? formatBRL(value) : `${value}%`
+function valueText(
+  target: GoalTarget,
+  value: number,
+  money: (cents: number) => string,
+): string {
+  return target.kind === 'CATEGORY' ? money(value) : `${value}%`
 }
 
-function currentText(target: GoalTarget, current: GoalMonth): string {
+function currentText(
+  target: GoalTarget,
+  current: GoalMonth,
+  money: (cents: number) => string,
+): string {
   return target.kind === 'CATEGORY'
-    ? `${formatBRL(current.value)} de ${formatBRL(target.targetCents)} neste mês`
+    ? `${money(current.value)} de ${money(target.targetCents)} neste mês`
     : `${current.value}% guardado neste mês, até agora`
 }
 
@@ -58,11 +70,12 @@ function fill(target: GoalTarget, value: number): number {
 
 function GoalRow({ goal }: { goal: AdvisorGoal }) {
   const queryClient = useQueryClient()
+  const { money } = useHideValues()
   const end = useMutation({
     mutationFn: () => endAdvisorGoal(goal.id),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['advisor'] }),
   })
-  const label = goalLabel(goal.target)
+  const label = goalLabel(goal.target, money)
   const current = goal.months.find((m) => m.partial)
   const closed = goal.months.filter((m) => !m.partial)
   // No teto, passar do limite é o alerta; na sobra, ficar abaixo é o normal até o mês fechar.
@@ -109,7 +122,7 @@ function GoalRow({ goal }: { goal: AdvisorGoal }) {
               over ? 'text-destructive' : 'text-muted-foreground',
             )}
           >
-            {currentText(goal.target, current)}
+            {currentText(goal.target, current, money)}
           </p>
         </>
       )}
@@ -117,7 +130,7 @@ function GoalRow({ goal }: { goal: AdvisorGoal }) {
         <ul className="flex flex-wrap items-center gap-1.5">
           {closed.map((m) => {
             const status = m.met ? 'cumpriu' : 'estourou'
-            const text = `${monthName(m.month)}: ${status} (${valueText(goal.target, m.value)})`
+            const text = `${monthName(m.month)}: ${status} (${valueText(goal.target, m.value, money)})`
             return (
               <li
                 key={m.month}

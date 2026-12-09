@@ -1,3 +1,4 @@
+import { maskMoneyText } from '@myfinances/core'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ArrowUp, Check } from 'lucide-react'
 import {
@@ -9,6 +10,7 @@ import {
 } from 'react'
 
 import { goalLabel, sameGoal } from '@/components/advisor-goals'
+import { useHideValues } from '@/components/hide-values'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import {
@@ -43,7 +45,8 @@ function Proposal({
     mutationFn: () => acceptAdvisorGoal(target),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['advisor'] }),
   })
-  const label = goalLabel(target)
+  const { money } = useHideValues()
+  const label = goalLabel(target, money)
 
   if (goals.some((goal) => sameGoal(goal.target, target))) {
     return (
@@ -75,16 +78,18 @@ function Message({
   message: AdvisorMessage
   goals: Advisor['goals']
 }) {
+  const { hidden } = useHideValues()
+  const text = maskMoneyText(message.text, hidden)
   if (message.role === 'USER') {
     return (
       <p className="bg-primary text-primary-foreground max-w-[85%] self-end rounded-2xl rounded-br-sm px-3 py-2 whitespace-pre-line">
-        {message.text}
+        {text}
       </p>
     )
   }
   return (
     <div className="flex max-w-[95%] flex-col gap-2 self-start">
-      <p className="leading-relaxed whitespace-pre-line">{message.text}</p>
+      <p className="leading-relaxed whitespace-pre-line">{text}</p>
       {message.proposals?.map((target) => (
         <Proposal
           key={target.kind === 'CATEGORY' ? target.category : 'SAVINGS'}

@@ -8,6 +8,7 @@ import {
   formatTimeAgo,
   greeting,
   HIDDEN_MONEY,
+  maskMoneyText,
 } from './format'
 
 describe('formatBRL', () => {
@@ -93,5 +94,41 @@ describe('greeting', () => {
     expect(greeting(new Date('2026-12-09T15:00:00Z'))).toBe('Boa tarde')
     expect(greeting(new Date('2026-12-09T21:00:00Z'))).toBe('Boa noite')
     expect(greeting(new Date('2026-12-10T02:00:00Z'))).toBe('Boa noite')
+  })
+})
+
+describe('maskMoneyText', () => {
+  it('replaces a value with thousands separator', () => {
+    expect(maskMoneyText('Você gastou R$ 1.234,56 em mercado', true)).toBe(
+      `Você gastou ${HIDDEN_MONEY} em mercado`,
+    )
+  })
+
+  it('replaces negative values and values without cents', () => {
+    expect(maskMoneyText('Saldo R$ -50,00 e meta R$ 300', true)).toBe(
+      `Saldo ${HIDDEN_MONEY} e meta ${HIDDEN_MONEY}`,
+    )
+  })
+
+  it('replaces every value and accepts no space after the symbol', () => {
+    expect(maskMoneyText('R$10,5 e R$ 2.000,00', true)).toBe(
+      `${HIDDEN_MONEY} e ${HIDDEN_MONEY}`,
+    )
+  })
+
+  it('replaces the minus sign written before the symbol', () => {
+    expect(maskMoneyText('Ficou -R$ 50,00 no mês', true)).toBe(
+      `Ficou ${HIDDEN_MONEY} no mês`,
+    )
+  })
+
+  it('keeps text without a value', () => {
+    expect(maskMoneyText('Tudo certo este mês', true)).toBe(
+      'Tudo certo este mês',
+    )
+  })
+
+  it('returns the text unchanged when not hidden', () => {
+    expect(maskMoneyText('Gastou R$ 1.234,56', false)).toBe('Gastou R$ 1.234,56')
   })
 })
