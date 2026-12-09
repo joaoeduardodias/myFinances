@@ -6,6 +6,7 @@ import { StatusBar } from 'expo-status-bar'
 import { useEffect } from 'react'
 import { AuthProvider } from '@/auth/auth-provider'
 import { SessionStack } from '@/auth/session-stack'
+import { HideValuesProvider } from '@/components/hide-values'
 import { session } from '@/http/api'
 import { queryClient } from '@/http/query-client'
 import { fontAssets } from '@/theme/fonts'
@@ -20,11 +21,13 @@ function ThemedStack() {
   return (
     <>
       <StatusBar style={resolved === 'dark' ? 'light' : 'dark'} />
-      <QueryClientProvider client={queryClient}>
-        <AuthProvider session={session}>
-          <SessionStack />
-        </AuthProvider>
-      </QueryClientProvider>
+      <HideValuesProvider>
+        <QueryClientProvider client={queryClient}>
+          <AuthProvider session={session}>
+            <SessionStack />
+          </AuthProvider>
+        </QueryClientProvider>
+      </HideValuesProvider>
     </>
   )
 }

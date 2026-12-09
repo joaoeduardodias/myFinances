@@ -18,7 +18,20 @@ function handle(path: string) {
   }
   if (path.endsWith('/mobile/sessions/logout'))
     return new Response(null, { status: 204 })
-  return jsonResponse(200, { banks: { totalCents: 0, groups: [] } })
+  if (path.endsWith('/profile')) {
+    return jsonResponse(200, {
+      user: { id: 'u1', name: 'João Dias', email: 'joao@example.com' },
+    })
+  }
+  if (path.endsWith('/connections')) {
+    return jsonResponse(200, { connections: [] })
+  }
+  return jsonResponse(200, {
+    noIncomeConfigured: false,
+    cardsMissingCycle: [],
+    banks: { totalCents: 0, groups: [] },
+    cards: { totalCents: 0, limitCents: null, limitUsedCents: 0, items: [] },
+  })
 }
 
 describe('Profile tab', () => {

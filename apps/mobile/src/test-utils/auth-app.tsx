@@ -10,6 +10,7 @@ import {
   type MobileSession,
 } from '@/auth/session'
 import { SessionStack } from '@/auth/session-stack'
+import { HideValuesProvider } from '@/components/hide-values'
 import { ThemeProvider } from '@/theme/theme-provider'
 import AuthLayout from '../../app/(auth)/_layout'
 import LoginRoute from '../../app/(auth)/login'
@@ -49,7 +50,10 @@ export interface RecordedCall {
   body: unknown
 }
 
-type FetchHandler = (path: string) => Response | Promise<Response>
+type FetchHandler = (
+  path: string,
+  search: string,
+) => Response | Promise<Response>
 
 /**
  * Replaces the network for one test. Each call is recorded with its JSON
@@ -61,10 +65,11 @@ export function stubFetch(initialHandler: FetchHandler) {
   const calls: RecordedCall[] = []
   const original = globalThis.fetch
   globalThis.fetch = (async (input: Request) => {
-    const path = new URL(input.url).pathname
+    const url = new URL(input.url)
+    const path = url.pathname
     const text = await input.text()
     calls.push({ path, body: text ? JSON.parse(text) : undefined })
-    return handler(path)
+    return handler(path, url.search)
   }) as typeof fetch
   return {
     calls,
@@ -137,11 +142,13 @@ function renderApp(
   function TestRoot() {
     return (
       <ThemeProvider>
-        <QueryClientProvider client={queryClient}>
-          <AuthProvider session={session}>
-            <SessionStack />
-          </AuthProvider>
-        </QueryClientProvider>
+        <HideValuesProvider>
+          <QueryClientProvider client={queryClient}>
+            <AuthProvider session={session}>
+              <SessionStack />
+            </AuthProvider>
+          </QueryClientProvider>
+        </HideValuesProvider>
       </ThemeProvider>
     )
   }
