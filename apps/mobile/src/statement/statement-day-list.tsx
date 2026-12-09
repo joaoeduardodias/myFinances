@@ -45,7 +45,7 @@ function amountClass(t: Transaction) {
 }
 
 /** "Nubank → Caixa" in the direction of the money; without a pair, the bank text. */
-function transferRoute(t: Transaction) {
+export function transferRoute(t: Transaction) {
   if (!t.transferAccount) return t.description
   return t.amountCents < 0
     ? `${t.account.name} → ${t.transferAccount}`
@@ -82,14 +82,14 @@ function TransactionRow({
   onPress,
 }: {
   transaction: Transaction
-  onPress: ((transaction: Transaction) => void) | undefined
+  onPress: (transaction: Transaction) => void
 }) {
   const { money } = useHideValues()
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${t.description}, ${money(t.amountCents)}`}
-      onPress={() => onPress?.(t)}
+      onPress={() => onPress(t)}
       className="flex-row items-center gap-3 border-b border-border bg-card p-3 active:opacity-80"
     >
       <View className="size-9 items-center justify-center rounded-full bg-muted">
@@ -132,8 +132,7 @@ interface StatementDayListProps {
   refreshing: boolean
   onRefresh: () => void
   onEndReached: () => void
-  /** Hook for the transaction detail (Task 13); a no-op while unset. */
-  onPressTransaction?: (transaction: Transaction) => void
+  onPressTransaction: (transaction: Transaction) => void
 }
 
 export function StatementDayList({

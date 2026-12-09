@@ -115,6 +115,7 @@ function pageOf(
 }
 
 interface Answers {
+  review?: () => Response
   transactions?: (search: URLSearchParams) => Response
   export?: () => Response
 }
@@ -130,6 +131,17 @@ function handle(answers: Answers = {}) {
     }
     if (path.endsWith('/categories')) {
       return jsonResponse(200, { categories: ['Mercado', 'Lazer'] })
+    }
+    if (path.endsWith('/transactions/review')) {
+      const empty = { total: 0, items: [] }
+      return (
+        answers.review?.() ??
+        jsonResponse(200, {
+          recurrences: empty,
+          transfers: empty,
+          uncategorized: empty,
+        })
+      )
     }
     if (path.endsWith('/transactions/export')) {
       return (
@@ -540,5 +552,36 @@ describe('Statement tab', () => {
       await screen.findByText('A data inicial deve ser antes da final.'),
     ).toBeOnTheScreen()
     expect(froms.length).toBe(before)
+  })
+
+  it('opens the detail sheet when a transaction is pressed', async () => {
+    await renderStatement()
+    await fireEvent.press(await screen.findByLabelText(/^Compra t1/))
+
+    expect(await screen.findByText('Transação')).toBeOnTheScreen()
+    expect(screen.getByLabelText('Descrição')).toBeOnTheScreen()
+  })
+
+  it('opens the manual entry sheet from the floating button', async () => {
+    await renderStatement()
+    await screen.findByText('Compra t1')
+
+    await fireEvent.press(screen.getByLabelText('Novo lançamento'))
+
+    expect(await screen.findByText('Lançar manualmente')).toBeOnTheScreen()
+  })
+
+  it('shows the review card with the queue size', async () => {
+    const group = (n: number) => ({ total: n, items: [] })
+    await renderStatement({
+      review: () =>
+        jsonResponse(200, {
+          recurrences: group(1),
+          transfers: group(2),
+          uncategorized: group(0),
+        }),
+    })
+
+    expect(await screen.findByText('Para revisar (3)')).toBeOnTheScreen()
   })
 })

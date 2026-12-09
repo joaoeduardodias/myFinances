@@ -33,10 +33,13 @@ import { ActivityIndicator, Pressable, Text, View } from 'react-native'
 import { HideValuesToggle } from '@/components/hide-values'
 import { SubmitButton } from '@/components/submit-button'
 import { exportStatement, SharingUnavailableError } from './export-statement'
+import { ManualTransactionSheet } from './manual-transaction-sheet'
 import { PeriodPicker } from './period-picker'
+import { ReviewCard } from './review-sheet'
 import { StatementDayList } from './statement-day-list'
 import { StatementFiltersBar } from './statement-filters'
 import { StatementSummary } from './statement-summary'
+import { TransactionSheet } from './transaction-sheet'
 
 const EXPORT_FAILED_MESSAGE =
   'Não foi possível exportar o extrato. Tente novamente.'
@@ -71,12 +74,7 @@ function latestSync(connections: { lastSyncedAt: string | null }[]) {
   return dates.sort().at(-1) ?? null
 }
 
-interface StatementScreenProps {
-  /** Hook for the transaction detail sheet (Task 13); a no-op while unset. */
-  onPressTransaction?: (transaction: Transaction) => void
-}
-
-export function StatementScreen({ onPressTransaction }: StatementScreenProps) {
+export function StatementScreen() {
   const queryClient = useQueryClient()
   const params = useLocalSearchParams<RouteParams>()
   const today = todayInSaoPaulo()
@@ -86,6 +84,8 @@ export function StatementScreen({ onPressTransaction }: StatementScreenProps) {
   )
   const [refreshing, setRefreshing] = useState(false)
   const [exportError, setExportError] = useState<string | null>(null)
+  const [selected, setSelected] = useState<Transaction | null>(null)
+  const [creating, setCreating] = useState(false)
 
   // The tab stays mounted: a new jump from Home (other accounts) must apply.
   const appliedRoute = useRef(routeKey)
@@ -240,6 +240,7 @@ export function StatementScreen({ onPressTransaction }: StatementScreenProps) {
           {`Atualizado via Pluggy ${formatTimeAgo(syncedAt, new Date())}`}
         </Text>
       ) : null}
+      <ReviewCard />
       {totals ? <StatementSummary totals={totals} /> : null}
       <StatementFiltersBar
         filters={filters}
@@ -264,17 +265,37 @@ export function StatementScreen({ onPressTransaction }: StatementScreenProps) {
     ) : null
 
   return (
-    <StatementDayList
-      transactions={transactions}
-      netByDay={netByDay}
-      today={today}
-      header={header}
-      footer={footer}
-      empty={empty}
-      refreshing={refreshing}
-      onRefresh={refresh}
-      onEndReached={loadNextPage}
-      onPressTransaction={onPressTransaction}
-    />
+    <View className="flex-1 bg-background">
+      <StatementDayList
+        transactions={transactions}
+        netByDay={netByDay}
+        today={today}
+        header={header}
+        footer={footer}
+        empty={empty}
+        refreshing={refreshing}
+        onRefresh={refresh}
+        onEndReached={loadNextPage}
+        onPressTransaction={setSelected}
+      />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Novo lançamento"
+        onPress={() => setCreating(true)}
+        className="absolute right-6 bottom-6 min-h-14 justify-center rounded-full bg-primary px-6 shadow-lg active:opacity-80"
+      >
+        <Text className="font-label-strong text-base text-primary-foreground">
+          Novo lançamento
+        </Text>
+      </Pressable>
+      <TransactionSheet
+        transaction={selected}
+        onClose={() => setSelected(null)}
+      />
+      <ManualTransactionSheet
+        visible={creating}
+        onClose={() => setCreating(false)}
+      />
+    </View>
   )
 }
