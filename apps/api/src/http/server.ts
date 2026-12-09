@@ -76,6 +76,7 @@ import { unlinkTransaction } from './routes/recurrences/unlink-transaction'
 import { updateRecurrence } from './routes/recurrences/update-recurrence'
 import { createManualTransaction } from './routes/transactions/create-manual-transaction'
 import { deleteManualTransaction } from './routes/transactions/delete-manual-transaction'
+import { exportTransactions } from './routes/transactions/export-transactions'
 import { getTransactionSimilar } from './routes/transactions/get-transaction-similar'
 import { getTransactions } from './routes/transactions/get-transactions'
 import { saveTransactionRecurrence } from './routes/transactions/save-transaction-recurrence'
@@ -109,6 +110,7 @@ app.register(fastifyCors, {
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Authorization', 'Content-Type'],
+  exposedHeaders: ['Content-Disposition'],
 })
 
 app.register(fastifyCookie)
@@ -184,6 +186,7 @@ app.register(getLinkCandidates)
 app.register(linkTransactions)
 app.register(unlinkTransaction)
 app.register(dismissLinkSuggestion)
+app.register(exportTransactions)
 app.register(getTransactions)
 app.register(updateTransactionCategory)
 app.register(updateTransactionDescription)

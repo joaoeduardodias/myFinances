@@ -14,8 +14,21 @@ export const TRANSACTION_SORTS = {
   amount: (order) => ({ amountCents: order }),
 } satisfies Record<string, (order: Prisma.SortOrder) => Prisma.TransactionOrderByWithRelationInput>
 
-export const transactionFiltersQuery = z
-  .object({
+export const transactionSortQuery = {
+  sort: z.enum(Object.keys(TRANSACTION_SORTS) as [keyof typeof TRANSACTION_SORTS]).default('date'),
+  order: z.enum(['asc', 'desc']).default('desc'),
+}
+
+/** Same order for the list and the export; the tie-breakers keep pagination from repeating or skipping rows. */
+export function transactionOrderBy(
+  sort: keyof typeof TRANSACTION_SORTS,
+  order: Prisma.SortOrder,
+): Prisma.TransactionOrderByWithRelationInput[] {
+  return [TRANSACTION_SORTS[sort](order), { date: 'desc' }, { id: 'asc' }]
+}
+
+/** Unrefined, so callers can `extend` it (e.g. to require `from`/`to`) and then apply `withValidDateRange`. */
+export const transactionFiltersShape = z.object({
     from: isoDate.optional(),
     to: isoDate.optional(),
     accountId: z
@@ -28,9 +41,14 @@ export const transactionFiltersQuery = z
     source: z.enum(['PLUGGY', 'MANUAL']).optional(),
     q: z.string().trim().max(100).optional(),
   })
-  .refine(({ from, to }) => !from || !to || from <= to, {
+
+export function withValidDateRange<T extends z.ZodType<{ from?: string; to?: string }>>(schema: T) {
+  return schema.refine(({ from, to }) => !from || !to || from <= to, {
     message: 'A data inicial deve ser antes da final.',
   })
+}
+
+export const transactionFiltersQuery = withValidDateRange(transactionFiltersShape)
 
 export type TransactionFilters = z.infer<typeof transactionFiltersQuery>
 

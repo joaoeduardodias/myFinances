@@ -6,7 +6,7 @@ import { auth } from '@/http/middlewares/auth'
 import { fromDbDate } from '@/lib/db-date'
 import { prisma } from '@/lib/prisma'
 
-import { buildTransactionWhere, TRANSACTION_SORTS, transactionFiltersQuery } from './transaction-filters'
+import { buildTransactionWhere, transactionFiltersQuery, transactionOrderBy, transactionSortQuery } from './transaction-filters'
 import { isoDate, serializeTransaction, transactionSchema, transactionSelect } from './transaction-schema'
 
 const PAGE_SIZE = 50
@@ -25,8 +25,7 @@ export async function getTransactions(app: FastifyInstance) {
           security: [{ bearerAuth: [] }],
           querystring: transactionFiltersQuery.extend({
             page: z.coerce.number().int().min(1).default(1),
-            sort: z.enum(Object.keys(TRANSACTION_SORTS) as [keyof typeof TRANSACTION_SORTS]).default('date'),
-            order: z.enum(['asc', 'desc']).default('desc'),
+            ...transactionSortQuery,
           }),
           response: {
             200: z.object({
@@ -61,8 +60,7 @@ export async function getTransactions(app: FastifyInstance) {
           prisma.transaction.findMany({
             select: transactionSelect,
             where,
-            // Desempate estável para a paginação não repetir nem pular linhas.
-            orderBy: [TRANSACTION_SORTS[sort](order), { date: 'desc' }, { id: 'asc' }],
+            orderBy: transactionOrderBy(sort, order),
             skip: (page - 1) * PAGE_SIZE,
             take: PAGE_SIZE,
           }),

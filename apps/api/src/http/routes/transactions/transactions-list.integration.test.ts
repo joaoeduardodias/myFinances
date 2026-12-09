@@ -6,6 +6,7 @@ import { descriptionKey } from '@/lib/finance/description-key'
 import { prisma } from '@/lib/prisma'
 import { authHeaders, buildTestApp, signToken } from '@/test/helpers'
 
+import { exportTransactions } from './export-transactions'
 import { getTransactions } from './get-transactions'
 
 const EMAIL = 'list@transactions-list.integration.test'
@@ -55,7 +56,7 @@ describe('GET /transactions (Postgres real)', () => {
     bankId = bank.id
     walletId = wallet.id
     cardId = card.id
-    app = await buildTestApp(getTransactions)
+    app = await buildTestApp(getTransactions, exportTransactions)
     headers = authHeaders(await signToken(app, { sub: userId }))
   })
 
@@ -124,6 +125,22 @@ describe('GET /transactions (Postgres real)', () => {
         { date: '2026-04-03', netCents: -2_000 },
       ])
       expect(second.days).toEqual([{ date: '2026-04-03', netCents: -2_000 }])
+    })
+  })
+
+  describe('export', () => {
+    it('exports the same rows and order as the list for the same filters', async () => {
+      const filters = 'from=2026-04-01&to=2026-04-30&sort=description&order=desc'
+      const listed = [
+        ...(await list(filters)).transactions,
+        ...(await list(`${filters}&page=2`)).transactions,
+      ].map((t: { description: string }) => t.description)
+
+      const res = await app.inject({ method: 'GET', url: `/transactions/export?${filters}`, headers })
+      expect(res.statusCode).toBe(200)
+      const [, ...lines] = res.body.trimEnd().split('\r\n')
+      expect(lines.map((line) => line.split(';')[1])).toEqual(listed)
+      expect(lines).toHaveLength(60)
     })
   })
 

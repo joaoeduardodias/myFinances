@@ -33,6 +33,7 @@ import { getRecurrences } from './recurrences/get-recurrences'
 import { linkTransactions } from './recurrences/link-transactions'
 import { unlinkTransaction } from './recurrences/unlink-transaction'
 import { updateRecurrence } from './recurrences/update-recurrence'
+import { exportTransactions } from './transactions/export-transactions'
 import { getTransactionSimilar } from './transactions/get-transaction-similar'
 import { getTransactions } from './transactions/get-transactions'
 import { saveTransactionRecurrence } from './transactions/save-transaction-recurrence'
@@ -200,6 +201,7 @@ describe('isolamento entre usuários', () => {
       syncConnectionRoute,
       getAccounts,
       getTransactions,
+      exportTransactions,
       updateTransactionCategory,
       updateTransactionDescription,
       getTransactionSimilar,
@@ -299,6 +301,16 @@ describe('isolamento entre usuários', () => {
         totals: { incomeCents: 0, expenseCents: 0, netCents: 0 },
         days: [],
       })
+    })
+
+    it("GET /transactions/export as B never includes A's rows", async () => {
+      const res = await app.inject({
+        method: 'GET',
+        url: `/transactions/export?from=2000-01-01&to=2100-01-01&accountId=${bankId}`,
+        headers: asB(),
+      })
+      expect(res.statusCode).toBe(200)
+      expect(res.body.trimEnd().split('\r\n')).toHaveLength(1)
     })
 
     it('GET /accounts traz só a Carteira de B', async () => {
