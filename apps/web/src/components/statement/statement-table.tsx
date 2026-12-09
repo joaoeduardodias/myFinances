@@ -1,4 +1,4 @@
-import { formatDate, type Sort } from '@myfinances/core'
+import { formatDate, type Sort, transactionActions } from '@myfinances/core'
 import { Trash2 } from 'lucide-react'
 
 import { useHideValues } from '@/components/hide-values'
@@ -163,18 +163,20 @@ export function StatementTable({
               </TableCell>
               <TableCell onClick={(e) => e.stopPropagation()}>
                 <div className="flex items-center justify-end gap-1">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-label={`${
-                      t.isTransfer
-                        ? 'Desfazer transferência'
-                        : 'Marcar como transferência'
-                    }: ${t.description}`}
-                    onClick={() => onToggleTransfer(t)}
-                  >
-                    {t.isTransfer ? 'Desfazer' : 'Transferência'}
-                  </Button>
+                  {transactionActions(t).transfer && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      aria-label={`${
+                        t.isTransfer
+                          ? 'Desfazer transferência'
+                          : 'Marcar como transferência'
+                      }: ${t.description}`}
+                      onClick={() => onToggleTransfer(t)}
+                    >
+                      {t.isTransfer ? 'Desfazer' : 'Transferência'}
+                    </Button>
+                  )}
                   {t.source === 'MANUAL' && (
                     <Button
                       variant="ghost"

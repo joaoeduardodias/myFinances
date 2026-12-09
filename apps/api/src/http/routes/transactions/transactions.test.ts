@@ -679,6 +679,56 @@ describe('POST /transactions/:id/recurrence', () => {
 })
 
 describe('PATCH /transactions/:id/transfer', () => {
+  it('compra no cartão não pode ser marcada como transferência', async () => {
+    prismaMock.transaction.findFirst
+      .mockResolvedValueOnce({ id: txId, transferPairId: null, accountId: 'card', amountCents: -5000 })
+      .mockResolvedValueOnce(null)
+    prismaMock.account.findFirst.mockResolvedValue({ type: 'CREDIT' })
+
+    const res = await call(updateTransactionTransfer, {
+      method: 'PATCH',
+      url: `/transactions/${txId}/transfer`,
+      body: { isTransfer: true },
+    })
+
+    expect(res.statusCode).toBe(400)
+    expect(res.json().message).toBe('Compra no cartão não pode ser marcada como transferência.')
+    expect(prismaMock.transaction.updateMany).not.toHaveBeenCalled()
+    expect(prismaMock.transaction.update).not.toHaveBeenCalled()
+  })
+
+  it('crédito no cartão (estorno, pagamento) pode ser marcado', async () => {
+    prismaMock.transaction.findFirst
+      .mockResolvedValueOnce({ id: txId, transferPairId: null, accountId: 'card', amountCents: 5000, date: new Date('2026-10-05T00:00:00Z') })
+      .mockResolvedValueOnce(null)
+    prismaMock.account.findFirst.mockResolvedValue({ type: 'CREDIT' })
+    prismaMock.transaction.findMany.mockResolvedValue([])
+
+    const res = await call(updateTransactionTransfer, {
+      method: 'PATCH',
+      url: `/transactions/${txId}/transfer`,
+      body: { isTransfer: true },
+    })
+
+    expect(res.statusCode).toBe(204)
+  })
+
+  it('desmarcar uma compra no cartão continua permitido', async () => {
+    prismaMock.transaction.findFirst
+      .mockResolvedValueOnce({ id: txId, transferPairId: null, accountId: 'card', amountCents: -5000 })
+      .mockResolvedValueOnce(null)
+    prismaMock.account.findFirst.mockResolvedValue({ type: 'CREDIT' })
+    prismaMock.transaction.findMany.mockResolvedValue([])
+
+    const res = await call(updateTransactionTransfer, {
+      method: 'PATCH',
+      url: `/transactions/${txId}/transfer`,
+      body: { isTransfer: false },
+    })
+
+    expect(res.statusCode).toBe(204)
+  })
+
   it('desmarcar destrava e desfaz o par nos dois lados', async () => {
     prismaMock.transaction.findFirst
       .mockResolvedValueOnce({ id: txId, transferPairId: pairId })

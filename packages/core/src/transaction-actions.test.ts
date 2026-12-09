@@ -58,10 +58,15 @@ describe('transactionActions', () => {
     expect(a.category).toBe(true)
   })
 
-  it('blocks transfer marking on a card refund', () => {
+  it('allows transfer marking on a card credit not yet marked', () => {
     const a = transactionActions(tx({ type: 'CREDIT', amountCents: 2000 }))
-    expect(a.transfer).toBe(false)
+    expect(a.transfer).toBe(true)
     expect(a.necessity).toBe(false)
+  })
+
+  it('lets a card purchase already marked as transfer be unmarked', () => {
+    const a = transactionActions(tx({ type: 'CREDIT', isTransfer: true }))
+    expect(a.transfer).toBe(true)
   })
 
   it('lets a card bill payment (transfer) be unmarked', () => {

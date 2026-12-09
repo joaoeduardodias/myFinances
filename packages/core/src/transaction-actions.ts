@@ -18,8 +18,8 @@ export function transactionActions(
     category: !t.isTransfer,
     recurrence: !t.isTransfer,
     necessity: t.amountCents < 0 && !t.isTransfer,
-    // Compra/estorno no cartão não vira transferência; o pagamento da fatura (já transferência) pode ser desmarcado.
-    transfer: t.account.type !== 'CREDIT' || t.isTransfer,
+    // Compra no cartão não vira transferência; crédito do cartão (estorno, pagamento da fatura) pode ser marcado.
+    transfer: !(t.account.type === 'CREDIT' && t.amountCents < 0) || t.isTransfer,
     remove: t.source === 'MANUAL',
   }
 }

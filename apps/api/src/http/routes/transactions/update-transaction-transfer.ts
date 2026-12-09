@@ -9,6 +9,7 @@ import { MAX_DAYS_APART, pickTransferCounterpart } from '@/lib/finance/detect-tr
 import { prisma } from '@/lib/prisma'
 import { recomputeWalletBalance } from '@/services/wallet'
 
+import { BadRequestError } from '../_errors/bad-request-error'
 import { NotFoundError } from '../_errors/not-found-error'
 
 export async function updateTransactionTransfer(app: FastifyInstance) {
@@ -38,6 +39,17 @@ export async function updateTransactionTransfer(app: FastifyInstance) {
           where: { id, userId },
         })
         if (!tx) throw new NotFoundError('Transação não encontrada.')
+
+        // Compra no cartão não vira transferência (estorno e pagamento da fatura podem); desmarcar sempre vale.
+        if (isTransfer && tx.amountCents < 0) {
+          const account = await prisma.account.findFirst({
+            select: { type: true },
+            where: { id: tx.accountId, userId },
+          })
+          if (account?.type === 'CREDIT') {
+            throw new BadRequestError('Compra no cartão não pode ser marcada como transferência.')
+          }
+        }
 
         // O par pode estar em qualquer direção: este aponta para o outro ou o outro para este.
         const pointingAtTx = await prisma.transaction.findFirst({
