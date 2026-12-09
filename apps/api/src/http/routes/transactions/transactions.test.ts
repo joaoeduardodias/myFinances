@@ -154,6 +154,16 @@ describe('GET /transactions', () => {
     })
   })
 
+  it('a huge numeric q still searches the text and adds no amount condition', async () => {
+    prismaMock.transaction.count.mockResolvedValue(0)
+    prismaMock.transaction.findMany.mockResolvedValue([])
+    const res = await call(getTransactions, { method: 'GET', url: '/transactions?q=99999999999' })
+    expect(res.statusCode).toBe(200)
+    const serialized = JSON.stringify(prismaMock.transaction.findMany.mock.calls[0][0].where)
+    expect(serialized).toContain('"description":{"contains":"99999999999"')
+    expect(serialized).not.toContain('amountCents')
+  })
+
   it('rejects more than 50 accountIds with 400', async () => {
     const ids = Array.from({ length: 51 }, (_, i) => `accountId=${uuid(`acc-${i}`)}`).join('&')
     const res = await call(getTransactions, { method: 'GET', url: `/transactions?${ids}` })

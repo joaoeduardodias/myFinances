@@ -1,3 +1,6 @@
+// `amountCents` is an int32 column: a larger value would make the query fail.
+const MAX_AMOUNT_CENTS = 2_147_483_647
+
 const WITH_THOUSANDS = /^\d{1,3}(\.\d{3})+(,\d{1,2})?$/
 const WITH_COMMA = /^\d+(,\d{1,2})?$/
 const WITH_DOT_DECIMALS = /^\d+\.\d{1,2}$/
@@ -16,5 +19,5 @@ export function parseSearchAmount(q: string): number | null {
   else return null
 
   const cents = Math.round(Number(normalized) * 100)
-  return cents > 0 ? cents : null
+  return cents > 0 && cents <= MAX_AMOUNT_CENTS ? cents : null
 }

@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { toDbDate } from '@/lib/db-date'
+import { descriptionKey } from '@/lib/finance/description-key'
 import { prisma } from '@/lib/prisma'
 import { authHeaders, buildTestApp, signToken } from '@/test/helpers'
 
@@ -24,13 +25,7 @@ describe('GET /transactions (Postgres real)', () => {
         accountId,
         date: toDbDate(date),
         description,
-        descriptionKey: description
-          .toLowerCase()
-          .normalize('NFD')
-          .replace(/[̀-ͯ]/g, '')
-          .replace(/[^a-z\s]/g, ' ')
-          .replace(/\s+/g, ' ')
-          .trim(),
+        descriptionKey: descriptionKey(description),
         amountCents,
         status: 'POSTED',
         source: 'PLUGGY',
