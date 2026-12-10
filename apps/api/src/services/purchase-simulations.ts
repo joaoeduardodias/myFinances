@@ -1,9 +1,12 @@
+import { ConflictError } from '@/http/routes/_errors/conflict-error'
 import { NotFoundError } from '@/http/routes/_errors/not-found-error'
 import type { SimulationInput, SimulationView } from '@/http/routes/advisor/simulation-schema'
 import type { AdvisorPack } from '@/lib/advisor/pack'
-import { simulatePurchase } from '@/lib/advisor/purchase'
+import { installmentCents, simulatePurchase } from '@/lib/advisor/purchase'
 import { fromDbDate, toDbDate } from '@/lib/db-date'
+import { descriptionKey } from '@/lib/finance/description-key'
 import { prisma } from '@/lib/prisma'
+import { isUniqueViolation } from '@/lib/prisma-errors'
 import type { IsoDate } from '@/lib/today'
 
 import { loadAdvisorPack } from './load-advisor-pack'
@@ -85,4 +88,80 @@ export async function findOwnedSimulation(userId: string, id: string) {
   const row = await prisma.purchaseSimulation.findFirst({ select: simulationSelect, where: { id, userId } })
   if (!row) throw new NotFoundError('Simulação não encontrada.')
   return row
+}
+
+const ALREADY_BOUGHT = 'A compra já foi registrada.'
+
+async function loadView(userId: string, id: string, today: IsoDate): Promise<SimulationView> {
+  const [row, pack] = await Promise.all([findOwnedSimulation(userId, id), loadAdvisorPack(userId, today)])
+  return toSimulationView(row, pack)
+}
+
+/** Claims the simulation only while it is not bought: a second "bought" finds nothing to update. */
+function claim(client: Pick<typeof prisma, 'purchaseSimulation'>, userId: string, id: string, data: object) {
+  return client.purchaseSimulation.updateMany({ where: { id, userId, decision: { not: 'BOUGHT' } }, data })
+}
+
+export async function decideSimulation(
+  userId: string,
+  id: string,
+  decision: 'BOUGHT' | 'WAITING',
+  today: IsoDate,
+  accountId?: string,
+): Promise<SimulationView> {
+  const row = await findOwnedSimulation(userId, id)
+  if (row.decision === 'BOUGHT') throw new ConflictError(ALREADY_BOUGHT)
+
+  if (decision === 'WAITING') {
+    const { count } = await claim(prisma, userId, id, { decision: 'WAITING', alertActive: true, alertedAt: null })
+    if (count === 0) throw new ConflictError(ALREADY_BOUGHT)
+    return loadView(userId, id, today)
+  }
+
+  const isBooklet = row.paymentMethod === 'BOOKLET'
+  if (isBooklet && accountId) {
+    const account = await prisma.account.findFirst({ select: { id: true }, where: { id: accountId, userId } })
+    if (!account) throw new NotFoundError('Conta não encontrada.')
+  }
+
+  await prisma.$transaction(async (tx) => {
+    const { count } = await claim(tx, userId, id, { decision: 'BOUGHT', alertActive: false })
+    if (count === 0) throw new ConflictError(ALREADY_BOUGHT)
+    // Card installments already come in the bill from Pluggy: a recurrence would count them twice.
+    if (!isBooklet || !row.firstDueDate) return
+    const recurrence = await tx.recurrence
+      .create({
+        select: { id: true },
+        data: {
+          userId,
+          accountId: accountId ?? null,
+          kind: 'LOAN',
+          direction: 'OUT',
+          status: 'CONFIRMED',
+          description: row.description,
+          descriptionKey: descriptionKey(row.description),
+          expectedAmountCents: installmentCents(row),
+          dayRule: 'DAY_OF_MONTH',
+          dayValue: row.firstDueDate.getUTCDate(),
+          remainingInstallments: row.installments,
+          remainingAsOf: toDbDate(today),
+        },
+      })
+      .catch((error: unknown) => {
+        if (isUniqueViolation(error)) throw new ConflictError('Já existe um recorrente com essa descrição nesse dia.')
+        throw error
+      })
+    await tx.purchaseSimulation.update({ where: { id }, data: { recurrenceId: recurrence.id } })
+  })
+  return loadView(userId, id, today)
+}
+
+export async function setSimulationAlert(userId: string, id: string, active: boolean, today: IsoDate) {
+  const row = await findOwnedSimulation(userId, id)
+  if (active && row.decision === 'BOUGHT') throw new ConflictError(ALREADY_BOUGHT)
+  await prisma.purchaseSimulation.update({
+    where: { id },
+    data: active ? { alertActive: true, alertedAt: null } : { alertActive: false },
+  })
+  return loadView(userId, id, today)
 }

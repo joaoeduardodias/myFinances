@@ -12,6 +12,8 @@ vi.mock('@/lib/gemini/advisor', () => ({ answerQuestion }))
 
 const { createSimulationRoute } = await import('./create-simulation')
 const { getSimulations } = await import('./get-simulations')
+const { decideSimulationRoute } = await import('./decide-simulation')
+const { setSimulationAlertRoute } = await import('./set-simulation-alert')
 
 const userA = uuid('user-a')
 const simulationId = uuid('sim-1')
@@ -53,8 +55,8 @@ function row(extra: Record<string, unknown> = {}) {
   }
 }
 
-async function call(method: 'GET' | 'POST', url: string, payload?: object) {
-  const app = await buildTestApp(createSimulationRoute, getSimulations)
+async function call(method: 'GET' | 'POST' | 'PATCH', url: string, payload?: object) {
+  const app = await buildTestApp(createSimulationRoute, getSimulations, decideSimulationRoute, setSimulationAlertRoute)
   const token = await signToken(app, { sub: userA })
   return app.inject({ method, url, headers: authHeaders(token), payload })
 }
@@ -65,6 +67,7 @@ beforeEach(() => {
   resetPrismaMocks(prismaMock)
   loadAdvisorPack.mockReset().mockResolvedValue(pack)
   answerQuestion.mockReset()
+  prismaMock.$transaction.mockImplementation((cb: (tx: unknown) => unknown) => cb(prismaMock))
 })
 
 describe('POST /advisor/simulations', () => {
@@ -140,5 +143,91 @@ describe('GET /advisor/simulations', () => {
     const res = await call('GET', '/advisor/simulations')
     expect(res.json()).toEqual({ simulations: [] })
     expect(loadAdvisorPack).not.toHaveBeenCalled()
+  })
+})
+
+describe('PATCH /advisor/simulations/:id/decision', () => {
+  const url = `/advisor/simulations/${simulationId}/decision`
+
+  it('waiting turns the alert on', async () => {
+    prismaMock.purchaseSimulation.findFirst
+      .mockResolvedValueOnce(row())
+      .mockResolvedValueOnce(row({ decision: 'WAITING', alertActive: true }))
+    prismaMock.purchaseSimulation.updateMany.mockResolvedValue({ count: 1 })
+
+    const res = await call('PATCH', url, { decision: 'WAITING' })
+
+    expect(res.statusCode).toBe(200)
+    expect(prismaMock.purchaseSimulation.updateMany).toHaveBeenCalledWith({
+      where: { id: simulationId, userId: userA, decision: { not: 'BOUGHT' } },
+      data: { decision: 'WAITING', alertActive: true, alertedAt: null },
+    })
+    expect(res.json().simulation).toMatchObject({ decision: 'WAITING', alertActive: true })
+  })
+
+  it.each(['CASH', 'CARD'])('bought in %s creates no recurrence and turns the alert off', async (paymentMethod) => {
+    prismaMock.purchaseSimulation.findFirst
+      .mockResolvedValueOnce(row({ paymentMethod, alertActive: true, decision: 'WAITING' }))
+      .mockResolvedValueOnce(row({ paymentMethod, decision: 'BOUGHT' }))
+    prismaMock.purchaseSimulation.updateMany.mockResolvedValue({ count: 1 })
+
+    const res = await call('PATCH', url, { decision: 'BOUGHT' })
+
+    expect(res.statusCode).toBe(200)
+    expect(prismaMock.purchaseSimulation.updateMany).toHaveBeenCalledWith({
+      where: { id: simulationId, userId: userA, decision: { not: 'BOUGHT' } },
+      data: { decision: 'BOUGHT', alertActive: false },
+    })
+    expect(prismaMock.recurrence.create).not.toHaveBeenCalled()
+  })
+
+  it('bought twice is a conflict', async () => {
+    prismaMock.purchaseSimulation.findFirst.mockResolvedValue(row({ decision: 'BOUGHT' }))
+
+    const res = await call('PATCH', url, { decision: 'BOUGHT' })
+
+    expect(res.statusCode).toBe(409)
+    expect(res.json().message).toBe('A compra já foi registrada.')
+  })
+
+  it('unknown simulation is not found', async () => {
+    prismaMock.purchaseSimulation.findFirst.mockResolvedValue(null)
+
+    const res = await call('PATCH', url, { decision: 'WAITING' })
+
+    expect(res.statusCode).toBe(404)
+    expect(res.json().message).toBe('Simulação não encontrada.')
+  })
+})
+
+describe('PATCH /advisor/simulations/:id/alert', () => {
+  const url = `/advisor/simulations/${simulationId}/alert`
+
+  it.each([
+    [true, { alertActive: true, alertedAt: null }],
+    [false, { alertActive: false }],
+  ])('sets the alert to %s', async (active, data) => {
+    prismaMock.purchaseSimulation.findFirst
+      .mockResolvedValueOnce(row())
+      .mockResolvedValueOnce(row({ alertActive: active }))
+    prismaMock.purchaseSimulation.update.mockResolvedValue(row({ alertActive: active }))
+
+    const res = await call('PATCH', url, { active })
+
+    expect(res.statusCode).toBe(200)
+    expect(prismaMock.purchaseSimulation.update).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: simulationId }, data }),
+    )
+    expect(res.json().simulation.alertActive).toBe(active)
+  })
+
+  it('turning the alert on for a bought simulation is a conflict', async () => {
+    prismaMock.purchaseSimulation.findFirst.mockResolvedValue(row({ decision: 'BOUGHT' }))
+
+    const res = await call('PATCH', url, { active: true })
+
+    expect(res.statusCode).toBe(409)
+    expect(res.json().message).toBe('A compra já foi registrada.')
+    expect(prismaMock.purchaseSimulation.update).not.toHaveBeenCalled()
   })
 })

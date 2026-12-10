@@ -7,7 +7,9 @@ import { detectAndStoreRecurrences } from '@/services/detect-and-store-recurrenc
 import { authHeaders, buildTestApp, signToken } from '@/test/helpers'
 
 import { getAccounts } from './accounts/get-accounts'
+import { decideSimulationRoute } from './advisor/decide-simulation'
 import { getSimulations } from './advisor/get-simulations'
+import { setSimulationAlertRoute } from './advisor/set-simulation-alert'
 import { getCards } from './cards/get-cards'
 import { updateCardCycle } from './cards/update-card-cycle'
 import { deleteConnection } from './connections/delete-connection'
@@ -240,6 +242,8 @@ describe('isolamento entre usuários', () => {
       readNotifications,
       unsubscribePush,
       getSimulations,
+      decideSimulationRoute,
+      setSimulationAlertRoute,
     )
     tokenB = await signToken(app, { sub: userBId })
   })
@@ -425,10 +429,13 @@ describe('isolamento entre usuários', () => {
       transactionId,
       recurrenceId,
       payslipId,
+      simulationId,
     })
 
     const cases: Array<[string, string, (i: ReturnType<typeof ids>) => string, unknown?]> = [
       ['DELETE', 'connections/:id', (i) => `/connections/${i.connectionId}`],
+      ['PATCH', 'advisor/simulations/:id/decision', (i) => `/advisor/simulations/${i.simulationId}/decision`, { decision: 'BOUGHT' }],
+      ['PATCH', 'advisor/simulations/:id/alert', (i) => `/advisor/simulations/${i.simulationId}/alert`, { active: true }],
       ['POST', 'connections/:id/sync', (i) => `/connections/${i.connectionId}/sync`],
       [
         'PATCH',

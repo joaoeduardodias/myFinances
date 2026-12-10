@@ -45,12 +45,16 @@ function addMonths(month: string, count: number): string {
   return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, '0')}`
 }
 
+export function installmentCents(input: PurchaseInput): number {
+  return input.paymentMethod === 'CASH' ? input.totalCents : Math.ceil(input.totalCents / input.installments)
+}
+
 export function simulatePurchase(
   pack: Pick<AdvisorPack, 'today' | 'spendable' | 'months' | 'historyStartMonth'>,
   input: PurchaseInput,
 ): PurchaseResult {
   const currentMonth = pack.today.slice(0, 7)
-  const installmentCents = input.paymentMethod === 'CASH' ? input.totalCents : Math.ceil(input.totalCents / input.installments)
+  const installment = installmentCents(input)
   const spendableCents = pack.spendable.availableCents
   const median = medianSurplusCents(pack.months, currentMonth, pack.historyStartMonth)
 
@@ -63,14 +67,14 @@ export function simulatePurchase(
   }
 
   return {
-    installmentCents,
+    installmentCents: installment,
     spendable: {
       beforeCents: spendableCents,
-      afterCents: spendableCents - installmentCents,
+      afterCents: spendableCents - installment,
       untilDate: pack.spendable.untilDate,
       noIncomeConfigured: pack.spendable.noIncomeConfigured,
     },
-    typicalSurplus: median === null ? null : { beforeCents: median, afterCents: median - installmentCents },
+    typicalSurplus: median === null ? null : { beforeCents: median, afterCents: median - installment },
     wait,
   }
 }
