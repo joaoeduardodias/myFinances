@@ -4,7 +4,7 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { processPluggyEvent } from '@/http/routes/webhooks/pluggy-webhook'
 import { fromDbDate, toDbDate } from '@/lib/db-date'
-import { addDays } from '@/lib/finance/business-days'
+import { addDays, nthBusinessDay } from '@/lib/finance/business-days'
 import { computeCardBills } from '@/lib/finance/card-bills'
 import type { PluggyClient } from '@/lib/pluggy/client'
 import type { PluggyAccount, PluggyTransaction } from '@/lib/pluggy/types'
@@ -86,6 +86,17 @@ beforeEach(async () => {
 afterAll(cleanUp)
 
 describe('renovação do Meu Pluggy', () => {
+  // The salary lands on the 5th business day of last month, the day of the seeded
+  // recurrence: a salary on another day is a new recurrence by design, so a fixed
+  // offset from today made these tests depend on the run date.
+  const SALARY_DAYS_AGO = (() => {
+    const lastMonth = new Date(`${TODAY}T00:00:00Z`)
+    lastMonth.setUTCDate(1)
+    lastMonth.setUTCMonth(lastMonth.getUTCMonth() - 1)
+    const salaryDate = nthBusinessDay(lastMonth.getUTCFullYear(), lastMonth.getUTCMonth() + 1, 5)
+    return (Date.parse(TODAY) - Date.parse(salaryDate)) / 86_400_000
+  })()
+
   async function seedOldConnection() {
     const oldConnectionId = await createConnection()
     const oldBank = await prisma.account.create({
@@ -117,7 +128,7 @@ describe('renovação do Meu Pluggy', () => {
           ...base,
           accountId: oldBank.id,
           pluggyTransactionId: pid('salary'),
-          date: toDbDate(addDays(TODAY, -20)),
+          date: toDbDate(addDays(TODAY, -SALARY_DAYS_AGO)),
           description: 'SALARIO',
           descriptionKey: 'salario',
           amountCents: 500_000,
@@ -162,7 +173,7 @@ describe('renovação do Meu Pluggy', () => {
 
   const newClient = () =>
     fakeClient([account('new-bank', 'BANK'), account('new-card', 'CREDIT')], {
-      [pid('new-bank')]: [remoteTx('salary', 20, 5000, 'SALARIO')],
+      [pid('new-bank')]: [remoteTx('salary', SALARY_DAYS_AGO, 5000, 'SALARIO')],
       [pid('new-card')]: [remoteTx('card-buy', 15, -100, 'MERCADO')],
     })
 
