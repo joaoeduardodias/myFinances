@@ -11,20 +11,20 @@ import {
 afterEach(restoreFetch)
 
 describe('Placeholder tabs', () => {
-  it.each([
-    ['/advisor', 'O Consultor chega na parte 3.'],
-    ['/goals', 'As Metas chegam na parte 6.'],
-  ])('%s shows its empty state', async (url, text) => {
-    withFetch((path) =>
-      path.endsWith('/mobile/sessions/refresh')
-        ? jsonResponse(201, { token: 'a', refreshToken: 'r2' })
-        : jsonResponse(200, { banks: { totalCents: 0, groups: [] } }),
-    )
-    const { store } = createMemoryStore({ [REFRESH_TOKEN_KEY]: 'r1' })
-    await renderTabsApp(store, url)
+  it.each([['/goals', 'As Metas chegam na parte 6.']])(
+    '%s shows its empty state',
+    async (url, text) => {
+      withFetch((path) =>
+        path.endsWith('/mobile/sessions/refresh')
+          ? jsonResponse(201, { token: 'a', refreshToken: 'r2' })
+          : jsonResponse(200, { banks: { totalCents: 0, groups: [] } }),
+      )
+      const { store } = createMemoryStore({ [REFRESH_TOKEN_KEY]: 'r1' })
+      await renderTabsApp(store, url)
 
-    expect(await screen.findByText(text)).toBeOnTheScreen()
-  })
+      expect(await screen.findByText(text)).toBeOnTheScreen()
+    },
+  )
 
   it('lists the five tabs', async () => {
     withFetch((path) =>

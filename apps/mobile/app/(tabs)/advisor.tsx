@@ -1,1 +1,1 @@
-export { AdvisorScreen as default } from '@/tabs/placeholder-screen'
+export { AdvisorScreen as default } from '@/advisor/advisor-screen'

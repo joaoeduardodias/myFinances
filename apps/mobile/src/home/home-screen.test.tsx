@@ -155,6 +155,7 @@ const advisor = {
   questionsAvailable: true,
   messages: [],
   goals: [],
+  profile: { dependents: null },
 }
 
 interface Answers {

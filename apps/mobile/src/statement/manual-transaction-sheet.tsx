@@ -1,11 +1,8 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import {
-  formatBrDate,
   getApiErrorMessage,
-  isRealIsoDate,
   type ManualTransactionForm,
   manualTransactionSchema,
-  parseBrDate,
   todayInSaoPaulo,
   toManualTransactionInput,
 } from '@myfinances/core'
@@ -21,6 +18,7 @@ import { View } from 'react-native'
 
 import { BottomSheet } from '@/components/bottom-sheet'
 import { ChoiceChips } from '@/components/choice-chips'
+import { DateField } from '@/components/date-field'
 import { FormError } from '@/components/form-error'
 import { SubmitButton } from '@/components/submit-button'
 import { TextField } from '@/components/text-field'
@@ -47,49 +45,6 @@ function emptyForm(): ManualTransactionForm {
     amount: '',
     category: '',
   }
-}
-
-/**
- * dd/mm/aaaa for the person, ISO in the form. A text that is not a real date
- * becomes a marker the schema rejects: passing it as typed would let an ISO
- * text typed in this field through.
- */
-const NOT_A_DATE = 'not-a-date'
-
-function DateInput({
-  value,
-  onChange,
-  onBlur,
-  error,
-}: {
-  value: string
-  onChange: (value: string) => void
-  onBlur: () => void
-  error?: string
-}) {
-  const [text, setText] = useState(formatBrDate(value))
-  // Follow the form when it changes under the field (reset on reopening).
-  useEffect(() => {
-    if (isRealIsoDate(value) && parseBrDate(text) !== value) {
-      setText(formatBrDate(value))
-    }
-  }, [value, text])
-
-  return (
-    <TextField
-      label="Data"
-      value={text}
-      onChangeText={(next) => {
-        setText(next)
-        onChange(parseBrDate(next) ?? (next.trim() ? NOT_A_DATE : ''))
-      }}
-      onBlur={onBlur}
-      error={error}
-      autoCapitalize="none"
-      autoComplete="off"
-      keyboardType="numbers-and-punctuation"
-    />
-  )
 }
 
 interface ManualTransactionSheetProps {
@@ -197,7 +152,8 @@ export function ManualTransactionSheet({
         control={control}
         name="date"
         render={({ field }) => (
-          <DateInput
+          <DateField
+            label="Data"
             value={field.value}
             onChange={field.onChange}
             onBlur={field.onBlur}

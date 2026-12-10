@@ -22,12 +22,6 @@ export function PlaceholderScreen({ title, message }: PlaceholderScreenProps) {
   )
 }
 
-export const AdvisorScreen = () => (
-  <PlaceholderScreen
-    title="Consultor"
-    message="O Consultor chega na parte 3."
-  />
-)
 export const GoalsScreen = () => (
   <PlaceholderScreen title="Metas" message="As Metas chegam na parte 6." />
 )

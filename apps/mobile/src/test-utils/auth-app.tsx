@@ -53,6 +53,7 @@ export interface RecordedCall {
 type FetchHandler = (
   path: string,
   search: string,
+  method: string,
 ) => Response | Promise<Response>
 
 /**
@@ -69,7 +70,7 @@ export function stubFetch(initialHandler: FetchHandler) {
     const path = url.pathname
     const text = await input.text()
     calls.push({ path, body: text ? JSON.parse(text) : undefined })
-    return handler(path, url.search)
+    return handler(path, url.search, input.method)
   }) as typeof fetch
   return {
     calls,
