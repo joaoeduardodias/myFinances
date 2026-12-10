@@ -1,4 +1,10 @@
-import { formatBRL, getApiErrorMessage } from '@myfinances/core'
+import {
+  formatBRL,
+  getApiErrorMessage,
+  purchaseDecisionText,
+  purchaseNowText,
+  purchaseWaitText,
+} from '@myfinances/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Bell, BellOff, Sparkles } from 'lucide-react'
 import { useId, useState } from 'react'
@@ -40,43 +46,8 @@ const PAYMENT_LABEL: Record<PaymentMethod, string> = {
   BOOKLET: 'no carnê ou boleto',
 }
 
-function monthLabel(month: string): string {
-  const [year, monthNumber] = month.split('-').map(Number)
-  return new Date(Date.UTC(year, monthNumber - 1, 1)).toLocaleDateString(
-    'pt-BR',
-    {
-      month: 'long',
-      year: 'numeric',
-      timeZone: 'UTC',
-    },
-  )
-}
-
 function shortDate(iso: string): string {
   return `${iso.slice(8, 10)}/${iso.slice(5, 7)}`
-}
-
-function waitText(wait: PurchaseSimulation['result']['wait']): string {
-  if (!wait) return 'Com a sobra atual não dá para juntar.'
-  if (wait.months === 0) return 'Já cabe no "Quanto posso gastar".'
-  const months = wait.months === 1 ? '1 mês' : `${wait.months} meses`
-  return `Juntando a sobra típica, dá em ${months} (${monthLabel(wait.month)}).`
-}
-
-function nowText(simulation: PurchaseSimulation): string {
-  if (simulation.paymentMethod === 'CASH')
-    return `À vista: ${formatBRL(simulation.totalCents)}`
-  return `${simulation.installments}x de ${formatBRL(simulation.result.installmentCents)}`
-}
-
-function decisionText(simulation: PurchaseSimulation): string | null {
-  if (simulation.decision === 'BOUGHT') {
-    return simulation.recurrenceId
-      ? `Compra registrada. Recorrente de ${simulation.installments} parcelas criado.`
-      : 'Compra registrada.'
-  }
-  if (simulation.alertActive) return 'O alerta avisa quando der para comprar.'
-  return null
 }
 
 export function SimulationCard({
@@ -157,7 +128,7 @@ export function SimulationCard({
   })
 
   const busy = decide.isPending || alert.isPending
-  const status = decisionText(simulation)
+  const status = purchaseDecisionText(simulation)
 
   return (
     <Card role="article" aria-labelledby={titleId}>
@@ -190,11 +161,11 @@ export function SimulationCard({
           <h3 className="sr-only">Comprar agora × esperar</h3>
           <div className="bg-muted/50 rounded-lg p-3">
             <p className="text-muted-foreground text-sm">Comprar agora</p>
-            <p className="tabular-nums">{nowText(simulation)}</p>
+            <p className="tabular-nums">{purchaseNowText(simulation)}</p>
           </div>
           <div className="bg-muted/50 rounded-lg p-3">
             <p className="text-muted-foreground text-sm">Esperar</p>
-            <p>{waitText(result.wait)}</p>
+            <p>{purchaseWaitText(result.wait)}</p>
           </div>
         </section>
 

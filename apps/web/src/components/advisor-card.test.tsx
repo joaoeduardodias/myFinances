@@ -4,11 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import {
-  type Advisor,
-  endAdvisorGoal,
-  getAdvisor,
-} from '@/http/advisor'
+import { type Advisor, endAdvisorGoal, getAdvisor } from '@/http/advisor'
 
 import { AdvisorCard } from './advisor-card'
 

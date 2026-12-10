@@ -1,4 +1,4 @@
-import { formatBRL } from '@myfinances/core'
+import { goalLabel, sameGoal } from '@myfinances/core'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { X } from 'lucide-react'
 import { useHideValues } from '@/components/hide-values'
@@ -11,25 +11,7 @@ import {
 } from '@/http/advisor'
 import { cn } from '@/lib/utils'
 
-export function goalLabel(
-  target: GoalTarget,
-  money: (cents: number) => string = formatBRL,
-): string {
-  return target.kind === 'CATEGORY'
-    ? `${target.category} até ${money(target.targetCents)} por mês`
-    : `Guardar ${target.targetPercent}% da renda`
-}
-
-export function sameGoal(a: GoalTarget, b: GoalTarget): boolean {
-  if (a.kind === 'CATEGORY' && b.kind === 'CATEGORY') {
-    return a.category === b.category && a.targetCents === b.targetCents
-  }
-  return (
-    a.kind === 'SAVINGS' &&
-    b.kind === 'SAVINGS' &&
-    a.targetPercent === b.targetPercent
-  )
-}
+export { goalLabel, sameGoal }
 
 const monthFormat = new Intl.DateTimeFormat('pt-BR', {
   month: 'long',

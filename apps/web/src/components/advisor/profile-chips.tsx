@@ -1,3 +1,4 @@
+import { familyLabel } from '@myfinances/core'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { type FormEvent, useState } from 'react'
 
@@ -20,12 +21,6 @@ import {
 } from '@/http/advisor'
 
 const MAX_DEPENDENTS = 20
-
-function familyLabel(dependents: number | null): string {
-  if (dependents === null) return 'Família: não informada'
-  if (dependents === 0) return 'Família (sem dependentes)'
-  return `Família (${dependents} ${dependents === 1 ? 'dependente' : 'dependentes'})`
-}
 
 export function ProfileChips({ profile }: { profile: AdvisorProfile }) {
   const queryClient = useQueryClient()

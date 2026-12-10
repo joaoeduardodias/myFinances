@@ -1,4 +1,12 @@
 export {
+  familyLabel,
+  goalLabel,
+  purchaseDecisionText,
+  purchaseNowText,
+  purchaseWaitText,
+  sameGoal,
+} from './advisor-presentation'
+export {
   cardLimitShare,
   flowMonthResultCents,
   monthResultCents,
