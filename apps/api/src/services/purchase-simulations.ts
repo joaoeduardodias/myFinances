@@ -98,6 +98,9 @@ export async function findOwnedSimulation(userId: string, id: string) {
 
 const ALREADY_BOUGHT = 'A compra já foi registrada.'
 
+/** Each arming gets its own time, which goes into the notification key: re-arming notifies again. */
+const ARM_ALERT = () => ({ alertActive: true, alertedAt: null, alertArmedAt: new Date() })
+
 async function loadView(userId: string, id: string, today: IsoDate): Promise<SimulationView> {
   const [row, pack] = await Promise.all([findOwnedSimulation(userId, id), loadAdvisorPack(userId, today)])
   return toSimulationView(row, pack)
@@ -119,7 +122,7 @@ export async function decideSimulation(
   if (row.decision === 'BOUGHT') throw new ConflictError(ALREADY_BOUGHT)
 
   if (decision === 'WAITING') {
-    const { count } = await claim(prisma, userId, id, { decision: 'WAITING', alertActive: true, alertedAt: null })
+    const { count } = await claim(prisma, userId, id, { decision: 'WAITING', ...ARM_ALERT() })
     if (count === 0) throw new ConflictError(ALREADY_BOUGHT)
     return loadView(userId, id, today)
   }
@@ -151,6 +154,8 @@ export async function decideSimulation(
           dayValue: row.firstDueDate.getUTCDate(),
           remainingInstallments: row.installments,
           remainingAsOf: toDbDate(today),
+          // The first installment may be next month: none is due before it.
+          startsOn: row.firstDueDate,
         },
       })
       .catch((error: unknown) => {
@@ -167,7 +172,7 @@ export async function setSimulationAlert(userId: string, id: string, active: boo
   if (active && row.decision === 'BOUGHT') throw new ConflictError(ALREADY_BOUGHT)
   await prisma.purchaseSimulation.update({
     where: { id },
-    data: active ? { alertActive: true, alertedAt: null } : { alertActive: false },
+    data: active ? ARM_ALERT() : { alertActive: false },
   })
   return loadView(userId, id, today)
 }

@@ -175,7 +175,7 @@ describe('PATCH /advisor/simulations/:id/decision', () => {
     expect(res.statusCode).toBe(200)
     expect(prismaMock.purchaseSimulation.updateMany).toHaveBeenCalledWith({
       where: { id: simulationId, userId: userA, decision: { not: 'BOUGHT' } },
-      data: { decision: 'WAITING', alertActive: true, alertedAt: null },
+      data: { decision: 'WAITING', alertActive: true, alertedAt: null, alertArmedAt: expect.any(Date) },
     })
     expect(res.json().simulation).toMatchObject({ decision: 'WAITING', alertActive: true })
   })
@@ -219,7 +219,7 @@ describe('PATCH /advisor/simulations/:id/alert', () => {
   const url = `/advisor/simulations/${simulationId}/alert`
 
   it.each([
-    [true, { alertActive: true, alertedAt: null }],
+    [true, { alertActive: true, alertedAt: null, alertArmedAt: expect.any(Date) }],
     [false, { alertActive: false }],
   ])('sets the alert to %s', async (active, data) => {
     prismaMock.purchaseSimulation.findFirst

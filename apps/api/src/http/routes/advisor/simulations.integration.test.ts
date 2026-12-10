@@ -4,9 +4,11 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { toDbDate } from '@/lib/db-date'
 import { prisma } from '@/lib/prisma'
 import { todayIso } from '@/lib/today'
+import { checkAlerts } from '@/services/check-alerts'
 import { authHeaders, buildTestApp, signToken } from '@/test/helpers'
 
 import { decideSimulationRoute } from './decide-simulation'
+import { setSimulationAlertRoute } from './set-simulation-alert'
 
 const EMAIL = 'buyer@simulations.integration.test'
 
@@ -39,7 +41,7 @@ describe('decisão da simulação de compra (Postgres real)', () => {
     userId = user.id
     const bank = await prisma.account.create({ data: { userId, type: 'BANK', name: 'Caixa', balanceCents: 0 } })
     bankId = bank.id
-    app = await buildTestApp(decideSimulationRoute)
+    app = await buildTestApp(decideSimulationRoute, setSimulationAlertRoute)
     headers = authHeaders(await signToken(app, { sub: userId }))
   })
 
@@ -74,7 +76,57 @@ describe('decisão da simulação de compra (Postgres real)', () => {
       accountId: bankId,
     })
     expect(recurrence.remainingAsOf).toEqual(toDbDate(todayIso()))
+    expect(recurrence.startsOn).toEqual(toDbDate('2027-01-07'))
     expect(res.json().simulation).toMatchObject({ decision: 'BOUGHT', recurrenceId: recurrence.id })
+  })
+
+  it('bought on card creates no recurrence', async () => {
+    const sim = await simulation({ paymentMethod: 'CARD' })
+
+    const res = await decide(sim.id, { decision: 'BOUGHT' })
+
+    expect(res.statusCode).toBe(200)
+    expect(await prisma.recurrence.count({ where: { userId } })).toBe(0)
+  })
+
+  it('a re-armed alert notifies again, once per arming', async () => {
+    await prisma.account.update({ where: { id: bankId }, data: { balanceCents: 1_000_000 } })
+    await prisma.recurrence.create({
+      data: {
+        userId,
+        accountId: bankId,
+        description: 'Salário',
+        descriptionKey: 'salario',
+        direction: 'IN',
+        expectedAmountCents: 500_000,
+        dayRule: 'NTH_BUSINESS_DAY',
+        dayValue: 5,
+        status: 'CONFIRMED',
+      },
+    })
+    const sim = await simulation({ paymentMethod: 'CARD' })
+    const purchaseNotifications = () => prisma.notification.count({ where: { userId, kind: 'PURCHASE_AFFORDABLE' } })
+    try {
+      await decide(sim.id, { decision: 'WAITING' })
+      await checkAlerts(userId, todayIso())
+      await checkAlerts(userId, todayIso())
+      expect(await purchaseNotifications()).toBe(1)
+
+      const rearm = await app.inject({
+        method: 'PATCH',
+        url: `/advisor/simulations/${sim.id}/alert`,
+        headers,
+        payload: { active: true },
+      })
+      expect(rearm.statusCode).toBe(200)
+      await checkAlerts(userId, todayIso())
+
+      expect(await purchaseNotifications()).toBe(2)
+      expect((await prisma.purchaseSimulation.findUniqueOrThrow({ where: { id: sim.id } })).alertActive).toBe(false)
+    } finally {
+      await prisma.notification.deleteMany({ where: { userId } })
+      await prisma.account.update({ where: { id: bankId }, data: { balanceCents: 0 } })
+    }
   })
 
   it('a duplicate recurrence is a conflict and keeps the simulation pending', async () => {

@@ -109,7 +109,7 @@ describe('decideAlerts: categorias', () => {
 })
 
 describe('decidePurchaseAlerts', () => {
-  const tv = { id: 'sim-1', description: 'TV', totalCents: 320_000 }
+  const tv = { id: 'sim-1', description: 'TV', totalCents: 320_000, alertArmedAt: new Date(1_000) }
 
   it('fires when spendable covers the cash price', () => {
     const r = decidePurchaseAlerts({ availableCents: 320_000, noIncomeConfigured: false }, [tv])
@@ -117,7 +117,7 @@ describe('decidePurchaseAlerts', () => {
     expect(r.notifications).toEqual([
       {
         kind: 'PURCHASE_AFFORDABLE',
-        dedupeKey: 'purchase:sim-1',
+        dedupeKey: 'purchase:sim-1:1000',
         title: 'Já dá para comprar',
         body: 'TV: R$ 3.200,00 cabe no "Quanto posso gastar".',
       },

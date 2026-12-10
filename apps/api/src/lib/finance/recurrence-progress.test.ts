@@ -19,6 +19,10 @@ describe('remainingInstallments', () => {
 })
 
 describe('loanEndMonth', () => {
+  it('counts from the first installment when it is in a later month', () => {
+    expect(loanEndMonth('2026-12-10', 12, false, '2027-01-07')).toBe('2027-12')
+  })
+
   it('termina no mês da última parcela, contando a deste mês se ainda não foi paga', () => {
     expect(loanEndMonth('2026-10-31', 8, false)).toBe('2027-05')
     expect(loanEndMonth('2026-10-31', 8, true)).toBe('2027-06')

@@ -243,6 +243,8 @@ model Recurrence {
   // com data depois dele desconta uma.
   remainingInstallments Int?                @map("remaining_installments")
   remainingAsOf        DateTime?            @map("remaining_as_of") @db.Date
+  // Primeira data esperada (carnê comprado pelo consultor); antes dela não há ocorrência.
+  startsOn             DateTime?            @map("starts_on") @db.Date
   // Empréstimo descontado em folha: a parcela já vem abatida do salário, e o
   // vínculo é com o crédito do salário (em `payrollLinks`, sem tirá-lo do recorrente dele).
   payrollDeduction     Boolean              @default(false) @map("payroll_deduction")
@@ -488,6 +490,8 @@ model PurchaseSimulation {
   decision      PurchaseDecision      @default(PENDING)
   alertActive   Boolean               @default(false) @map("alert_active")
   alertedAt     DateTime?             @map("alerted_at")
+  /// Quando o alerta foi ligado; entra na chave do aviso para religar avisar de novo.
+  alertArmedAt  DateTime?             @map("alert_armed_at")
   recurrenceId  String?               @map("recurrence_id")
   recurrence    Recurrence?           @relation(fields: [recurrenceId], references: [id], onDelete: SetNull)
   comment       String?

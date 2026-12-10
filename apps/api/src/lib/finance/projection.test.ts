@@ -121,6 +121,13 @@ describe('computeProjection', () => {
     expect(projection.availableCents).toBe(70000)
   })
 
+  it('a loan starting after the window is not payable yet', () => {
+    const booklet: ProjectionRecurrence = { ...rent, id: 'booklet', description: 'Carnê', descriptionKey: 'carne', startsOn: '2026-12-01' }
+    const projection = computeProjection({ ...baseInput, recurrences: [...baseInput.recurrences, booklet] })
+
+    expect(projection.payables.map((p) => p.refId)).toEqual(['rent', 'card:2026-11-03'])
+  })
+
   it('tira o aluguel já pago dos payables', () => {
     const rentPaid: ProjectionTx = {
       accountId: 'bank',

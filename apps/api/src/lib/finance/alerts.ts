@@ -84,14 +84,14 @@ export function decideAlerts(input: {
 /** Without income configured the projection says nothing, so no purchase fits yet. */
 export function decidePurchaseAlerts(
   projection: Pick<Projection, 'availableCents' | 'noIncomeConfigured'>,
-  simulations: { id: string; description: string; totalCents: number }[],
+  simulations: { id: string; description: string; totalCents: number; alertArmedAt: Date | null }[],
 ): { notifications: NewNotification[]; firedIds: string[] } {
   if (projection.noIncomeConfigured) return { notifications: [], firedIds: [] }
   const fired = simulations.filter((s) => projection.availableCents >= s.totalCents)
   return {
     notifications: fired.map((s) => ({
       kind: 'PURCHASE_AFFORDABLE',
-      dedupeKey: `purchase:${s.id}`,
+      dedupeKey: `purchase:${s.id}:${s.alertArmedAt?.getTime() ?? 0}`,
       title: 'Já dá para comprar',
       body: `${s.description}: ${formatBrl(s.totalCents)} cabe no "Quanto posso gastar".`,
     })),

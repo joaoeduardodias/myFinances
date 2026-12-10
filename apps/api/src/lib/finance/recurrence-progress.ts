@@ -19,10 +19,19 @@ export function remainingInstallments(input: {
   return Math.max(0, input.remainingInstallments - paidSince)
 }
 
-/** Mês (`YYYY-MM`) da última parcela: a deste mês conta se ainda não foi paga. */
-export function loanEndMonth(today: IsoDate, remaining: number, paidThisMonth: boolean): string | null {
+/**
+ * Mês (`YYYY-MM`) da última parcela: a deste mês conta se ainda não foi paga.
+ * Com a primeira parcela num mês depois deste, conta a partir dela.
+ */
+export function loanEndMonth(
+  today: IsoDate,
+  remaining: number,
+  paidThisMonth: boolean,
+  startsOn: IsoDate | null = null,
+): string | null {
   if (remaining <= 0) return null
-  const monthIndex = Number(today.slice(0, 4)) * 12 + Number(today.slice(5, 7)) - 1
+  const index = (date: IsoDate) => Number(date.slice(0, 4)) * 12 + Number(date.slice(5, 7)) - 1
+  const monthIndex = startsOn && startsOn > today ? Math.max(index(today), index(startsOn)) : index(today)
   const end = monthIndex + remaining - (paidThisMonth ? 0 : 1)
   return `${Math.floor(end / 12)}-${String((end % 12) + 1).padStart(2, '0')}`
 }

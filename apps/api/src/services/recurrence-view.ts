@@ -24,6 +24,7 @@ export const recurrenceRuleSelect = {
   status: true,
   remainingInstallments: true,
   remainingAsOf: true,
+  startsOn: true,
   payrollDeduction: true,
   payrollSourceId: true,
   transactions: { select: { date: true } },
@@ -45,6 +46,7 @@ export type RecurrenceRuleRow = {
   status: 'SUGGESTED' | 'CONFIRMED' | 'DISMISSED' | 'PAID_OFF'
   remainingInstallments: number | null
   remainingAsOf: Date | null
+  startsOn: Date | null
   payrollDeduction: boolean
   payrollSourceId: string | null
   transactions: { date: Date }[]
@@ -94,12 +96,18 @@ export function toProjectionRecurrence(row: RecurrenceRuleRow): ProjectionRecurr
     status,
     remainingInstallments: _n,
     remainingAsOf: _asOf,
+    startsOn,
     transactions: _t,
     payrollLinks: _p,
     payrollSourceId: _s,
     ...rule
   } = row
-  return { ...rule, accountType: account?.type ?? null, paidOff: isPaidOff(row) }
+  return {
+    ...rule,
+    startsOn: startsOn ? fromDbDate(startsOn) : null,
+    accountType: account?.type ?? null,
+    paidOff: isPaidOff(row),
+  }
 }
 
 /** Linha completa para a tela: a regra, a conta com nome e as datas dos vínculos. */
@@ -128,7 +136,7 @@ export async function loadPayrollIncomes(userId: string, row: { payrollDeduction
 
 export type RecurrenceView = Omit<
   RecurrenceViewRow,
-  'transactions' | 'payrollLinks' | 'descriptionKey' | 'remainingAsOf'
+  'transactions' | 'payrollLinks' | 'descriptionKey' | 'remainingAsOf' | 'startsOn'
 > & {
   payrollSource: { id: string; description: string } | null
   paidOff: boolean
@@ -156,7 +164,14 @@ export function toRecurrenceView(
   monthTxs: ProjectionTx[],
   incomes: RecurrenceRuleRow[] = [],
 ): RecurrenceView {
-  const { transactions: _t, payrollLinks: _p, descriptionKey: _key, remainingAsOf: _asOf, ...fields } = row
+  const {
+    transactions: _t,
+    payrollLinks: _p,
+    descriptionKey: _key,
+    remainingAsOf: _asOf,
+    startsOn: _start,
+    ...fields
+  } = row
   const ruleRow = { ...row, account: row.account ? { type: row.account.type } : null }
   const projection = toProjectionRecurrence(ruleRow)
   const txs = row.payrollDeduction ? payrollTxs(ruleRow) : monthTxs
@@ -186,7 +201,7 @@ export function toRecurrenceView(
         ? {
             remaining,
             remainingCents: remaining === null ? null : remaining * row.expectedAmountCents,
-            endMonth: remaining === null ? null : loanEndMonth(today, remaining, status?.state === 'PAID'),
+            endMonth: remaining === null ? null : loanEndMonth(today, remaining, status?.state === 'PAID', projection.startsOn),
           }
         : null,
   }

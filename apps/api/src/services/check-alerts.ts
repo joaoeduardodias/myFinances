@@ -22,7 +22,7 @@ export async function checkAlerts(userId: string, today: IsoDate): Promise<void>
     }),
     prisma.purchaseSimulation.findMany({
       where: { userId, alertActive: true },
-      select: { id: true, description: true, totalCents: true },
+      select: { id: true, description: true, totalCents: true, alertArmedAt: true },
     }),
   ])
   if (!user) return

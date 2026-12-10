@@ -11,6 +11,8 @@ export type RecurrenceRule = {
   dayRule: 'DAY_OF_MONTH' | 'NTH_BUSINESS_DAY'
   dayValue: number
   nonBusinessDayPolicy: NonBusinessDayPolicy
+  /** First expected date; months before it have no occurrence (a booklet bought for next month). */
+  startsOn?: IsoDate | null
 }
 
 function dateInMonth(rule: RecurrenceRule, year: number, month: number): IsoDate {
@@ -51,7 +53,7 @@ export function expectedDates(
       Math.floor(normalized / 12),
       (normalized % 12) + 1,
     )
-    if (date >= from && date <= to) dates.add(date)
+    if (date >= from && date <= to && (!rule.startsOn || date >= rule.startsOn)) dates.add(date)
     month += 1
   }
   return [...dates].sort()

@@ -162,13 +162,13 @@ describe('checkAlerts', () => {
       dayValue: 5,
       nonBusinessDayPolicy: 'NEXT_BUSINESS_DAY',
     }
-    const tv = { id: 'sim-1', description: 'TV', totalCents: 50_000 }
+    const tv = { id: 'sim-1', description: 'TV', totalCents: 50_000, alertArmedAt: new Date(1_000) }
 
     it('reads only the active alerts of the user', async () => {
       await checkAlerts(USER, TODAY)
       expect(prismaMock.purchaseSimulation.findMany).toHaveBeenCalledWith({
         where: { userId: USER, alertActive: true },
-        select: { id: true, description: true, totalCents: true },
+        select: { id: true, description: true, totalCents: true, alertArmedAt: true },
       })
     })
 
@@ -181,7 +181,7 @@ describe('checkAlerts', () => {
 
       expect(prismaMock.notification.createManyAndReturn).toHaveBeenCalledWith(
         expect.objectContaining({
-          data: [expect.objectContaining({ userId: USER, kind: 'PURCHASE_AFFORDABLE', dedupeKey: 'purchase:sim-1' })],
+          data: [expect.objectContaining({ userId: USER, kind: 'PURCHASE_AFFORDABLE', dedupeKey: 'purchase:sim-1:1000' })],
           skipDuplicates: true,
         }),
       )

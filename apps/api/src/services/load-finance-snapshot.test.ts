@@ -115,6 +115,7 @@ describe('loadFinanceSnapshot', () => {
         nonBusinessDayPolicy: 'KEEP',
         kind: 'MONTHLY',
         paidOff: false,
+        startsOn: null,
       },
     ])
     expect(snapshot.transactions[2]).toEqual({

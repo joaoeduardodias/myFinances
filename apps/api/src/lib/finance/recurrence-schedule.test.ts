@@ -40,4 +40,9 @@ describe('expectedDates', () => {
     // 31/05/2026 é domingo, vai para 01/06
     expect(expectedDates(rule, '2026-06-01', '2026-06-30')).toEqual(['2026-06-01', '2026-06-30'])
   })
+
+  it('skips dates before startsOn', () => {
+    const loan = { dayRule: 'DAY_OF_MONTH', dayValue: 10, nonBusinessDayPolicy: 'KEEP', startsOn: '2027-01-10' } as const
+    expect(expectedDates(loan, '2026-12-01', '2027-02-28')).toEqual(['2027-01-10', '2027-02-10'])
+  })
 })
