@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import type { AdvisorPack } from '../advisor/pack'
 import { packPrompt } from '../advisor/pack'
-import { answerQuestion, writeSummary } from './advisor'
+import { answerQuestion, commentPurchase, writeSummary } from './advisor'
 import { GeminiUnavailableError } from './client'
 
 const PACK: AdvisorPack = {
@@ -17,6 +17,7 @@ const PACK: AdvisorPack = {
   goals: [],
   historyStartMonth: null,
   incomeIsSalary: false,
+  dependents: null,
 }
 
 function run(raw: object) {
@@ -133,5 +134,33 @@ describe('tempo de espera do consultor', () => {
 
     expect(timeout.mock.calls).toEqual([[60_000], [60_000]])
     timeout.mockRestore()
+  })
+})
+
+describe('commentPurchase', () => {
+  const purchase = { description: 'TV', totalCents: 320_000, installments: 10, paymentMethod: 'CARD' as const }
+  const result = {
+    installmentCents: 32_000,
+    spendable: { beforeCents: 50_000, afterCents: 18_000, untilDate: '2026-11-05', noIncomeConfigured: false },
+    typicalSurplus: { beforeCents: 100_000, afterCents: 68_000 },
+    wait: { months: 4, month: '2027-02' },
+  }
+
+  it('sends the computed numbers and returns the trimmed comment cut at 600 characters', async () => {
+    const { deps, sent } = run({ comment: `  ${'a'.repeat(700)}  ` })
+
+    const comment = await commentPurchase(PACK, purchase, result, deps)
+
+    expect(comment).toBe('a'.repeat(600))
+    const prompt = sent().contents[0].parts[0].text as string
+    for (const piece of ['TV', 'R$ 3.200,00', '10x de R$ 320,00', 'cartão', 'R$ 500,00 → R$ 180,00', 'R$ 1.000,00 → R$ 680,00', '4 meses', 'fevereiro de 2027']) {
+      expect(prompt).toContain(piece)
+    }
+    expect(JSON.stringify(sent().system_instruction)).toContain('não refaça contas')
+  })
+
+  it('an empty comment throws GeminiUnavailableError', async () => {
+    const { deps } = run({ comment: '   ' })
+    await expect(commentPurchase(PACK, purchase, result, deps)).rejects.toBeInstanceOf(GeminiUnavailableError)
   })
 })

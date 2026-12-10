@@ -1,12 +1,14 @@
 import { z } from 'zod'
 
 import { type GoalTarget, parseProposals, targetText } from '../advisor/goals'
-import { type AdvisorPack, packPrompt } from '../advisor/pack'
+import { type AdvisorPack, money, monthName, packPrompt } from '../advisor/pack'
+import type { PaymentMethod, PurchaseResult } from '../advisor/purchase'
 import { type GeminiDeps, GeminiUnavailableError, generateJson } from './client'
 
 const MAX_POINTS = 4
 const MAX_POINT_LENGTH = 160
 const MAX_ANSWER_LENGTH = 1500
+const MAX_COMMENT_LENGTH = 600
 
 /** O pacote é grande e o Lite passou de 15 s com ele; o webhook do WhatsApp não espera (responde antes). */
 const ADVISOR_TIMEOUT_MS = 60_000
@@ -136,4 +138,59 @@ export async function answerQuestion(
     active: pack.goals.map((goal) => goal.target),
   })
   return { text: clean, proposals }
+}
+
+const COMMENT_SYSTEM = `Você comenta uma simulação de compra de uma pessoa. Os números já foram calculados pelo app a partir do pacote dela.
+
+Regras:
+${COMMON_RULES}
+- Comente só os números calculados que você recebe; não refaça contas nem dê veredito de sim ou não.
+- Diga o que eles mostram e o risco, em até 3 frases.`
+
+const COMMENT_SCHEMA = {
+  type: 'object',
+  properties: { comment: { type: 'string' } },
+  required: ['comment'],
+} as const
+
+const PAYMENT_TEXT: Record<PaymentMethod, string> = { CASH: 'à vista ou Pix', CARD: 'cartão', BOOKLET: 'carnê ou boleto' }
+
+function purchaseText(
+  purchase: { description: string; totalCents: number; installments: number; paymentMethod: PaymentMethod },
+  result: PurchaseResult,
+): string {
+  const lines = [
+    `Compra: ${purchase.description}, ${money(purchase.totalCents)} no ${PAYMENT_TEXT[purchase.paymentMethod]}` +
+      (purchase.paymentMethod === 'CASH' ? '.' : `, ${purchase.installments}x de ${money(result.installmentCents)}.`),
+    `Quanto posso gastar: ${money(result.spendable.beforeCents)} → ${money(result.spendable.afterCents)}.`,
+  ]
+  lines.push(
+    result.typicalSurplus
+      ? `Sobra típica do mês (mediana): ${money(result.typicalSurplus.beforeCents)} → ${money(result.typicalSurplus.afterCents)}.`
+      : 'Sobra típica do mês: sem meses suficientes.',
+  )
+  if (!result.wait) lines.push('Esperar: com a sobra atual não dá para juntar o valor à vista.')
+  else if (result.wait.months === 0) lines.push('Esperar: o valor à vista já cabe no "Quanto posso gastar".')
+  else lines.push(`Esperar: juntando a sobra típica, o valor à vista sai em ${result.wait.months} meses (${monthName(result.wait.month)}).`)
+  return lines.join('\n')
+}
+
+export async function commentPurchase(
+  pack: AdvisorPack,
+  purchase: { description: string; totalCents: number; installments: number; paymentMethod: PaymentMethod },
+  result: PurchaseResult,
+  deps: GeminiDeps = {},
+): Promise<string> {
+  const text = await generateJson(
+    {
+      system: COMMENT_SYSTEM,
+      parts: [{ text: `${packPrompt(pack)}\n\n${purchaseText(purchase, result)}` }],
+      schema: COMMENT_SCHEMA,
+    },
+    { timeoutMs: ADVISOR_TIMEOUT_MS, ...deps },
+  )
+  const { comment } = parseRaw(z.object({ comment: z.string() }), text)
+  const clean = comment.trim().slice(0, MAX_COMMENT_LENGTH)
+  if (!clean) throw new GeminiUnavailableError('Comentário vazio do Gemini')
+  return clean
 }

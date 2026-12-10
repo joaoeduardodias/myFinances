@@ -1,14 +1,20 @@
+import type { FastifyBaseLogger } from 'fastify'
+
 import { ConflictError } from '@/http/routes/_errors/conflict-error'
 import { NotFoundError } from '@/http/routes/_errors/not-found-error'
 import type { SimulationInput, SimulationView } from '@/http/routes/advisor/simulation-schema'
-import type { AdvisorPack } from '@/lib/advisor/pack'
+import { type AdvisorPack, isEmptyPack } from '@/lib/advisor/pack'
 import { installmentCents, simulatePurchase } from '@/lib/advisor/purchase'
 import { fromDbDate, toDbDate } from '@/lib/db-date'
 import { descriptionKey } from '@/lib/finance/description-key'
+import { commentPurchase } from '@/lib/gemini/advisor'
+import { GeminiUnavailableError } from '@/lib/gemini/client'
 import { prisma } from '@/lib/prisma'
 import { isUniqueViolation } from '@/lib/prisma-errors'
 import type { IsoDate } from '@/lib/today'
 
+import { takeAdvisorCall } from './advisor-quota'
+import { NOT_ENOUGH_DATA_TEXT } from './ask-advisor'
 import { loadAdvisorPack } from './load-advisor-pack'
 
 const LIST_LIMIT = 20
@@ -164,4 +170,31 @@ export async function setSimulationAlert(userId: string, id: string, active: boo
     data: active ? { alertActive: true, alertedAt: null } : { alertActive: false },
   })
   return loadView(userId, id, today)
+}
+
+/** The only simulation path that calls the AI; a stored comment is returned without spending quota. */
+export async function commentSimulation(
+  userId: string,
+  id: string,
+  today: IsoDate,
+  deps: { log?: Pick<FastifyBaseLogger, 'info'> } = {},
+): Promise<string | null> {
+  const row = await findOwnedSimulation(userId, id)
+  if (row.comment) return row.comment
+  const pack = await loadAdvisorPack(userId, today)
+  if (isEmptyPack(pack)) return NOT_ENOUGH_DATA_TEXT
+  if (!(await takeAdvisorCall(today))) return null
+  try {
+    const { description, totalCents, installments, paymentMethod } = row
+    const purchase = { description, totalCents, installments, paymentMethod }
+    const comment = await commentPurchase(pack, purchase, simulatePurchase(pack, purchase))
+    await prisma.purchaseSimulation.update({ where: { id }, data: { comment } })
+    return comment
+  } catch (error) {
+    if (error instanceof GeminiUnavailableError) {
+      deps.log?.info(`Gemini unavailable for the purchase comment: ${error.message}`)
+      return null
+    }
+    throw error
+  }
 }

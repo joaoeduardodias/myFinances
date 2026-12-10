@@ -49,6 +49,8 @@ export type AdvisorPack = {
   historyStartMonth: string | null
   /** Metas ativas com o andamento desde o mês em que foram aceitas. */
   goals: { target: GoalTarget; startMonth: string; months: GoalMonth[] }[]
+  /** Advisor profile; null when not informed. */
+  dependents: number | null
 }
 
 /** Estorno deixa o gasto negativo; no pacote vale zero. */
@@ -73,6 +75,7 @@ export function buildAdvisorPack(input: {
   historyStartMonth?: string | null
   /** Salário por mês; sem ele, toda entrada conta como renda. */
   salaryByMonth?: Map<string, number>
+  dependents?: number | null
 }): AdvisorPack {
   const { today, projection, spend, limits } = input
   // Meses antes do primeiro dado leriam como gasto zero para o Gemini.
@@ -139,6 +142,7 @@ export function buildAdvisorPack(input: {
       ...goal,
       months: goalProgress(goal.target, goal.startMonth, { months: input.months, spend, currentMonth }),
     })),
+    dependents: input.dependents ?? null,
   }
 }
 
@@ -177,7 +181,7 @@ export function isEmptyPack(pack: AdvisorPack): boolean {
   )
 }
 
-function money(cents: number): string {
+export function money(cents: number): string {
   return `${cents < 0 ? '-' : ''}${formatBrl(cents)}`
 }
 
@@ -187,7 +191,7 @@ const MONTH_NAMES = [
 ]
 
 /** "2026-10" em "outubro de 2026": o Gemini repete o formato que recebe (pedido do João). */
-function monthName(month: string): string {
+export function monthName(month: string): string {
   return `${MONTH_NAMES[Number(month.slice(5, 7)) - 1]} de ${month.slice(0, 4)}`
 }
 
@@ -211,10 +215,16 @@ function shortDate(date: IsoDate): string {
   return `${date.slice(8, 10)}/${date.slice(5, 7)}`
 }
 
+function familyLine(dependents: number): string {
+  if (dependents === 0) return 'Família: sem dependentes.'
+  return `Família: ${dependents} ${dependents === 1 ? 'dependente' : 'dependentes'}.`
+}
+
 /** Texto que vai ao Gemini: valores em "R$ 1.234,56", datas DD/MM, nenhum texto do usuário. */
 export function packPrompt(pack: AdvisorPack): string {
   const { spendable } = pack
   const lines: string[] = [`Hoje: ${shortDate(pack.today)}`]
+  if (pack.dependents !== null) lines.push(familyLine(pack.dependents))
 
   const totals = `${money(spendable.availableCents)} no total, ${money(spendable.perDayCents)} por dia`
   if (spendable.noIncomeConfigured) {

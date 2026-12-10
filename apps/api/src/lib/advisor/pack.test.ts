@@ -137,6 +137,18 @@ describe('buildAdvisorPack', () => {
     })
   })
 
+  it.each([
+    [undefined, null],
+    [null, null],
+    [0, 'Família: sem dependentes.'],
+    [1, 'Família: 1 dependente.'],
+    [3, 'Família: 3 dependentes.'],
+  ])('prompt shows the family line for %s dependents', (dependents, line) => {
+    const text = packPrompt(buildAdvisorPack({ today, projection, months, spend, limits, dependents }))
+    if (line) expect(text.split('\n')[1]).toBe(line)
+    else expect(text).not.toContain('Família')
+  })
+
   it('prompt só tem totais', () => {
     const text = packPrompt({ ...pack, spendable: { ...pack.spendable, availableCents: 123456 } })
     for (const word of ['SALARIO', 'ACME', 'Fatura', 'Nubank']) expect(text).not.toContain(word)

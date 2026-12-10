@@ -5,20 +5,33 @@ import { authHeaders, buildTestApp, makePrismaMock, resetPrismaMocks, signToken,
 const prismaMock = makePrismaMock()
 const loadAdvisorPack = vi.fn()
 const answerQuestion = vi.fn()
+const commentPurchase = vi.fn()
+const takeAdvisorCall = vi.fn()
 
 vi.mock('@/lib/prisma', () => ({ prisma: prismaMock }))
 vi.mock('@/services/load-advisor-pack', () => ({ loadAdvisorPack }))
-vi.mock('@/lib/gemini/advisor', () => ({ answerQuestion }))
+vi.mock('@/lib/gemini/advisor', () => ({ answerQuestion, commentPurchase }))
+vi.mock('@/services/advisor-quota', () => ({ takeAdvisorCall, ADVISOR_DAILY_CALLS: 100 }))
 
 const { createSimulationRoute } = await import('./create-simulation')
 const { getSimulations } = await import('./get-simulations')
 const { decideSimulationRoute } = await import('./decide-simulation')
 const { setSimulationAlertRoute } = await import('./set-simulation-alert')
+const { commentSimulationRoute } = await import('./comment-simulation')
+const { GeminiUnavailableError } = await import('@/lib/gemini/client')
 
 const userA = uuid('user-a')
 const simulationId = uuid('sim-1')
 
 const pack = {
+  payables: [],
+  categories: [],
+  categoryHistory: [],
+  limitsKept: null,
+  indicators: { months: [], incomeTrend: null, risingCategories: [] },
+  goals: [],
+  incomeIsSalary: true,
+  dependents: null,
   today: '2026-12-10',
   spendable: { availableCents: 50_000, perDayCents: 0, untilDate: '2026-12-15', windowEnd: '2026-12-15', noIncomeConfigured: false },
   months: [
@@ -56,7 +69,7 @@ function row(extra: Record<string, unknown> = {}) {
 }
 
 async function call(method: 'GET' | 'POST' | 'PATCH', url: string, payload?: object) {
-  const app = await buildTestApp(createSimulationRoute, getSimulations, decideSimulationRoute, setSimulationAlertRoute)
+  const app = await buildTestApp(createSimulationRoute, getSimulations, decideSimulationRoute, setSimulationAlertRoute, commentSimulationRoute)
   const token = await signToken(app, { sub: userA })
   return app.inject({ method, url, headers: authHeaders(token), payload })
 }
@@ -67,6 +80,8 @@ beforeEach(() => {
   resetPrismaMocks(prismaMock)
   loadAdvisorPack.mockReset().mockResolvedValue(pack)
   answerQuestion.mockReset()
+  commentPurchase.mockReset()
+  takeAdvisorCall.mockReset().mockResolvedValue(true)
   prismaMock.$transaction.mockImplementation((cb: (tx: unknown) => unknown) => cb(prismaMock))
 })
 
@@ -228,6 +243,69 @@ describe('PATCH /advisor/simulations/:id/alert', () => {
 
     expect(res.statusCode).toBe(409)
     expect(res.json().message).toBe('A compra já foi registrada.')
+    expect(prismaMock.purchaseSimulation.update).not.toHaveBeenCalled()
+  })
+})
+
+describe('POST /advisor/simulations/:id/comment', () => {
+  const url = `/advisor/simulations/${simulationId}/comment`
+
+  it('returns the stored comment without spending quota', async () => {
+    prismaMock.purchaseSimulation.findFirst.mockResolvedValue(row({ comment: 'Já comentado.' }))
+
+    const res = await call('POST', url)
+
+    expect(res.json()).toEqual({ comment: 'Já comentado.' })
+    expect(takeAdvisorCall).not.toHaveBeenCalled()
+    expect(commentPurchase).not.toHaveBeenCalled()
+  })
+
+  it('stores and returns the Gemini comment over the computed numbers', async () => {
+    prismaMock.purchaseSimulation.findFirst.mockResolvedValue(row())
+    commentPurchase.mockResolvedValue('Cabe, mas aperta.')
+
+    const res = await call('POST', url)
+
+    expect(res.json()).toEqual({ comment: 'Cabe, mas aperta.' })
+    expect(commentPurchase).toHaveBeenCalledWith(
+      pack,
+      { description: 'TV', totalCents: 320_000, installments: 10, paymentMethod: 'CARD' },
+      expect.objectContaining({ installmentCents: 32_000 }),
+    )
+    expect(prismaMock.purchaseSimulation.update).toHaveBeenCalledWith({
+      where: { id: simulationId },
+      data: { comment: 'Cabe, mas aperta.' },
+    })
+  })
+
+  it('is null when the quota is over', async () => {
+    prismaMock.purchaseSimulation.findFirst.mockResolvedValue(row())
+    takeAdvisorCall.mockResolvedValue(false)
+
+    const res = await call('POST', url)
+
+    expect(res.json()).toEqual({ comment: null })
+    expect(commentPurchase).not.toHaveBeenCalled()
+  })
+
+  it('is null when Gemini is unavailable', async () => {
+    prismaMock.purchaseSimulation.findFirst.mockResolvedValue(row())
+    commentPurchase.mockRejectedValue(new GeminiUnavailableError('503'))
+
+    const res = await call('POST', url)
+
+    expect(res.json()).toEqual({ comment: null })
+    expect(prismaMock.purchaseSimulation.update).not.toHaveBeenCalled()
+  })
+
+  it('answers not enough data without calling the AI nor storing it', async () => {
+    prismaMock.purchaseSimulation.findFirst.mockResolvedValue(row())
+    loadAdvisorPack.mockResolvedValue({ ...pack, months: [] , spendable: { ...pack.spendable, noIncomeConfigured: true } })
+
+    const res = await call('POST', url)
+
+    expect(res.json()).toEqual({ comment: 'Ainda não tenho dados suficientes para responder.' })
+    expect(takeAdvisorCall).not.toHaveBeenCalled()
     expect(prismaMock.purchaseSimulation.update).not.toHaveBeenCalled()
   })
 })

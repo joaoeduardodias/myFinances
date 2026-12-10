@@ -34,6 +34,7 @@ export async function getAdvisor(app: FastifyInstance) {
                   proposals: z.array(goalTargetSchema).nullable(),
                 }),
               ),
+              profile: z.object({ dependents: z.number().int().nullable() }),
               goals: z.array(
                 z.object({
                   id: z.string(),
@@ -49,11 +50,12 @@ export async function getAdvisor(app: FastifyInstance) {
       async (request, reply) => {
         const userId = await request.getCurrentUserId()
         const today = todayIso()
-        const [summary, usage, messages, goals] = await Promise.all([
+        const [summary, usage, messages, goals, user] = await Promise.all([
           prisma.advisorSummary.findUnique({ where: { userId } }),
           prisma.advisorUsage.findUnique({ where: { day: today } }),
           loadAdvisorChat(userId),
           loadGoalsWithProgress(userId, today),
+          prisma.user.findUnique({ where: { id: userId }, select: { dependents: true } }),
         ])
         return reply.send({
           summary: summary ? { day: summary.day, points: summary.points } : null,
@@ -61,6 +63,7 @@ export async function getAdvisor(app: FastifyInstance) {
           // Json do banco: a resposta valida o formato das propostas.
           messages: messages.map((m) => ({ ...m, proposals: m.proposals as never })),
           goals,
+          profile: { dependents: user?.dependents ?? null },
         })
       },
     )

@@ -29,13 +29,15 @@ const { askAdvisor: askAdvisorRoute } = await import('./ask-advisor')
 const { clearAdvisorChat } = await import('./clear-advisor-chat')
 const { acceptAdvisorGoal } = await import('./accept-advisor-goal')
 const { endAdvisorGoal } = await import('./end-advisor-goal')
+const { updateAdvisorProfile } = await import('./update-advisor-profile')
+const { getAdvisorSuggestions } = await import('./get-advisor-suggestions')
 const { askAdvisor } = await import('@/services/ask-advisor')
 const { GeminiUnavailableError } = await import('@/lib/gemini/client')
 
 const userA = uuid('user-a')
 const filledPack = { hasData: true }
 
-async function call(plugin: Parameters<typeof buildTestApp>[0], method: 'GET' | 'POST' | 'DELETE', url: string, payload?: object) {
+async function call(plugin: Parameters<typeof buildTestApp>[0], method: 'GET' | 'POST' | 'DELETE' | 'PATCH', url: string, payload?: object) {
   const app = await buildTestApp(plugin)
   const token = await signToken(app, { sub: userA })
   return app.inject({ method, url, headers: authHeaders(token), payload })
@@ -48,6 +50,7 @@ beforeEach(() => {
   isEmptyPack.mockReset().mockReturnValue(false)
   prismaMock.advisorMessage.findMany.mockResolvedValue([])
   loadGoalsWithProgress.mockReset().mockResolvedValue([])
+  prismaMock.user.findUnique.mockResolvedValue({ dependents: null })
 })
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000
@@ -60,7 +63,7 @@ describe('GET /advisor', () => {
     const res = await call(getAdvisor, 'GET', '/advisor')
 
     expect(res.statusCode).toBe(200)
-    expect(res.json()).toEqual({ summary: null, questionsAvailable: true, messages: [], goals: [] })
+    expect(res.json()).toEqual({ summary: null, questionsAvailable: true, messages: [], goals: [], profile: { dependents: null } })
   })
 
   it('devolve a conversa dos últimos 7 dias, mais antiga primeiro', async () => {
@@ -97,6 +100,7 @@ describe('GET /advisor', () => {
       questionsAvailable: true,
       messages: [],
       goals: [],
+      profile: { dependents: null },
     })
   })
 
@@ -298,5 +302,64 @@ describe('askAdvisor', () => {
 
     const bug = vi.fn().mockRejectedValue(new Error('bug'))
     await expect(askAdvisor(userA, 'oi', '2026-10-29', { answer: bug })).rejects.toThrow('bug')
+  })
+})
+
+describe('perfil do consultor', () => {
+  it('GET /advisor returns the stored dependents', async () => {
+    prismaMock.advisorSummary.findUnique.mockResolvedValue(null)
+    prismaMock.advisorUsage.findUnique.mockResolvedValue(null)
+    prismaMock.user.findUnique.mockResolvedValue({ dependents: 2 })
+
+    const res = await call(getAdvisor, 'GET', '/advisor')
+
+    expect(res.json().profile).toEqual({ dependents: 2 })
+    expect(prismaMock.user.findUnique).toHaveBeenCalledWith({ where: { id: userA }, select: { dependents: true } })
+  })
+
+  it.each([0, 20, null])('PATCH /advisor/profile saves %s dependents', async (dependents) => {
+    prismaMock.user.update.mockResolvedValue({ dependents })
+
+    const res = await call(updateAdvisorProfile, 'PATCH', '/advisor/profile', { dependents })
+
+    expect(res.statusCode).toBe(200)
+    expect(res.json()).toEqual({ profile: { dependents } })
+    expect(prismaMock.user.update).toHaveBeenCalledWith({
+      where: { id: userA },
+      data: { dependents },
+      select: { dependents: true },
+    })
+  })
+
+  it.each([-1, 21, 1.5])('PATCH /advisor/profile rejects %s dependents', async (dependents) => {
+    const res = await call(updateAdvisorProfile, 'PATCH', '/advisor/profile', { dependents })
+    expect(res.statusCode).toBe(400)
+    expect(prismaMock.user.update).not.toHaveBeenCalled()
+  })
+})
+
+describe('GET /advisor/suggestions', () => {
+  it('suggests by rule from the pack, without calling the AI', async () => {
+    loadAdvisorPack.mockResolvedValue({
+      today: '2026-12-10',
+      spendable: { availableCents: 1, perDayCents: 1, untilDate: '2027-01-07', windowEnd: '2027-01-07', noIncomeConfigured: false },
+      payables: [],
+      categories: [],
+      months: [],
+      categoryHistory: [],
+      limitsKept: null,
+      indicators: { months: [], incomeTrend: null, risingCategories: [] },
+      goals: [],
+      historyStartMonth: null,
+      incomeIsSalary: false,
+      dependents: null,
+    })
+
+    const res = await call(getAdvisorSuggestions, 'GET', '/advisor/suggestions')
+
+    expect(res.json()).toEqual({
+      suggestions: ['Quanto posso gastar por dia até 07/01?', 'Como está minha saúde financeira?'],
+    })
+    expect(answerQuestion).not.toHaveBeenCalled()
   })
 })
