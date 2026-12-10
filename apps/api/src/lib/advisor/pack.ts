@@ -38,6 +38,7 @@ export type AdvisorPack = {
     emergencyCents: number
     debtCents: number
     investedCents: number
+    unclassifiedCents: number
   }[]
   /** Gasto por categoria nos mesmos meses de `months`. */
   categoryHistory: { category: string; byMonth: { month: string; spentCents: number }[] }[]
@@ -127,6 +128,7 @@ export function buildAdvisorPack(input: {
         emergencyCents: m.emergencyCents,
         debtCents: m.debtCents,
         investedCents: m.investedCents,
+        unclassifiedCents: m.unclassifiedCents,
       }
     }),
     categoryHistory,
