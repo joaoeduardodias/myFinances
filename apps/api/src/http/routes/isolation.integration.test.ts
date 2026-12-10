@@ -7,6 +7,7 @@ import { detectAndStoreRecurrences } from '@/services/detect-and-store-recurrenc
 import { authHeaders, buildTestApp, signToken } from '@/test/helpers'
 
 import { getAccounts } from './accounts/get-accounts'
+import { getSimulations } from './advisor/get-simulations'
 import { getCards } from './cards/get-cards'
 import { updateCardCycle } from './cards/update-card-cycle'
 import { deleteConnection } from './connections/delete-connection'
@@ -84,6 +85,7 @@ describe('isolamento entre usuários', () => {
   let recurrenceId: string
   let payslipId: string
   let walletBId: string
+  let simulationId: string
 
   async function cleanUp() {
     await prisma.user.deleteMany({ where: { email: { endsWith: EMAIL_DOMAIN } } })
@@ -186,6 +188,11 @@ describe('isolamento entre usuários', () => {
     })
     walletBId = walletB.id
 
+    const simulation = await prisma.purchaseSimulation.create({
+      data: { userId: userAId, description: 'TV', totalCents: 320_000, installments: 10, paymentMethod: 'BOOKLET', firstDueDate: toDbDate('2027-01-05') },
+    })
+    simulationId = simulation.id
+
     await prisma.categoryLimit.create({
       data: { userId: userAId, category: 'Mercado', status: 'ACTIVE', limitCents: 70_000, reviewedMonth: '2026-01' },
     })
@@ -232,6 +239,7 @@ describe('isolamento entre usuários', () => {
       getNotifications,
       readNotifications,
       unsubscribePush,
+      getSimulations,
     )
     tokenB = await signToken(app, { sub: userBId })
   })
@@ -251,6 +259,7 @@ describe('isolamento entre usuários', () => {
       ['/recurrences', 'recurrences'],
       ['/cards', 'cards'],
       ['/payslips', 'payslips'],
+      ['/advisor/simulations', 'simulations'],
     ])('GET %s', async (url, key) => {
       const tokenA = await signToken(app, { sub: userAId })
       const res = await app.inject({ method: 'GET', url, headers: authHeaders(tokenA) })

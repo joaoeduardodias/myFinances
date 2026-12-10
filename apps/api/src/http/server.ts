@@ -25,8 +25,10 @@ import { getAccounts } from './routes/accounts/get-accounts'
 import { acceptAdvisorGoal } from './routes/advisor/accept-advisor-goal'
 import { askAdvisor } from './routes/advisor/ask-advisor'
 import { clearAdvisorChat } from './routes/advisor/clear-advisor-chat'
+import { createSimulationRoute } from './routes/advisor/create-simulation'
 import { endAdvisorGoal } from './routes/advisor/end-advisor-goal'
 import { getAdvisor } from './routes/advisor/get-advisor'
+import { getSimulations } from './routes/advisor/get-simulations'
 import { getAnalysis } from './routes/analysis/get-analysis'
 import { getAnalysisTransactions } from './routes/analysis/get-analysis-transactions'
 import { authenticateWithPassword } from './routes/auth/authenticate-with-password'
@@ -211,6 +213,8 @@ app.register(askAdvisor)
 app.register(clearAdvisorChat)
 app.register(acceptAdvisorGoal)
 app.register(endAdvisorGoal)
+app.register(createSimulationRoute)
+app.register(getSimulations)
 app.register(getPushPublicKey)
 app.register(subscribePush)
 app.register(unsubscribePush)

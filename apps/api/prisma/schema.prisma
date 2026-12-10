@@ -33,6 +33,9 @@ model User {
   advisorGoals AdvisorGoal[]
   // Avisar quando o "Quanto posso gastar" ficar negativo.
   spendableNegative Boolean @default(false) @map("spendable_negative")
+  /// Perfil do consultor; nulo = não informado.
+  dependents    Int?
+  purchaseSimulations PurchaseSimulation[]
 
   @@map("users")
 }
@@ -249,6 +252,7 @@ model Recurrence {
   payrollLoans         Recurrence[]         @relation("PayrollSource")
   createdAt            DateTime             @default(now()) @map("created_at")
   transactions         Transaction[]
+  purchaseSimulations  PurchaseSimulation[]
   linkDismissals       RecurrenceLinkDismissal[]
   payrollLinks         RecurrencePayrollLink[]
 
@@ -359,6 +363,7 @@ enum NotificationKind {
   SPENDABLE_NEGATIVE
   CATEGORY_WARNING
   CATEGORY_EXCEEDED
+  PURCHASE_AFFORDABLE
 }
 
 model Notification {
@@ -455,4 +460,39 @@ model AdvisorUsage {
   calls Int
 
   @@map("advisor_usage")
+}
+
+enum PurchasePaymentMethod {
+  CASH
+  CARD
+  BOOKLET
+}
+
+enum PurchaseDecision {
+  PENDING
+  BOUGHT
+  WAITING
+}
+
+/// "Posso comprar?" do consultor. Os números não ficam gravados: recalculam a cada leitura.
+model PurchaseSimulation {
+  id            String                @id @default(uuid())
+  userId        String                @map("user_id")
+  user          User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  description   String
+  totalCents    Int                   @map("total_cents")
+  installments  Int
+  paymentMethod PurchasePaymentMethod @map("payment_method")
+  /// Só no carnê: o dia vira o dia do recorrente de empréstimo.
+  firstDueDate  DateTime?             @map("first_due_date") @db.Date
+  decision      PurchaseDecision      @default(PENDING)
+  alertActive   Boolean               @default(false) @map("alert_active")
+  alertedAt     DateTime?             @map("alerted_at")
+  recurrenceId  String?               @map("recurrence_id")
+  recurrence    Recurrence?           @relation(fields: [recurrenceId], references: [id], onDelete: SetNull)
+  comment       String?
+  createdAt     DateTime              @default(now()) @map("created_at")
+
+  @@index([userId, createdAt])
+  @@map("purchase_simulations")
 }

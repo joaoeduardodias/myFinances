@@ -110,6 +110,7 @@ export function makePrismaMock() {
     advisorUsage: model(),
     advisorMessage: model(),
     advisorGoal: model(),
+    purchaseSimulation: model(),
     $transaction: vi.fn((callback) => callback(prisma)),
     $queryRaw: vi.fn(),
     $executeRaw: vi.fn(),
