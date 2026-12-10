@@ -27,11 +27,6 @@ const MAX_QUESTION = 300
 const COUNTER_FROM = 250
 const UNAVAILABLE = 'Perguntas indisponíveis no momento.'
 const NO_ANSWER = 'Não consegui responder agora. Tente de novo.'
-const SUGGESTIONS = [
-  'Como está minha saúde financeira?',
-  'Onde dá para economizar?',
-  'Dá para gastar R$ 300 a mais este mês?',
-]
 
 function Proposal({
   target,
@@ -117,7 +112,14 @@ function Typing() {
   )
 }
 
-export function AdvisorChat({ data }: { data: Advisor }) {
+/** `suggestions` come from the API rules and stay above the conversation. */
+export function AdvisorChat({
+  data,
+  suggestions,
+}: {
+  data: Advisor
+  suggestions: string[]
+}) {
   const queryClient = useQueryClient()
   const [question, setQuestion] = useState('')
   const [noAnswer, setNoAnswer] = useState(false)
@@ -183,23 +185,22 @@ export function AdvisorChat({ data }: { data: Advisor }) {
 
   return (
     <div className="flex flex-col gap-3">
-      {empty ? (
-        !unavailable && (
-          <div className="flex flex-wrap gap-2">
-            {SUGGESTIONS.map((suggestion) => (
-              <Button
-                key={suggestion}
-                variant="secondary"
-                size="sm"
-                className="h-auto rounded-full py-1.5 whitespace-normal"
-                onClick={() => send(suggestion)}
-              >
-                {suggestion}
-              </Button>
-            ))}
-          </div>
-        )
-      ) : (
+      {!unavailable && suggestions.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {suggestions.map((suggestion) => (
+            <Button
+              key={suggestion}
+              variant="secondary"
+              size="sm"
+              className="h-auto rounded-full py-1.5 whitespace-normal"
+              onClick={() => send(suggestion)}
+            >
+              {suggestion}
+            </Button>
+          ))}
+        </div>
+      )}
+      {!empty && (
         <div
           role="log"
           aria-label="Conversa com o consultor"

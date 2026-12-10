@@ -351,6 +351,7 @@ describe('Home', () => {
           ],
         },
       ],
+      profile: { dependents: null },
       goals: [
         {
           id: 'g1',
@@ -537,6 +538,7 @@ describe('Home', () => {
       questionsAvailable: true,
       messages: [],
       goals: [],
+      profile: { dependents: null },
     })
     renderHome()
     await waitFor(() => expect(getAdvisor).toHaveBeenCalledTimes(1))

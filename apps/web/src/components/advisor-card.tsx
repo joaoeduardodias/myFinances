@@ -1,8 +1,8 @@
 import type { IsoDate } from '@myfinances/core'
 import { formatDate, maskMoneyText } from '@myfinances/core'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { RotateCcw } from 'lucide-react'
-import { AdvisorChat } from '@/components/advisor-chat'
+import { useQuery } from '@tanstack/react-query'
+import { ArrowRight } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { AdvisorGoals } from '@/components/advisor-goals'
 import { useHideValues } from '@/components/hide-values'
 import { Button } from '@/components/ui/button'
@@ -13,22 +13,13 @@ import {
   CardDescription,
   CardHeader,
 } from '@/components/ui/card'
-import { Separator } from '@/components/ui/separator'
-import { type Advisor, clearAdvisorChat, getAdvisor } from '@/http/advisor'
+import { getAdvisor } from '@/http/advisor'
 
 export function AdvisorCard({ today }: { today: IsoDate }) {
-  const queryClient = useQueryClient()
   const { hidden } = useHideValues()
   const { data } = useQuery({
     queryKey: ['advisor'],
     queryFn: getAdvisor,
-  })
-  const clear = useMutation({
-    mutationFn: clearAdvisorChat,
-    onSuccess: () =>
-      queryClient.setQueryData<Advisor>(['advisor'], (old) =>
-        old ? { ...old, messages: [] } : old,
-      ),
   })
 
   // Erro no GET não derruba o Início: o card some.
@@ -39,20 +30,19 @@ export function AdvisorCard({ today }: { today: IsoDate }) {
     <Card className="from-ai-from to-ai-to border-0 bg-gradient-to-br text-white [--muted-foreground:rgb(255_255_255/0.8)]">
       <CardHeader>
         <CardDescription>Consultor</CardDescription>
-        {data.messages.length > 0 && (
-          <CardAction>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="text-muted-foreground"
-              disabled={clear.isPending}
-              onClick={() => clear.mutate()}
-            >
-              <RotateCcw />
-              Nova conversa
-            </Button>
-          </CardAction>
-        )}
+        <CardAction>
+          <Button
+            asChild
+            variant="ghost"
+            size="sm"
+            className="text-muted-foreground"
+          >
+            <Link to="/consultor">
+              Abrir consultor
+              <ArrowRight aria-hidden />
+            </Link>
+          </Button>
+        </CardAction>
       </CardHeader>
       <CardContent className="flex flex-col gap-5">
         {data.summary ? (
@@ -78,10 +68,6 @@ export function AdvisorCard({ today }: { today: IsoDate }) {
         )}
 
         <AdvisorGoals goals={data.goals} />
-
-        <Separator />
-
-        <AdvisorChat data={data} />
       </CardContent>
     </Card>
   )
