@@ -4,6 +4,7 @@ export type NotificationKind =
   | 'SPENDABLE_NEGATIVE'
   | 'CATEGORY_WARNING'
   | 'CATEGORY_EXCEEDED'
+  | 'PURCHASE_AFFORDABLE'
 
 export interface AppNotification {
   id: string

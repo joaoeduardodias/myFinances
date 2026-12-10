@@ -45,6 +45,7 @@ beforeEach(() => {
   prismaMock.user.findUnique.mockResolvedValue({ spendableNegative: false })
   prismaMock.categoryLimit.findMany.mockResolvedValue([])
   prismaMock.notification.findMany.mockResolvedValue([])
+  prismaMock.purchaseSimulation.findMany.mockResolvedValue([])
   loadFinanceSnapshot.mockResolvedValue(snapshot(100000))
   loadAnalysisInput.mockResolvedValue({ today: TODAY, transactions: [spendTx(-70000)], overrides: new Map() })
 })
@@ -145,6 +146,59 @@ describe('checkAlerts', () => {
         data: { spendableNegative: false },
       })
       expect(prismaMock.notification.createManyAndReturn).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('compra simulada', () => {
+    const income = {
+      id: 'r1',
+      accountId: 'a1',
+      accountType: 'BANK',
+      direction: 'IN',
+      description: 'Salário',
+      descriptionKey: 'salario',
+      expectedAmountCents: 500000,
+      dayRule: 'DAY_OF_MONTH',
+      dayValue: 5,
+      nonBusinessDayPolicy: 'NEXT_BUSINESS_DAY',
+    }
+    const tv = { id: 'sim-1', description: 'TV', totalCents: 50_000 }
+
+    it('reads only the active alerts of the user', async () => {
+      await checkAlerts(USER, TODAY)
+      expect(prismaMock.purchaseSimulation.findMany).toHaveBeenCalledWith({
+        where: { userId: USER, alertActive: true },
+        select: { id: true, description: true, totalCents: true },
+      })
+    })
+
+    it('notifies and turns the alert off after firing', async () => {
+      loadFinanceSnapshot.mockResolvedValue({ ...snapshot(100000), recurrences: [income] })
+      prismaMock.purchaseSimulation.findMany.mockResolvedValue([tv])
+      prismaMock.notification.createManyAndReturn.mockResolvedValue([{ id: 'n1', title: 't', body: 'b' }])
+
+      await checkAlerts(USER, TODAY)
+
+      expect(prismaMock.notification.createManyAndReturn).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: [expect.objectContaining({ userId: USER, kind: 'PURCHASE_AFFORDABLE', dedupeKey: 'purchase:sim-1' })],
+          skipDuplicates: true,
+        }),
+      )
+      expect(prismaMock.purchaseSimulation.updateMany).toHaveBeenCalledWith({
+        where: { id: { in: ['sim-1'] }, userId: USER },
+        data: { alertActive: false, alertedAt: expect.any(Date) },
+      })
+    })
+
+    it('sends nothing on the next run once the alert is off', async () => {
+      loadFinanceSnapshot.mockResolvedValue({ ...snapshot(100000), recurrences: [income] })
+      prismaMock.purchaseSimulation.findMany.mockResolvedValue([])
+
+      await checkAlerts(USER, TODAY)
+
+      expect(prismaMock.notification.createManyAndReturn).not.toHaveBeenCalled()
+      expect(prismaMock.purchaseSimulation.updateMany).not.toHaveBeenCalled()
     })
   })
 })

@@ -1,4 +1,4 @@
-import { decideAlerts } from '@/lib/finance/alerts'
+import { decideAlerts, decidePurchaseAlerts } from '@/lib/finance/alerts'
 import { monthlyCategorySpend } from '@/lib/finance/category-limits'
 import { computeProjection } from '@/lib/finance/projection'
 import { prisma } from '@/lib/prisma'
@@ -13,12 +13,16 @@ import { loadFinanceSnapshot } from './load-finance-snapshot'
  * do usuário: quem chama já está nela ou precisa entrar.
  */
 export async function checkAlerts(userId: string, today: IsoDate): Promise<void> {
-  const [user, snapshot, limitRows] = await Promise.all([
+  const [user, snapshot, limitRows, purchaseAlerts] = await Promise.all([
     prisma.user.findUnique({ where: { id: userId }, select: { spendableNegative: true } }),
     loadFinanceSnapshot(userId, today),
     prisma.categoryLimit.findMany({
       where: { userId, status: 'ACTIVE' },
       select: { category: true, limitCents: true },
+    }),
+    prisma.purchaseSimulation.findMany({
+      where: { userId, alertActive: true },
+      select: { id: true, description: true, totalCents: true },
     }),
   ])
   if (!user) return
@@ -47,7 +51,8 @@ export async function checkAlerts(userId: string, today: IsoDate): Promise<void>
     existingKeys = new Set(existing.flatMap((n) => (n.dedupeKey ? [n.dedupeKey] : [])))
   }
 
-  const { notifications, negative } = decideAlerts({
+  const purchases = decidePurchaseAlerts(projection, purchaseAlerts)
+  const { notifications: limitNotifications, negative } = decideAlerts({
     today,
     projection,
     wasNegative: user.spendableNegative,
@@ -55,6 +60,7 @@ export async function checkAlerts(userId: string, today: IsoDate): Promise<void>
     spent,
     existingKeys,
   })
+  const notifications = [...limitNotifications, ...purchases.notifications]
 
   if (notifications.length > 0) {
     const created = await prisma.notification.createManyAndReturn({
@@ -64,6 +70,13 @@ export async function checkAlerts(userId: string, today: IsoDate): Promise<void>
     })
     // Sem esperar: o envio sai da rede e não pode segurar a fila do usuário.
     void sendPush(userId, created)
+  }
+  // Turned off after notifying: a purchase alert fires once.
+  if (purchases.firedIds.length > 0) {
+    await prisma.purchaseSimulation.updateMany({
+      where: { id: { in: purchases.firedIds }, userId },
+      data: { alertActive: false, alertedAt: new Date() },
+    })
   }
   if (negative !== user.spendableNegative) {
     await prisma.user.update({ where: { id: userId }, data: { spendableNegative: negative } })

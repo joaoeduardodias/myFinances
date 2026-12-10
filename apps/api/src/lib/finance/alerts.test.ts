@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { decideAlerts } from './alerts'
+import { decideAlerts, decidePurchaseAlerts } from './alerts'
 
 const nextIncome = { recurrenceId: 'r1', description: 'Salário', date: '2026-11-05', amountCents: 500000 }
 
@@ -105,5 +105,32 @@ describe('decideAlerts: categorias', () => {
 
   it('categoria sem limite não gera', () => {
     expect(run({ spent: new Map([['Mercado', 999999]]) }).notifications).toEqual([])
+  })
+})
+
+describe('decidePurchaseAlerts', () => {
+  const tv = { id: 'sim-1', description: 'TV', totalCents: 320_000 }
+
+  it('fires when spendable covers the cash price', () => {
+    const r = decidePurchaseAlerts({ availableCents: 320_000, noIncomeConfigured: false }, [tv])
+    expect(r.firedIds).toEqual(['sim-1'])
+    expect(r.notifications).toEqual([
+      {
+        kind: 'PURCHASE_AFFORDABLE',
+        dedupeKey: 'purchase:sim-1',
+        title: 'Já dá para comprar',
+        body: 'TV: R$ 3.200,00 cabe no "Quanto posso gastar".',
+      },
+    ])
+  })
+
+  it('does not fire below the price', () => {
+    const r = decidePurchaseAlerts({ availableCents: 319_999, noIncomeConfigured: false }, [tv])
+    expect(r).toEqual({ notifications: [], firedIds: [] })
+  })
+
+  it('does not fire without income configured', () => {
+    const r = decidePurchaseAlerts({ availableCents: 1_000_000, noIncomeConfigured: true }, [tv])
+    expect(r).toEqual({ notifications: [], firedIds: [] })
   })
 })

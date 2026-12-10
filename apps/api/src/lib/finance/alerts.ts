@@ -4,7 +4,7 @@ import { formatBrl } from './money'
 import type { Projection } from './projection'
 
 export type NewNotification = {
-  kind: 'SPENDABLE_NEGATIVE' | 'CATEGORY_WARNING' | 'CATEGORY_EXCEEDED'
+  kind: 'SPENDABLE_NEGATIVE' | 'CATEGORY_WARNING' | 'CATEGORY_EXCEEDED' | 'PURCHASE_AFFORDABLE'
   dedupeKey: string | null
   title: string
   body: string
@@ -79,4 +79,22 @@ export function decideAlerts(input: {
   }
 
   return { notifications, negative }
+}
+
+/** Without income configured the projection says nothing, so no purchase fits yet. */
+export function decidePurchaseAlerts(
+  projection: Pick<Projection, 'availableCents' | 'noIncomeConfigured'>,
+  simulations: { id: string; description: string; totalCents: number }[],
+): { notifications: NewNotification[]; firedIds: string[] } {
+  if (projection.noIncomeConfigured) return { notifications: [], firedIds: [] }
+  const fired = simulations.filter((s) => projection.availableCents >= s.totalCents)
+  return {
+    notifications: fired.map((s) => ({
+      kind: 'PURCHASE_AFFORDABLE',
+      dedupeKey: `purchase:${s.id}`,
+      title: 'Já dá para comprar',
+      body: `${s.description}: ${formatBrl(s.totalCents)} cabe no "Quanto posso gastar".`,
+    })),
+    firedIds: fired.map((s) => s.id),
+  }
 }
