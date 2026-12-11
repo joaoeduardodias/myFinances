@@ -27,11 +27,23 @@ export {
   formatDate,
   formatDateTimeToDate,
   formatDayLabel,
+  formatShortMonth,
   formatTimeAgo,
   greeting,
   HIDDEN_MONEY,
   maskMoneyText,
 } from './format'
+export type { PayoffComparison, PayoffScenario } from './holdings'
+export {
+  annualToMonthlyRate,
+  compareDebtPayoff,
+  debtsSummary,
+  formatRate,
+  HOLDINGS_QUERY_KEYS,
+  investmentsSummary,
+  presentValueCents,
+  simulatePayoff,
+} from './holdings'
 export { getApiErrorMessage } from './http/get-api-error-message'
 export { getErrorStatus } from './http/get-error-status'
 export type { ManualTransactionForm } from './manual-transaction'

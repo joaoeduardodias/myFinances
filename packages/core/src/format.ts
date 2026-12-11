@@ -25,6 +25,26 @@ export function formatBRL(
   return brl.format(cents / 100).replace(/\u00a0/g, ' ')
 }
 
+const SHORT_MONTHS = [
+  'jan',
+  'fev',
+  'mar',
+  'abr',
+  'mai',
+  'jun',
+  'jul',
+  'ago',
+  'set',
+  'out',
+  'nov',
+  'dez',
+]
+
+/** 'YYYY-MM' em 'mmm/YYYY' ("dez/2051"). */
+export function formatShortMonth(month: string): string {
+  return `${SHORT_MONTHS[Number(month.slice(5, 7)) - 1]}/${month.slice(0, 4)}`
+}
+
 /** 'YYYY-MM-DD' em 'DD/MM/YYYY', sem passar por Date: o fuso não desloca o dia. */
 export function formatDate(iso: IsoDate): string {
   const [year, month, day] = iso.slice(0, 10).split('-')

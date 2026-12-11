@@ -5,6 +5,7 @@ import {
   formatDate,
   formatDateTimeToDate,
   formatDayLabel,
+  formatShortMonth,
   formatTimeAgo,
   greeting,
   HIDDEN_MONEY,
@@ -132,5 +133,12 @@ describe('maskMoneyText', () => {
     expect(maskMoneyText('Gastou R$ 1.234,56', false)).toBe(
       'Gastou R$ 1.234,56',
     )
+  })
+})
+
+describe('formatShortMonth', () => {
+  it('turns YYYY-MM into a short month and year', () => {
+    expect(formatShortMonth('2051-12')).toBe('dez/2051')
+    expect(formatShortMonth('2027-03')).toBe('mar/2027')
   })
 })
