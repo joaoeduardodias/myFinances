@@ -7,6 +7,7 @@ import {
 } from '@myfinances/core/http/connections'
 import { themes } from '@myfinances/tokens'
 import { useQuery } from '@tanstack/react-query'
+import { router } from 'expo-router'
 import { Pressable, Text, View } from 'react-native'
 
 import { HideValuesToggle } from '@/components/hide-values'
@@ -23,16 +24,28 @@ function latestSync(connections: Connection[]): string | null {
 function ConnectionStatus({ connections }: { connections: Connection[] }) {
   if (connections.some((c) => c.lastError)) {
     return (
-      <Text className="font-label-strong text-sm text-attention">
-        Uma conexão precisa de atenção
-      </Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Uma conexão precisa de atenção"
+        onPress={() => router.push('/connections')}
+      >
+        <Text className="font-label-strong text-sm text-attention underline">
+          Uma conexão precisa de atenção
+        </Text>
+      </Pressable>
     )
   }
   if (connections.length === 0) {
     return (
-      <Text className="font-label text-sm text-muted-foreground">
-        Nenhuma conta conectada
-      </Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Nenhuma conta conectada"
+        onPress={() => router.push('/connections')}
+      >
+        <Text className="font-label text-sm text-muted-foreground underline">
+          Nenhuma conta conectada
+        </Text>
+      </Pressable>
     )
   }
   const synced = latestSync(connections)

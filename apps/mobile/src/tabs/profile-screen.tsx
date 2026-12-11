@@ -1,3 +1,4 @@
+import { router } from 'expo-router'
 import { Pressable, Text, View } from 'react-native'
 
 import { useAuth } from '@/auth/auth-provider'
@@ -54,6 +55,19 @@ export function ProfileScreen() {
           })}
         </View>
       </View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Conexões"
+        onPress={() => router.push('/connections')}
+        className="min-h-12 justify-center rounded-lg border border-border bg-card px-4"
+      >
+        <Text className="font-label-strong text-base text-foreground">
+          Conexões
+        </Text>
+        <Text className="font-label text-sm text-muted-foreground">
+          Bancos ligados pelo Meu Pluggy
+        </Text>
+      </Pressable>
       <SubmitButton label="Sair" onPress={() => void signOut()} />
     </View>
   )

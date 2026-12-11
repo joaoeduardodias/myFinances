@@ -46,6 +46,18 @@ describe('Profile tab', () => {
     expect(await AsyncStorage.getItem(THEME_STORAGE_KEY)).toBe('light')
   })
 
+  it('opens the connections screen', async () => {
+    withFetch(handle)
+    const { store } = createMemoryStore({ [REFRESH_TOKEN_KEY]: 'refresh-1' })
+    await renderTabsApp(store, '/profile')
+
+    await fireEvent.press(
+      await screen.findByRole('button', { name: 'Conexões' }),
+    )
+
+    expect(screen).toHavePathname('/connections')
+  })
+
   it('signs out and returns to login', async () => {
     const stub = withFetch(handle)
     const { store, values } = createMemoryStore({

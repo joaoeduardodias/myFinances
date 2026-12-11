@@ -13,3 +13,7 @@ cssInterop(Text, { className: 'style' })
 
 // `src/http/api.ts` fails early without the API URL, as the app does.
 process.env.EXPO_PUBLIC_API_URL = 'http://api.test'
+
+// Pluggy's widget runs in a native WebView that Jest cannot load. Screens that
+// open it mock it with their own callbacks; everywhere else it renders nothing.
+jest.mock('react-native-pluggy-connect', () => ({ PluggyConnect: () => null }))

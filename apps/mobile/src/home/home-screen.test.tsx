@@ -146,6 +146,7 @@ function connection(overrides: Record<string, unknown> = {}) {
     consentExpiresAt: null,
     lastSyncedAt: hoursAgo(3),
     lastError: null,
+    accounts: [],
     ...overrides,
   }
 }
@@ -311,6 +312,18 @@ describe('Home tab', () => {
       await screen.findByText('Uma conexão precisa de atenção'),
     ).toBeOnTheScreen()
     expect(screen.queryByText(/via Pluggy/)).not.toBeOnTheScreen()
+  })
+
+  it('the attention notice opens the connections screen', async () => {
+    await renderHome({ connections: [connection({ lastError: 'boom' })] })
+
+    await fireEvent.press(
+      await screen.findByRole('button', {
+        name: 'Uma conexão precisa de atenção',
+      }),
+    )
+
+    expect(screen).toHavePathname('/connections')
   })
 
   it('shows the notices for missing salary and card cycle', async () => {

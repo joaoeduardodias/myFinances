@@ -15,8 +15,9 @@ import {
 import { listAccounts } from '@myfinances/core/http/transactions'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Pressable, Text, View } from 'react-native'
+import { Text, View } from 'react-native'
 
+import { ActionButton } from '@/components/action-button'
 import { ChoiceChips } from '@/components/choice-chips'
 import { FormError } from '@/components/form-error'
 import { SubmitButton } from '@/components/submit-button'
@@ -32,29 +33,6 @@ const NO_ACCOUNT = 'none'
 
 function shortDate(iso: string): string {
   return `${iso.slice(8, 10)}/${iso.slice(5, 7)}`
-}
-
-function ActionButton({
-  label,
-  onPress,
-  disabled,
-}: {
-  label: string
-  onPress: () => void
-  disabled?: boolean
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      className="min-h-11 justify-center rounded-lg border border-border px-4 disabled:opacity-60"
-    >
-      <Text className="font-label-strong text-sm text-foreground">{label}</Text>
-    </Pressable>
-  )
 }
 
 export function SimulationCard({
