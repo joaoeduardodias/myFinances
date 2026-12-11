@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  CONNECTION_QUERY_KEYS,
   connectionStatusLabel,
   connectionsSummary,
   consentInfo,
@@ -163,5 +164,13 @@ describe('recentImportFilters', () => {
       page: 1,
       sort: { column: 'date', order: 'desc' },
     })
+  })
+})
+
+describe('CONNECTION_QUERY_KEYS', () => {
+  it('refreshes investments and debts, which come with each sync', () => {
+    expect(CONNECTION_QUERY_KEYS).toEqual(
+      expect.arrayContaining(['investments', 'debts']),
+    )
   })
 })

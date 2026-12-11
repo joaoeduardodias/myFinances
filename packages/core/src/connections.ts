@@ -10,6 +10,8 @@ export const CONNECTION_QUERY_KEYS = [
   'transactions',
   'cards',
   'dashboard',
+  'investments',
+  'debts',
 ] as const
 
 const REVOKED = 'REVOKED'
