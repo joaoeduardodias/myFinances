@@ -27,7 +27,12 @@ export async function createConnectToken(app: FastifyInstance) {
           security: [{ bearerAuth: [] }],
           body: z.object({ connectionId: z.uuid().optional() }).nullish(),
           response: {
-            200: z.object({ accessToken: z.string(), connectorId: z.number() }),
+            200: z.object({
+              accessToken: z.string(),
+              connectorId: z.number(),
+              /** Só ao renovar: o widget recebe em `updateItem`. */
+              itemId: z.string().optional(),
+            }),
           },
         },
       },
@@ -49,7 +54,11 @@ export async function createConnectToken(app: FastifyInstance) {
           throw new ConflictError('Esta conexão foi revogada. Conecte o banco de novo.')
         }
         const accessToken = await pluggy.createConnectToken(userId, connection.pluggyItemId)
-        return reply.send({ accessToken, connectorId: MEU_PLUGGY_CONNECTOR_ID })
+        return reply.send({
+          accessToken,
+          connectorId: MEU_PLUGGY_CONNECTOR_ID,
+          itemId: connection.pluggyItemId,
+        })
       },
     )
 }

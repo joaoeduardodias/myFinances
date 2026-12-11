@@ -36,6 +36,8 @@ export async function listConnections() {
 export interface ConnectToken {
   accessToken: string
   connectorId: number
+  /** Só ao renovar: vai para o `updateItem` do widget. */
+  itemId?: string
 }
 
 /** Com `connectionId`, o token abre o widget sobre a mesma conexão (renovar). */
@@ -48,10 +50,13 @@ export async function createConnectToken(connectionId?: string) {
 }
 
 export async function createConnection(itemId: string) {
-  await getApi().post('connections', {
-    json: { itemId },
-    timeout: PLUGGY_SYNC_TIMEOUT_MS,
-  })
+  const { connection } = await getApi()
+    .post('connections', {
+      json: { itemId },
+      timeout: PLUGGY_SYNC_TIMEOUT_MS,
+    })
+    .json<{ connection: Connection }>()
+  return connection
 }
 
 export async function syncConnection(id: string) {

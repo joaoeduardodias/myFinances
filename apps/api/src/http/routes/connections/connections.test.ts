@@ -113,6 +113,7 @@ describe('POST /connections/connect-token', () => {
     })
 
     expect(response.statusCode).toBe(200)
+    expect(response.json()).toEqual({ accessToken: 'tok', connectorId: 200, itemId })
     expect(prismaMock.connection.findFirst.mock.calls[0][0].where).toEqual({ id: connId, userId: userA })
     expect(createConnectTokenMock).toHaveBeenCalledWith(userA, itemId)
   })

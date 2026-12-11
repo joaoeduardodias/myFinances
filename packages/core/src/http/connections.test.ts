@@ -2,7 +2,11 @@ import type { KyInstance } from 'ky'
 import { describe, expect, it, vi } from 'vitest'
 
 import { configureApi } from './client'
-import { createConnectToken, revokeConnection } from './connections'
+import {
+  createConnection,
+  createConnectToken,
+  revokeConnection,
+} from './connections'
 
 const post = vi.fn()
 configureApi({ post } as unknown as KyInstance)
@@ -24,6 +28,12 @@ describe('connections http', () => {
     expect(post).toHaveBeenCalledWith('connections/connect-token', {
       json: { connectionId: 'c1' },
     })
+  })
+
+  it('createConnection returns the created connection', async () => {
+    const connection = { id: 'c1' }
+    post.mockReturnValue({ json: async () => ({ connection }) })
+    await expect(createConnection('item-1')).resolves.toEqual(connection)
   })
 
   it('revokeConnection posts to the revoke route', async () => {
