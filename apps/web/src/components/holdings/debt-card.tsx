@@ -1,45 +1,22 @@
 import {
-  annualToMonthlyRate,
+  annualRateText,
+  debtOriginText,
+  debtProgressText,
   formatBRL,
-  formatRate,
   formatShortMonth,
+  overdueText,
 } from '@myfinances/core'
 
 import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
 import type { Debt } from '@/http/holdings'
 
-/** "12,00% a.a. (0,95% a.m.)": o CET é ao ano; ao mês é como o João compara. */
-export function annualRateText(annualRate: number): string {
-  return `${formatRate(annualRate)} a.a. (${formatRate(annualToMonthlyRate(annualRate))} a.m.)`
-}
-
-function originText(debt: Debt): string | null {
-  const parts = [
-    debt.institution,
-    debt.contractedOn
-      ? `contratado em ${formatShortMonth(debt.contractedOn)}`
-      : null,
-  ].filter(Boolean)
-  return parts.length > 0 ? parts.join(' · ') : null
-}
-
-function progressText(debt: Debt): string | null {
-  if (debt.paidInstallments !== null && debt.totalInstallments !== null) {
-    return `${debt.paidInstallments} de ${debt.totalInstallments} parcelas`
-  }
-  if (debt.remainingInstallments !== null) {
-    return `Faltam ${debt.remainingInstallments} ${debt.remainingInstallments === 1 ? 'parcela' : 'parcelas'}`
-  }
-  return null
-}
-
 const label = 'text-muted-foreground text-xs'
 
 export function DebtCard({ debt }: { debt: Debt }) {
-  const origin = originText(debt)
-  const progress = progressText(debt)
-  const overdue = debt.overdueInstallments ?? 0
+  const origin = debtOriginText(debt)
+  const progress = debtProgressText(debt)
+  const overdue = overdueText(debt.overdueInstallments)
 
   return (
     <Card role="article" aria-label={debt.name} className="gap-3 px-5 py-4">
@@ -86,11 +63,7 @@ export function DebtCard({ debt }: { debt: Debt }) {
             ? 'Sem CET informado'
             : annualRateText(debt.annualRate)}
         </p>
-        {overdue > 0 && (
-          <p className="text-destructive font-medium">
-            {`${overdue} ${overdue === 1 ? 'parcela atrasada' : 'parcelas atrasadas'}`}
-          </p>
-        )}
+        {overdue && <p className="text-destructive font-medium">{overdue}</p>}
       </div>
     </Card>
   )

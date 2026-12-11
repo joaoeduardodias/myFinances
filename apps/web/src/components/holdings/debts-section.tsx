@@ -1,4 +1,4 @@
-import { debtsSummary, formatBRL, formatRate } from '@myfinances/core'
+import { debtsSummary, formatBRL, summaryCostText } from '@myfinances/core'
 import { TrendingDown } from 'lucide-react'
 
 import { Card } from '@/components/ui/card'
@@ -35,11 +35,7 @@ export function DebtsSummary({ debts }: { debts: Debt[] }) {
         </div>
         <div className="bg-muted/40 flex flex-col gap-1 rounded-lg px-4 py-3">
           <p className={label}>Custo médio</p>
-          <p className="text-sm font-semibold">
-            {summary.annualRate === null || summary.monthlyRate === null
-              ? 'Sem CET informado'
-              : `${formatRate(summary.monthlyRate)} a.m. (${formatRate(summary.annualRate)} a.a.)`}
-          </p>
+          <p className="text-sm font-semibold">{summaryCostText(summary)}</p>
         </div>
       </div>
       <div className="text-muted-foreground flex flex-col gap-1 text-xs">

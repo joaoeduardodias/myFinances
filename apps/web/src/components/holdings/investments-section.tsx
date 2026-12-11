@@ -1,19 +1,16 @@
-import { formatBRL, formatDate, investmentsSummary } from '@myfinances/core'
+import {
+  formatBRL,
+  investmentDetailsText,
+  investmentOriginText,
+  investmentsSummary,
+} from '@myfinances/core'
 import { useQuery } from '@tanstack/react-query'
 import { PiggyBank } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
-import { type Investment, listInvestments } from '@/http/holdings'
-
-function investmentDetails(investment: Investment): string | null {
-  const parts = [
-    investment.rateLabel,
-    investment.dueDate ? `vence em ${formatDate(investment.dueDate)}` : null,
-  ].filter(Boolean)
-  return parts.length > 0 ? parts.join(' · ') : null
-}
+import { listInvestments } from '@/http/holdings'
 
 export function InvestmentsSection() {
   const { data, isPending, isError, refetch } = useQuery({
@@ -52,10 +49,8 @@ export function InvestmentsSection() {
       {data && data.length > 0 && (
         <ul className="divide-y">
           {data.map((investment) => {
-            const origin = [investment.institution, investment.issuer]
-              .filter(Boolean)
-              .join(' · ')
-            const details = investmentDetails(investment)
+            const origin = investmentOriginText(investment)
+            const details = investmentDetailsText(investment)
             return (
               <li
                 key={investment.id}

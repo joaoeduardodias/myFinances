@@ -1,12 +1,15 @@
 import {
   annualToMonthlyRate,
   type DebtSimulation,
+  debtOptionLabel,
   formatBRL,
   formatRate,
   formatShortMonth,
+  monthsSavedText,
   type PayoffScenario,
   simulableDebts,
   simulateDebt,
+  simulationProblem,
   todayInSaoPaulo,
 } from '@myfinances/core'
 import { Calculator } from 'lucide-react'
@@ -17,17 +20,6 @@ import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import type { Debt } from '@/http/holdings'
-
-const MESSAGES: Partial<Record<DebtSimulation['kind'], string>> = {
-  'invalid-rate': 'Juros inválidos: use um número como 1,5.',
-  'missing-rate': 'Informe os juros ao mês: este empréstimo foi lançado à mão.',
-  'payment-below-interest':
-    'A parcela não cobre os juros do mês: com esses números o saldo não diminui.',
-}
-
-function debtOption(debt: Debt): string {
-  return debt.institution ? `${debt.name} (${debt.institution})` : debt.name
-}
 
 function Scenario({
   title,
@@ -52,23 +44,16 @@ function Result({
   simulation: DebtSimulation
   extra: string
 }) {
-  if (simulation.kind === 'invalid-extra') {
-    return extra.trim() === '' ? (
-      <p className="text-muted-foreground text-sm">
-        Digite quanto pagaria a mais por mês para comparar.
-      </p>
-    ) : (
-      <p className="text-destructive text-sm">
-        Valor inválido: use um valor como 300,00.
-      </p>
-    )
-  }
   if (simulation.kind !== 'ok') {
+    const problem = simulationProblem(simulation, extra)
     return (
-      <p className="text-destructive text-sm">{MESSAGES[simulation.kind]}</p>
+      <p
+        className={`text-sm ${problem.tone === 'error' ? 'text-destructive' : 'text-muted-foreground'}`}
+      >
+        {problem.text}
+      </p>
     )
   }
-  const months = simulation.monthsSaved
   return (
     <div className="flex flex-col gap-3">
       <div className="grid gap-3 sm:grid-cols-2">
@@ -76,7 +61,7 @@ function Result({
         <Scenario title="Com o extra" scenario={simulation.faster} />
       </div>
       <p className="text-sm font-medium">
-        {`Você paga ${formatBRL(simulation.savedInterestCents)} a menos de juros e termina ${months} ${months === 1 ? 'mês' : 'meses'} antes.`}
+        {`Você paga ${formatBRL(simulation.savedInterestCents)} a menos de juros e termina ${monthsSavedText(simulation.monthsSaved)} antes.`}
       </p>
     </div>
   )
@@ -124,7 +109,7 @@ export function PayoffSimulator({ debts }: { debts: Debt[] }) {
               >
                 {options.map((option) => (
                   <option key={option.id} value={option.id}>
-                    {debtOption(option)}
+                    {debtOptionLabel(option)}
                   </option>
                 ))}
               </NativeSelect>

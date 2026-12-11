@@ -51,6 +51,18 @@ export {
   simulateDebt,
   simulatePayoff,
 } from './holdings'
+export {
+  annualRateText,
+  debtOptionLabel,
+  debtOriginText,
+  debtProgressText,
+  investmentDetailsText,
+  investmentOriginText,
+  monthsSavedText,
+  overdueText,
+  simulationProblem,
+  summaryCostText,
+} from './holdings-presentation'
 export { getApiErrorMessage } from './http/get-api-error-message'
 export { getErrorStatus } from './http/get-error-status'
 export type { ManualTransactionForm } from './manual-transaction'
