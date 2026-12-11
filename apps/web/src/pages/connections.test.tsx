@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { HTTPError } from 'ky'
+import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
@@ -10,8 +11,11 @@ import {
   createConnectToken,
   deleteConnection,
   listConnections,
+  revokeConnection,
   syncConnection,
 } from '@/http/connections'
+import { syncAll } from '@/http/dashboard'
+import { listTransactions, type TransactionsPage } from '@/http/transactions'
 
 import { Connections } from './connections'
 
@@ -21,14 +25,18 @@ vi.mock('@/http/connections', () => ({
   createConnectToken: vi.fn(),
   syncConnection: vi.fn(),
   deleteConnection: vi.fn(),
+  revokeConnection: vi.fn(),
 }))
+vi.mock('@/http/dashboard', () => ({ syncAll: vi.fn() }))
+vi.mock('@/http/transactions', () => ({ listTransactions: vi.fn() }))
 vi.mock('react-pluggy-connect', () => ({
   PluggyConnect: (props: {
     connectorIds: number[]
+    updateItem?: string
     onSuccess: (data: { item: { id: string } }) => void
     onClose: () => void
   }) => (
-    <div data-testid="pluggy-connect">
+    <div data-testid="pluggy-connect" data-update-item={props.updateItem}>
       {props.connectorIds.join(',')}
       <button
         type="button"
@@ -61,6 +69,50 @@ const conn: Connection = {
   consentExpiresAt: '2099-01-10T12:00:00.000Z',
   lastSyncedAt: '2026-10-21T12:00:00.000Z',
   lastError: null,
+  accounts: [
+    {
+      id: 'a1',
+      name: 'Conta Corrente Nubank',
+      type: 'BANK',
+      balanceCents: 150_050,
+      creditLimitCents: null,
+    },
+    {
+      id: 'a2',
+      name: 'Cartão Crédito Nubank',
+      type: 'CREDIT',
+      balanceCents: 32_000,
+      creditLimitCents: 500_000,
+    },
+  ],
+}
+
+const importedPage: TransactionsPage = {
+  transactions: [
+    {
+      id: 't1',
+      accountId: 'a1',
+      date: '2026-12-10',
+      description: 'MERCADO BOM PRECO',
+      amountCents: -24_850,
+      category: 'Mercado',
+      isTransfer: false,
+      source: 'PLUGGY',
+      account: { name: 'Conta Corrente Nubank', type: 'BANK' },
+      transferAccount: null,
+      necessity: null,
+      recurrenceId: null,
+      installmentNumber: null,
+      totalInstallments: null,
+      descriptionLocked: false,
+      categoryLocked: false,
+    },
+  ],
+  page: 1,
+  totalPages: 1,
+  total: 42,
+  totals: { incomeCents: 0, expenseCents: 24_850, netCents: -24_850 },
+  days: [],
 }
 
 function renderPage(connections: Connection[] = [conn]) {
@@ -70,7 +122,9 @@ function renderPage(connections: Connection[] = [conn]) {
   })
   return render(
     <QueryClientProvider client={client}>
-      <Connections />
+      <MemoryRouter>
+        <Connections />
+      </MemoryRouter>
     </QueryClientProvider>,
   )
 }
@@ -78,9 +132,12 @@ function renderPage(connections: Connection[] = [conn]) {
 describe('Connections', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.mocked(createConnection).mockResolvedValue(undefined)
+    vi.mocked(createConnection).mockResolvedValue(conn)
     vi.mocked(syncConnection).mockResolvedValue(undefined)
     vi.mocked(deleteConnection).mockResolvedValue(undefined)
+    vi.mocked(revokeConnection).mockResolvedValue(undefined)
+    vi.mocked(syncAll).mockResolvedValue({ synced: 1 })
+    vi.mocked(listTransactions).mockResolvedValue(importedPage)
   })
 
   it('shows the fixed instructions and warning', async () => {
@@ -107,21 +164,19 @@ describe('Connections', () => {
 
   it('shows the consent date in São Paulo', async () => {
     renderPage([{ ...conn, consentExpiresAt: '2099-01-10T02:00:00.000Z' }])
-    expect(
-      await screen.findByText('Autorização vence em 09/01/2099'),
-    ).toBeInTheDocument()
+    expect(await screen.findByText(/\(09\/01\/2099\)$/)).toBeInTheDocument()
   })
 
   it('warns when consent expires in less than 30 days', async () => {
     const soon = new Date(Date.now() + 5 * 86_400_000).toISOString()
     renderPage([{ ...conn, consentExpiresAt: soon }])
-    const text = await screen.findByText(/Autorização vence em/)
+    const text = await screen.findByText(/^Vence em 5 dias/)
     expect(text).toHaveClass('text-destructive')
   })
 
   it('does not warn when consent is far away', async () => {
     renderPage()
-    const text = await screen.findByText(/Autorização vence em 10\/01\/2099/)
+    const text = await screen.findByText(/\(10\/01\/2099\)$/)
     expect(text).not.toHaveClass('text-destructive')
   })
 
@@ -237,7 +292,9 @@ describe('Connections', () => {
     client.setQueryData(['cards'], { cards: [] })
     render(
       <QueryClientProvider client={client}>
-        <Connections />
+        <MemoryRouter>
+          <Connections />
+        </MemoryRouter>
       </QueryClientProvider>,
     )
     await user.click(
@@ -252,7 +309,7 @@ describe('Connections', () => {
     const user = userEvent.setup()
     renderPage()
     await user.click(
-      await screen.findByRole('button', { name: 'Remover Nubank' }),
+      await screen.findByRole('button', { name: 'Excluir dados de Nubank' }),
     )
     expect(deleteConnection).not.toHaveBeenCalled()
     const dialog = await screen.findByRole('alertdialog')
@@ -260,9 +317,193 @@ describe('Connections', () => {
     expect(dialog).toHaveTextContent(
       'Isto apaga as contas deste banco, todas as transações delas, as faturas do cartão e as recorrentes dessas contas. Esta ação não pode ser desfeita.',
     )
-    await user.click(
-      screen.getByRole('button', { name: 'Remover e apagar dados' }),
-    )
+    expect(dialog).toHaveTextContent('O acesso na Pluggy também é revogado.')
+    await user.click(screen.getByRole('button', { name: 'Excluir dados' }))
     await waitFor(() => expect(deleteConnection).toHaveBeenCalledWith('c1'))
+  })
+
+  it('shows the accounts of each connection with balances', async () => {
+    renderPage()
+    expect(await screen.findByText('Conta Corrente Nubank')).toBeInTheDocument()
+    expect(screen.getByText('Cartão Crédito Nubank')).toBeInTheDocument()
+    const list = screen.getByRole('list', { name: 'Contas de Nubank' })
+    expect(list).toHaveTextContent('R$ 1.500,50')
+    expect(list).toHaveTextContent('Fatura R$ 320,00 · limite R$ 5.000,00')
+  })
+
+  it('sums the connections in the summary and syncs them all', async () => {
+    const user = userEvent.setup()
+    renderPage([
+      conn,
+      { ...conn, id: 'c2', connectorName: 'Caixa', accounts: [] },
+    ])
+    const summary = await screen.findByRole('region', { name: 'Resumo' })
+    expect(summary).toHaveTextContent('2 instituições')
+    expect(summary).toHaveTextContent('R$ 1.500,50')
+    expect(summary).toHaveTextContent('R$ 320,00')
+    await user.click(screen.getByRole('button', { name: 'Sincronizar tudo' }))
+    await waitFor(() => expect(syncAll).toHaveBeenCalledWith(true))
+  })
+
+  it('renews the consent on the same item and syncs afterwards', async () => {
+    vi.mocked(createConnectToken).mockResolvedValue({
+      accessToken: 'tok',
+      connectorId: 200,
+      itemId: 'item-1',
+    })
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'Renovar autorização de Nubank',
+      }),
+    )
+    expect(createConnectToken).toHaveBeenCalledWith('c1')
+    const widget = await screen.findByTestId('pluggy-connect')
+    expect(widget).toHaveAttribute('data-update-item', 'item-1')
+    await user.click(screen.getByRole('button', { name: 'widget ok' }))
+    await waitFor(() => expect(syncConnection).toHaveBeenCalledWith('c1'))
+    expect(createConnection).not.toHaveBeenCalled()
+    expect(
+      await screen.findByRole('dialog', { name: 'Autorização renovada' }),
+    ).toBeInTheDocument()
+  })
+
+  it('closing the renew widget calls nothing', async () => {
+    vi.mocked(createConnectToken).mockResolvedValue({
+      accessToken: 'tok',
+      connectorId: 200,
+      itemId: 'item-1',
+    })
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(
+      await screen.findByRole('button', {
+        name: 'Renovar autorização de Nubank',
+      }),
+    )
+    await user.click(
+      await screen.findByRole('button', { name: 'widget fechar' }),
+    )
+    expect(syncConnection).not.toHaveBeenCalled()
+    expect(createConnection).not.toHaveBeenCalled()
+  })
+
+  it('revokes after confirming that the history stays', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(
+      await screen.findByRole('button', { name: 'Revogar acesso de Nubank' }),
+    )
+    const dialog = await screen.findByRole('alertdialog')
+    expect(dialog).toHaveTextContent(
+      'O app deixa de receber dados deste banco. O que já foi importado continua no app.',
+    )
+    expect(revokeConnection).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Revogar acesso' }))
+    await waitFor(() => expect(revokeConnection).toHaveBeenCalledWith('c1'))
+  })
+
+  it('shows the API message when revoking fails', async () => {
+    const { toast } = await import('sonner')
+    vi.mocked(revokeConnection).mockRejectedValue(
+      httpError(502, 'Falha ao falar com a Pluggy. Tente de novo mais tarde.'),
+    )
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(
+      await screen.findByRole('button', { name: 'Revogar acesso de Nubank' }),
+    )
+    await user.click(
+      await screen.findByRole('button', { name: 'Revogar acesso' }),
+    )
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        'Falha ao falar com a Pluggy. Tente de novo mais tarde.',
+      ),
+    )
+  })
+
+  it('a revoked connection keeps its data and only offers to delete it', async () => {
+    renderPage([{ ...conn, status: 'REVOKED' }])
+    expect(await screen.findByText('Acesso revogado')).toBeInTheDocument()
+    expect(
+      screen.getByText('Os dados importados continuam no app.'),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Conta Corrente Nubank')).toBeInTheDocument()
+    for (const name of [
+      'Sincronizar Nubank',
+      'Renovar autorização de Nubank',
+      'Revogar acesso de Nubank',
+    ]) {
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
+    }
+    expect(
+      screen.getByRole('button', { name: 'Excluir dados de Nubank' }),
+    ).toBeInTheDocument()
+  })
+
+  it('after adding shows what was imported', async () => {
+    vi.mocked(createConnectToken).mockResolvedValue({
+      accessToken: 'tok',
+      connectorId: 200,
+    })
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(
+      await screen.findByRole('button', { name: 'Conectar com Meu Pluggy' }),
+    )
+    await user.click(await screen.findByRole('button', { name: 'widget ok' }))
+
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Conexão concluída',
+    })
+    expect(dialog).toHaveTextContent('Conta Corrente Nubank')
+    expect(dialog).toHaveTextContent('R$ 1.500,50')
+    expect(
+      await screen.findByText('42 transações importadas'),
+    ).toBeInTheDocument()
+    expect(dialog).toHaveTextContent('MERCADO BOM PRECO')
+    expect(vi.mocked(listTransactions).mock.calls[0][0].accountIds).toEqual([
+      'a1',
+      'a2',
+    ])
+    expect(
+      screen.getByRole('link', { name: 'Ver no Extrato' }),
+    ).toHaveAttribute('href', expect.stringContaining('accountId=a1'))
+  })
+
+  it('the sync-complete panel explains when no account came yet', async () => {
+    vi.mocked(createConnection).mockResolvedValue({
+      ...conn,
+      id: 'c9',
+      connectorName: 'Caixa',
+      accounts: [],
+    })
+    const user = userEvent.setup()
+    renderPage()
+    await user.type(await screen.findByLabelText('itemId'), UUID)
+    await user.click(screen.getByRole('button', { name: 'Adicionar' }))
+    expect(
+      await screen.findByText(
+        'Nenhuma conta chegou ainda. A Pluggy pode levar alguns minutos; depois use Sincronizar.',
+      ),
+    ).toBeInTheDocument()
+    expect(listTransactions).not.toHaveBeenCalled()
+  })
+
+  it('explains what the connection can and cannot do', async () => {
+    renderPage()
+    await screen.findByText('Nubank')
+    expect(
+      screen.getByText(
+        'Só leitura: o app nunca move dinheiro nem faz pagamentos.',
+      ),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'A senha do banco fica com a Pluggy e o banco; o app nunca a vê.',
+      ),
+    ).toBeInTheDocument()
   })
 })

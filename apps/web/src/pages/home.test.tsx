@@ -141,6 +141,7 @@ function connection(overrides: Partial<Connection> = {}): Connection {
     consentExpiresAt: null,
     lastSyncedAt: hoursAgo(3),
     lastError: null,
+    accounts: [],
     ...overrides,
   }
 }
