@@ -6,6 +6,16 @@ export {
   purchaseWaitText,
   sameGoal,
 } from './advisor-presentation'
+export type { ConsentTone } from './connections'
+export {
+  CONNECTION_QUERY_KEYS,
+  connectionStatusLabel,
+  connectionsSummary,
+  consentInfo,
+  isConnectionProblem,
+  isRevoked,
+  recentImportFilters,
+} from './connections'
 export {
   cardLimitShare,
   flowMonthResultCents,
