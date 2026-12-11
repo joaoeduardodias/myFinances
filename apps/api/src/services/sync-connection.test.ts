@@ -89,6 +89,7 @@ function makeClient(over: Partial<PluggyClient> = {}): PluggyClient {
     listBills: vi.fn(async () => []),
     registerWebhook: vi.fn(async () => undefined),
     createConnectToken: vi.fn(async () => 'connect-token'),
+    deleteItem: vi.fn(async () => undefined),
     ...over,
   }
 }
@@ -176,6 +177,16 @@ beforeEach(() => {
 })
 
 describe('syncConnection', () => {
+  it('does nothing for a revoked connection', async () => {
+    prismaMock.connection.findUnique.mockResolvedValue({ ...connection, status: 'REVOKED' })
+    const client = makeClient()
+
+    await syncConnection('conn-1', { client, today: TODAY })
+
+    expect(client.getItem).not.toHaveBeenCalled()
+    expect(prismaMock.connection.update).not.toHaveBeenCalled()
+  })
+
   it('atualiza o item e grava lastSyncedAt e lastError nulo no fim', async () => {
     await syncConnection('conn-1', { client: makeClient(), today: TODAY })
 

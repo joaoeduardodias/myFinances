@@ -161,6 +161,35 @@ describe('createPluggyClient', () => {
     expect(JSON.parse(String(init!.body))).toEqual({ options: { clientUserId: 'user-1' } })
   })
 
+  it('createConnectToken with an itemId asks for an update token', async () => {
+    const { client, fetch } = setup(() => ({ body: { accessToken: 'connect-2' } }))
+    await expect(client.createConnectToken('user-1', 'item-1')).resolves.toBe('connect-2')
+    const [, init] = fetch.mock.calls.at(-1)!
+    expect(JSON.parse(String(init!.body))).toEqual({
+      itemId: 'item-1',
+      options: { clientUserId: 'user-1' },
+    })
+  })
+
+  it('deleteItem sends DELETE /items/:id with the API key', async () => {
+    const { client, fetch } = setup(() => ({ body: {} }))
+    await client.deleteItem('item-1')
+    const [input, init] = fetch.mock.calls.at(-1)!
+    expect(new URL(String(input)).pathname).toBe('/items/item-1')
+    expect(init!.method).toBe('DELETE')
+    expect((init!.headers as Record<string, string>)['X-API-KEY']).toBe('key-1')
+  })
+
+  it('deleteItem 404 throws PluggyNotFoundError', async () => {
+    const { client } = setup(() => ({ status: 404, body: { message: 'not found' } }))
+    await expect(client.deleteItem('item-x')).rejects.toBeInstanceOf(PluggyNotFoundError)
+  })
+
+  it('deleteItem 500 throws with the status', async () => {
+    const { client } = setup(() => ({ status: 500, body: { message: 'boom' } }))
+    await expect(client.deleteItem('item-1')).rejects.toThrow(/500.*boom/)
+  })
+
   it('404 em getItem vira PluggyNotFoundError', async () => {
     const { client } = setup(() => ({ status: 404, body: { message: 'not found' } }))
 

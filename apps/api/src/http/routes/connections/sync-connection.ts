@@ -3,21 +3,13 @@ import type { ZodTypeProvider } from 'fastify-type-provider-zod'
 import { z } from 'zod'
 
 import { auth } from '@/http/middlewares/auth'
-import { PluggyError } from '@/lib/pluggy/client'
-import { friendlyConnectionError, PLUGGY_GENERIC_ERROR_MESSAGE } from '@/lib/pluggy/connection-error'
 import { prisma } from '@/lib/prisma'
+import { REVOKED_STATUS } from '@/services/revoke-connection'
 import { syncConnection } from '@/services/sync-connection'
 
-import { BadGatewayError } from '../_errors/bad-gateway-error'
+import { ConflictError } from '../_errors/conflict-error'
 import { NotFoundError } from '../_errors/not-found-error'
-
-/** Resposta da Pluggy com erro, ou a Pluggy nem respondeu (rede). */
-function isPluggyFailure(error: unknown): error is Error {
-  return (
-    error instanceof PluggyError ||
-    (error instanceof TypeError && error.message === 'fetch failed')
-  )
-}
+import { asPluggyHttpError } from './pluggy-failure'
 
 export async function syncConnectionRoute(app: FastifyInstance) {
   app
@@ -40,21 +32,17 @@ export async function syncConnectionRoute(app: FastifyInstance) {
         const { id } = request.params
 
         const connection = await prisma.connection.findFirst({
-          select: { id: true },
+          select: { id: true, status: true },
           where: { id, userId },
         })
         if (!connection) throw new NotFoundError('Conexão não encontrada.')
-
-        try {
-          await syncConnection(id)
-        } catch (error) {
-          if (isPluggyFailure(error)) {
-            throw new BadGatewayError(
-              friendlyConnectionError(error.message) ?? PLUGGY_GENERIC_ERROR_MESSAGE,
-            )
-          }
-          throw error
+        if (connection.status === REVOKED_STATUS) {
+          throw new ConflictError('Esta conexão foi revogada.')
         }
+
+        await syncConnection(id).catch((error) => {
+          throw asPluggyHttpError(error)
+        })
         return reply.status(204).send(null)
       },
     )

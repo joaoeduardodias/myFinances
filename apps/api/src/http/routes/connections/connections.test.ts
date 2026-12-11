@@ -12,12 +12,13 @@ const prismaMock = makePrismaMock()
 const getItem = vi.fn()
 const createConnectTokenMock = vi.fn()
 const syncConnectionMock = vi.fn()
+const deleteItemMock = vi.fn()
 const ensureWalletAccountMock = vi.fn()
 
 vi.mock('@/lib/prisma', () => ({ prisma: prismaMock }))
 vi.mock('@/lib/pluggy/client', async (importActual) => ({
   ...(await importActual<typeof import('@/lib/pluggy/client')>()),
-  pluggy: { getItem, createConnectToken: createConnectTokenMock },
+  pluggy: { getItem, createConnectToken: createConnectTokenMock, deleteItem: deleteItemMock },
 }))
 vi.mock('@/services/sync-connection', () => ({
   syncConnection: syncConnectionMock,
@@ -35,6 +36,7 @@ const { createConnectToken } = await import('./create-connect-token')
 const { createConnection } = await import('./create-connection')
 const { getConnections } = await import('./get-connections')
 const { deleteConnection } = await import('./delete-connection')
+const { revokeConnectionRoute } = await import('./revoke-connection')
 const { syncConnectionRoute } = await import('./sync-connection')
 const { syncAll } = await import('./sync-all')
 const { getAccounts } = await import('../accounts/get-accounts')
@@ -61,6 +63,7 @@ async function call(
 beforeEach(() => {
   vi.clearAllMocks()
   syncConnectionMock.mockResolvedValue(undefined)
+  deleteItemMock.mockResolvedValue(undefined)
 })
 
 describe('autenticação', () => {
@@ -70,6 +73,7 @@ describe('autenticação', () => {
       [createConnection, 'POST', '/connections'],
       [getConnections, 'GET', '/connections'],
       [deleteConnection, 'DELETE', `/connections/${connId}`],
+      [revokeConnectionRoute, 'POST', `/connections/${connId}/revoke`],
       [syncConnectionRoute, 'POST', `/connections/${connId}/sync`],
       [syncAll, 'POST', '/sync'],
       [getAccounts, 'GET', '/accounts'],
@@ -256,6 +260,39 @@ describe('DELETE /connections/:id', () => {
     )
   })
 
+  it('revokes the Pluggy item before deleting', async () => {
+    prismaMock.connection.findFirst.mockResolvedValue({ id: connId, pluggyItemId: itemId, status: 'UPDATED' })
+
+    const response = await call(deleteConnection, { method: 'DELETE', url: `/connections/${connId}` })
+
+    expect(response.statusCode).toBe(204)
+    expect(deleteItemMock).toHaveBeenCalledWith(itemId)
+    expect(deleteItemMock.mock.invocationCallOrder[0]).toBeLessThan(
+      removeTransactionsMock.mock.invocationCallOrder[0],
+    )
+  })
+
+  it('returns 502 and deletes nothing when Pluggy fails', async () => {
+    prismaMock.connection.findFirst.mockResolvedValue({ id: connId, pluggyItemId: itemId, status: 'UPDATED' })
+    deleteItemMock.mockRejectedValue(new TypeError('fetch failed'))
+
+    const response = await call(deleteConnection, { method: 'DELETE', url: `/connections/${connId}` })
+
+    expect(response.statusCode).toBe(502)
+    expect(removeTransactionsMock).not.toHaveBeenCalled()
+    expect(prismaMock.connection.delete).not.toHaveBeenCalled()
+  })
+
+  it('deletes a revoked connection without calling Pluggy', async () => {
+    prismaMock.connection.findFirst.mockResolvedValue({ id: connId, pluggyItemId: itemId, status: 'REVOKED' })
+
+    const response = await call(deleteConnection, { method: 'DELETE', url: `/connections/${connId}` })
+
+    expect(response.statusCode).toBe(204)
+    expect(deleteItemMock).not.toHaveBeenCalled()
+    expect(prismaMock.connection.delete).toHaveBeenCalledWith({ where: { id: connId } })
+  })
+
   it('responde 404 para conexão de outro usuário', async () => {
     prismaMock.connection.findFirst.mockResolvedValue(null)
     const response = await call(deleteConnection, {
@@ -272,7 +309,81 @@ describe('DELETE /connections/:id', () => {
   })
 })
 
+describe('POST /connections/:id/revoke', () => {
+  const active = { id: connId, pluggyItemId: itemId, status: 'UPDATED' }
+  const revoke = (user = userA) =>
+    call(revokeConnectionRoute, { method: 'POST', url: `/connections/${connId}/revoke`, user })
+
+  it('deletes the Pluggy item, marks the connection revoked and keeps its data', async () => {
+    prismaMock.connection.findFirst.mockResolvedValue(active)
+
+    const response = await revoke()
+
+    expect(response.statusCode).toBe(204)
+    expect(prismaMock.connection.findFirst.mock.calls[0][0].where).toEqual({ id: connId, userId: userA })
+    expect(deleteItemMock).toHaveBeenCalledWith(itemId)
+    expect(prismaMock.connection.update).toHaveBeenCalledWith({
+      where: { id: connId },
+      data: { status: 'REVOKED', lastError: null },
+    })
+    expect(removeTransactionsMock).not.toHaveBeenCalled()
+    expect(prismaMock.connection.delete).not.toHaveBeenCalled()
+  })
+
+  it('treats a Pluggy 404 as already revoked', async () => {
+    prismaMock.connection.findFirst.mockResolvedValue(active)
+    deleteItemMock.mockRejectedValue(new PluggyNotFoundError('/items/x'))
+
+    const response = await revoke()
+
+    expect(response.statusCode).toBe(204)
+    expect(prismaMock.connection.update).toHaveBeenCalled()
+  })
+
+  it('returns 502 and changes nothing when Pluggy fails', async () => {
+    prismaMock.connection.findFirst.mockResolvedValue(active)
+    deleteItemMock.mockRejectedValue(new PluggyError('Pluggy 500 em /items/x: boom', 500))
+
+    const response = await revoke()
+
+    expect(response.statusCode).toBe(502)
+    expect(response.json().message).toBe('Falha ao falar com a Pluggy. Tente de novo mais tarde.')
+    expect(prismaMock.connection.update).not.toHaveBeenCalled()
+  })
+
+  it('does not call Pluggy again for a revoked connection', async () => {
+    prismaMock.connection.findFirst.mockResolvedValue({ ...active, status: 'REVOKED' })
+
+    const response = await revoke()
+
+    expect(response.statusCode).toBe(204)
+    expect(deleteItemMock).not.toHaveBeenCalled()
+  })
+
+  it("returns 404 for another user's connection", async () => {
+    prismaMock.connection.findFirst.mockResolvedValue(null)
+
+    const response = await revoke(userB)
+
+    expect(response.statusCode).toBe(404)
+    expect(deleteItemMock).not.toHaveBeenCalled()
+  })
+})
+
 describe('POST /connections/:id/sync', () => {
+  it('refuses a revoked connection with 409', async () => {
+    prismaMock.connection.findFirst.mockResolvedValue({ id: connId, status: 'REVOKED' })
+
+    const response = await call(syncConnectionRoute, {
+      method: 'POST',
+      url: `/connections/${connId}/sync`,
+    })
+
+    expect(response.statusCode).toBe(409)
+    expect(response.json().message).toBe('Esta conexão foi revogada.')
+    expect(syncConnectionMock).not.toHaveBeenCalled()
+  })
+
   it('sincroniza e responde 204', async () => {
     prismaMock.connection.findFirst.mockResolvedValue({ id: connId })
     const response = await call(syncConnectionRoute, {
@@ -341,7 +452,16 @@ describe('POST /sync', () => {
   it('com force=true sincroniza todas', async () => {
     prismaMock.connection.findMany.mockResolvedValue([{ id: 'c1' }])
     await call(syncAll, { method: 'POST', url: '/sync?force=true' })
-    expect(prismaMock.connection.findMany.mock.calls[0][0].where).toEqual({ userId: userA })
+    expect(prismaMock.connection.findMany.mock.calls[0][0].where).toEqual({
+      userId: userA,
+      status: { not: 'REVOKED' },
+    })
+  })
+
+  it('skips revoked connections', async () => {
+    prismaMock.connection.findMany.mockResolvedValue([])
+    await call(syncAll, { method: 'POST', url: '/sync' })
+    expect(prismaMock.connection.findMany.mock.calls[0][0].where.status).toEqual({ not: 'REVOKED' })
   })
 
   it('uma falha não impede as outras e não conta como sincronizada', async () => {

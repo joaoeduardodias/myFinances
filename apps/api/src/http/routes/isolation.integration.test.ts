@@ -15,6 +15,7 @@ import { getCards } from './cards/get-cards'
 import { updateCardCycle } from './cards/update-card-cycle'
 import { deleteConnection } from './connections/delete-connection'
 import { getConnections } from './connections/get-connections'
+import { revokeConnectionRoute } from './connections/revoke-connection'
 import { syncConnectionRoute } from './connections/sync-connection'
 import { getDashboard } from './dashboard/get-dashboard'
 import { getCategoryLimits } from './limits/get-category-limits'
@@ -63,6 +64,8 @@ vi.mock('@/lib/pluggy/client', () => ({
     listTransactions: vi.fn(),
     listBills: vi.fn(),
     registerWebhook: vi.fn(),
+    createConnectToken: vi.fn(),
+    deleteItem: vi.fn(),
   },
 }))
 
@@ -209,6 +212,7 @@ describe('isolamento entre usuários', () => {
     app = await buildTestApp(
       getConnections,
       deleteConnection,
+      revokeConnectionRoute,
       syncConnectionRoute,
       getAccounts,
       getTransactions,
@@ -440,6 +444,7 @@ describe('isolamento entre usuários', () => {
       ['POST', 'advisor/simulations/:id/comment', (i) => `/advisor/simulations/${i.simulationId}/comment`],
       ['PATCH', 'advisor/simulations/:id/alert', (i) => `/advisor/simulations/${i.simulationId}/alert`, { active: true }],
       ['POST', 'connections/:id/sync', (i) => `/connections/${i.connectionId}/sync`],
+      ['POST', 'connections/:id/revoke', (i) => `/connections/${i.connectionId}/revoke`],
       [
         'PATCH',
         'transactions/:id/category',
@@ -562,6 +567,7 @@ describe('isolamento entre usuários', () => {
         prisma.payslip.findUnique({ where: { id: payslipId } }),
       ])
       expect(connection).not.toBeNull()
+      expect(connection?.status).not.toBe('REVOKED')
       expect(card).toMatchObject({ closingDay: 20, dueDay: 28 })
       expect(tx).toMatchObject({ category: null, isTransfer: false, recurrenceId: null })
       expect(recurrence.status).toBe('SUGGESTED')

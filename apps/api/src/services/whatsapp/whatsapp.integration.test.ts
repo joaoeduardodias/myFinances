@@ -59,6 +59,7 @@ function fakePluggy(txs: PluggyTransaction[]): PluggyClient {
     listBills: vi.fn(async () => []),
     registerWebhook: vi.fn(async () => undefined),
     createConnectToken: vi.fn(async () => 'connect-token'),
+    deleteItem: vi.fn(async () => undefined),
   }
 }
 

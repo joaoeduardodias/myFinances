@@ -56,6 +56,7 @@ function fakeClient(accounts: PluggyAccount[], txs: Record<string, PluggyTransac
     listBills: vi.fn(async () => []),
     registerWebhook: vi.fn(async () => undefined),
     createConnectToken: vi.fn(async () => 'connect-token'),
+    deleteItem: vi.fn(async () => undefined),
   }
 }
 

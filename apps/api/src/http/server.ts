@@ -52,6 +52,7 @@ import { createConnectToken } from './routes/connections/create-connect-token'
 import { createConnection } from './routes/connections/create-connection'
 import { deleteConnection } from './routes/connections/delete-connection'
 import { getConnections } from './routes/connections/get-connections'
+import { revokeConnectionRoute } from './routes/connections/revoke-connection'
 import { syncAll } from './routes/connections/sync-all'
 import { syncConnectionRoute } from './routes/connections/sync-connection'
 import { getDashboard } from './routes/dashboard/get-dashboard'
@@ -181,6 +182,7 @@ app.register(createConnectToken)
 app.register(createConnection)
 app.register(getConnections)
 app.register(deleteConnection)
+app.register(revokeConnectionRoute)
 app.register(syncConnectionRoute)
 app.register(syncAll)
 app.register(getAccounts)

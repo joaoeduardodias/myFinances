@@ -81,6 +81,13 @@ describe('processamento', () => {
     expect(syncConnectionMock).toHaveBeenCalledWith(connId)
   })
 
+  it('item/updated ignores a revoked connection', async () => {
+    prismaMock.connection.findUnique.mockResolvedValue({ id: connId, status: 'REVOKED' })
+    const response = await post({ event: 'item/updated', itemId })
+    expect(response.statusCode).toBe(202)
+    expect(syncConnectionMock).not.toHaveBeenCalled()
+  })
+
   it('itemId desconhecido → 202 e nada chamado', async () => {
     prismaMock.connection.findUnique.mockResolvedValue(null)
     const response = await post({ event: 'transactions/created', itemId })

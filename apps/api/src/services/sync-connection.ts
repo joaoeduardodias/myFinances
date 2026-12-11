@@ -24,6 +24,7 @@ import { checkAlertsSafely } from './check-alerts'
 import { detectAndStoreRecurrences } from './detect-and-store-recurrences'
 import { linkSimilarTransactions } from './link-similar-transactions'
 import { removeTransactions } from './remove-transactions'
+import { REVOKED_STATUS } from './revoke-connection'
 import { syncPayrollLinks } from './sync-payroll-links'
 import { runExclusive } from './user-queue'
 import { ensureWalletAccount, recomputeWalletBalance } from './wallet'
@@ -64,6 +65,8 @@ export async function syncConnection(
 ): Promise<void> {
   const connection = await prisma.connection.findUnique({ where: { id: connectionId } })
   if (!connection) throw new Error(`Conexão ${connectionId} não encontrada`)
+  // O item já não existe na Pluggy; os dados importados ficam como estão.
+  if (connection.status === REVOKED_STATUS) return
   return runExclusive(connection.userId, () => runSync(connection, opts))
 }
 

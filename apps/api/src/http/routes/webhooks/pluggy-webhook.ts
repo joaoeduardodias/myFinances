@@ -8,6 +8,7 @@ import { pluggy } from '@/lib/pluggy/client'
 import { itemErrorText } from '@/lib/pluggy/connection-error'
 import { prisma } from '@/lib/prisma'
 import { removeTransactions } from '@/services/remove-transactions'
+import { REVOKED_STATUS } from '@/services/revoke-connection'
 import { syncConnection } from '@/services/sync-connection'
 
 import { UnauthorizedError } from '../_errors/unauthorized-error'
@@ -47,10 +48,12 @@ export async function processPluggyEvent(
       case 'transactions/updated': {
         if (!itemId) return
         const connection = await prisma.connection.findUnique({
-          select: { id: true },
+          select: { id: true, status: true },
           where: { pluggyItemId: itemId },
         })
-        if (connection) await syncConnection(connection.id)
+        if (connection && connection.status !== REVOKED_STATUS) {
+          await syncConnection(connection.id)
+        }
         return
       }
       case 'item/error': {

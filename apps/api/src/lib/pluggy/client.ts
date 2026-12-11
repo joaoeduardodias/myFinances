@@ -40,8 +40,13 @@ export type PluggyClient = {
   listBills(accountId: string): Promise<PluggyBill[]>
   /** Cadastra o webhook de todos os eventos; `headers` voltam em cada chamada. */
   registerWebhook(url: string, headers: Record<string, string>): Promise<void>
-  /** Token curto para o widget Pluggy Connect abrir no navegador. */
-  createConnectToken(clientUserId: string): Promise<string>
+  /**
+   * Token curto para o widget Pluggy Connect abrir no navegador. Com `itemId`,
+   * o widget atualiza esse item (renovar a autorização) em vez de criar outro.
+   */
+  createConnectToken(clientUserId: string, itemId?: string): Promise<string>
+  /** Apaga o item na Pluggy: o acesso ao banco acaba. 404 vira `PluggyNotFoundError`. */
+  deleteItem(itemId: string): Promise<void>
 }
 
 export function createPluggyClient(opts: {
@@ -146,11 +151,11 @@ export function createPluggyClient(opts: {
 
     listBills: (accountId) => getAllPages<PluggyBill>('/bills', { accountId }),
 
-    async createConnectToken(clientUserId) {
+    async createConnectToken(clientUserId, itemId) {
       const response = await doFetch(new URL('/connect_token', opts.baseUrl), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-API-KEY': await apiKey() },
-        body: JSON.stringify({ options: { clientUserId } }),
+        body: JSON.stringify({ ...(itemId ? { itemId } : {}), options: { clientUserId } }),
       })
       if (!response.ok) {
         throw new PluggyError(
@@ -160,6 +165,21 @@ export function createPluggyClient(opts: {
       }
       const { accessToken } = (await response.json()) as { accessToken: string }
       return accessToken
+    },
+
+    async deleteItem(itemId) {
+      const path = `/items/${encodeURIComponent(itemId)}`
+      const response = await doFetch(new URL(path, opts.baseUrl), {
+        method: 'DELETE',
+        headers: { 'X-API-KEY': await apiKey() },
+      })
+      if (response.status === 404) throw new PluggyNotFoundError(path)
+      if (!response.ok) {
+        throw new PluggyError(
+          `Pluggy ${response.status} em ${path}: ${await readError(response)}`,
+          response.status,
+        )
+      }
     },
 
     async registerWebhook(url, headers) {

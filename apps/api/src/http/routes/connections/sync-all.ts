@@ -4,6 +4,7 @@ import { z } from 'zod'
 
 import { auth } from '@/http/middlewares/auth'
 import { prisma } from '@/lib/prisma'
+import { REVOKED_STATUS } from '@/services/revoke-connection'
 import { syncConnection } from '@/services/sync-connection'
 
 /** Conexão sincronizada há mais que isso é refeita ao abrir o app. */
@@ -37,9 +38,10 @@ export async function syncAll(app: FastifyInstance) {
         const connections = await prisma.connection.findMany({
           select: { id: true },
           where: force
-            ? { userId }
+            ? { userId, status: { not: REVOKED_STATUS } }
             : {
                 userId,
+                status: { not: REVOKED_STATUS },
                 OR: [
                   { lastSyncedAt: null },
                   { lastSyncedAt: { lt: new Date(Date.now() - STALE_AFTER_MS) } },
