@@ -68,6 +68,19 @@ export function ProfileScreen() {
           Bancos ligados pelo Meu Pluggy
         </Text>
       </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Patrimônio e dívidas"
+        onPress={() => router.push('/holdings')}
+        className="min-h-12 justify-center rounded-lg border border-border bg-card px-4"
+      >
+        <Text className="font-label-strong text-base text-foreground">
+          Patrimônio e dívidas
+        </Text>
+        <Text className="font-label text-sm text-muted-foreground">
+          Investimentos, empréstimos e simulador de quitação
+        </Text>
+      </Pressable>
       <SubmitButton label="Sair" onPress={() => void signOut()} />
     </View>
   )

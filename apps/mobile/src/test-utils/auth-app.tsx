@@ -22,6 +22,7 @@ import HomeRoute from '../../app/(tabs)/index'
 import ProfileRoute from '../../app/(tabs)/profile'
 import StatementRoute from '../../app/(tabs)/statement'
 import ConnectionsRoute from '../../app/connections'
+import HoldingsRoute from '../../app/holdings'
 
 export const TEST_API_URL = 'http://api.test'
 
@@ -117,6 +118,7 @@ const tabRoutes = {
   '(tabs)/goals': GoalsRoute,
   '(tabs)/profile': ProfileRoute,
   connections: ConnectionsRoute,
+  holdings: HoldingsRoute,
 }
 
 type AppResult = Awaited<ReturnType<typeof renderRouter>> & {

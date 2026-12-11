@@ -58,6 +58,18 @@ describe('Profile tab', () => {
     expect(screen).toHavePathname('/connections')
   })
 
+  it('opens the holdings screen', async () => {
+    withFetch(handle)
+    const { store } = createMemoryStore({ [REFRESH_TOKEN_KEY]: 'refresh-1' })
+    await renderTabsApp(store, '/profile')
+
+    await fireEvent.press(
+      await screen.findByRole('button', { name: 'Patrimônio e dívidas' }),
+    )
+
+    expect(screen).toHavePathname('/holdings')
+  })
+
   it('signs out and returns to login', async () => {
     const stub = withFetch(handle)
     const { store, values } = createMemoryStore({
