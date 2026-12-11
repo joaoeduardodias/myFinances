@@ -24,6 +24,7 @@ Monorepo pnpm + Turborepo: `apps/api` (Fastify + Prisma) e `apps/web` (Vite + Re
 - Meu Pluggy: até 5 conexões, uso pessoal; o item é ligado pelo widget Pluggy Connect travado no conector MeuPluggy (id 200); colar o `itemId` continua como alternativa.
 - A Pluggy atualiza a cada 24h; "Sincronizar" só relê, não força atualização.
 - Conexões (web `/conexoes`, app pelo Perfil): "Revogar" apaga o item na Pluggy e mantém o histórico (status `REVOKED`, nunca mais sincroniza); "Excluir dados" revoga antes e não apaga nada se a Pluggy falhar; "Renovar autorização" reabre o widget sobre o mesmo item (`updateItem`) e sincroniza. O app usa `react-native-pluggy-connect` (WebView), mockado no `jest.setup`.
+- Patrimônio e dívidas (web `/patrimonio`, app pelo Perfil): investimentos e empréstimos da Pluggy regravados a cada sincronização (falha neles não derruba a sincronização; lista vazia não apaga). O Meu Pluggy manda contagem de parcelas em unidades misturadas (só vale em meses) e parcela 0 no habitacional (vira PRICE pelo CET); cheque especial fica fora (o saldo é o limite). Empréstimo lançado à mão entra com saldo estimado (parcela × faltam). Simulador de quitação por regra, sem IA. O patrimônio do Início não soma investimentos (falta decisão do João).
 - A projeção vai até o próximo recebimento (decisão do João).
 - Recorrente no cartão não entra em "a pagar".
 - Saque vira transferência para a Carteira.
