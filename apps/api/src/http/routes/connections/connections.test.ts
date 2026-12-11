@@ -101,6 +101,58 @@ describe('POST /connections/connect-token', () => {
     expect(response.json()).toEqual({ accessToken: 'tok', connectorId: 200 })
     expect(createConnectTokenMock).toHaveBeenCalledWith(userA)
   })
+
+  it("asks for an update token with the connection's item to renew it", async () => {
+    createConnectTokenMock.mockResolvedValue('tok')
+    prismaMock.connection.findFirst.mockResolvedValue({ pluggyItemId: itemId, status: 'OUTDATED' })
+
+    const response = await call(createConnectToken, {
+      method: 'POST',
+      url: '/connections/connect-token',
+      body: { connectionId: connId },
+    })
+
+    expect(response.statusCode).toBe(200)
+    expect(prismaMock.connection.findFirst.mock.calls[0][0].where).toEqual({ id: connId, userId: userA })
+    expect(createConnectTokenMock).toHaveBeenCalledWith(userA, itemId)
+  })
+
+  it("returns 404 for another user's connection and asks for no token", async () => {
+    prismaMock.connection.findFirst.mockResolvedValue(null)
+
+    const response = await call(createConnectToken, {
+      method: 'POST',
+      url: '/connections/connect-token',
+      body: { connectionId: connId },
+      user: userB,
+    })
+
+    expect(response.statusCode).toBe(404)
+    expect(createConnectTokenMock).not.toHaveBeenCalled()
+  })
+
+  it('returns 409 for a revoked connection', async () => {
+    prismaMock.connection.findFirst.mockResolvedValue({ pluggyItemId: itemId, status: 'REVOKED' })
+
+    const response = await call(createConnectToken, {
+      method: 'POST',
+      url: '/connections/connect-token',
+      body: { connectionId: connId },
+    })
+
+    expect(response.statusCode).toBe(409)
+    expect(response.json().message).toBe('Esta conexão foi revogada. Conecte o banco de novo.')
+    expect(createConnectTokenMock).not.toHaveBeenCalled()
+  })
+
+  it('rejects a connectionId that is not a uuid', async () => {
+    const response = await call(createConnectToken, {
+      method: 'POST',
+      url: '/connections/connect-token',
+      body: { connectionId: 'abc' },
+    })
+    expect(response.statusCode).toBe(400)
+  })
 })
 
 describe('POST /connections', () => {
@@ -111,6 +163,7 @@ describe('POST /connections', () => {
     consentExpiresAt: null,
     lastSyncedAt: null,
     lastError: null,
+    accounts: [],
   }
 
   it('cria a conexão, sincroniza e responde 201', async () => {
@@ -196,6 +249,7 @@ describe('GET /connections', () => {
       status: 'LOGIN_ERROR',
       consentExpiresAt: null,
       lastSyncedAt: null,
+      accounts: [],
     }
     prismaMock.connection.findMany.mockResolvedValue([
       { ...base, id: uuid('c1'), lastError: 'USER_AUTHORIZATION_EXPIRED: Consent expired' },
@@ -224,12 +278,41 @@ describe('GET /connections', () => {
       consentExpiresAt: null,
       lastSyncedAt: null,
       lastError: null,
+      accounts: [],
     }
     prismaMock.connection.findMany.mockResolvedValue([row])
     const response = await call(getConnections, { method: 'GET', url: '/connections' })
     expect(response.statusCode).toBe(200)
     expect(response.json()).toEqual({ connections: [row] })
     expect(prismaMock.connection.findMany.mock.calls[0][0].where).toEqual({ userId: userA })
+  })
+})
+
+describe('GET /connections accounts', () => {
+  it("returns each connection's accounts, bank before card", async () => {
+    const accounts = [
+      { id: uuid('a1'), name: 'Conta Corrente Caixa', type: 'BANK', balanceCents: 150_050, creditLimitCents: null },
+      { id: uuid('a2'), name: 'Cartão Crédito Caixa', type: 'CREDIT', balanceCents: 32_000, creditLimitCents: 500_000 },
+    ]
+    prismaMock.connection.findMany.mockResolvedValue([
+      {
+        id: connId,
+        connectorName: 'MeuPluggy',
+        status: 'UPDATED',
+        consentExpiresAt: null,
+        lastSyncedAt: null,
+        lastError: null,
+        accounts,
+      },
+    ])
+
+    const response = await call(getConnections, { method: 'GET', url: '/connections' })
+
+    expect(response.json().connections[0].accounts).toEqual(accounts)
+    expect(prismaMock.connection.findMany.mock.calls[0][0].select.accounts).toEqual({
+      select: { id: true, name: true, type: true, balanceCents: true, creditLimitCents: true },
+      orderBy: [{ type: 'asc' }, { name: 'asc' }],
+    })
   })
 })
 
