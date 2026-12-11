@@ -6,7 +6,10 @@ import {
   debtsSummary,
   formatRate,
   investmentsSummary,
+  parsePercent,
   presentValueCents,
+  simulableDebts,
+  simulateDebt,
   simulatePayoff,
 } from './holdings'
 import type { Debt, Investment } from './http/holdings'
@@ -230,5 +233,117 @@ describe('compareDebtPayoff', () => {
     if (result.kind !== 'ok') throw new Error(result.kind)
     expect(result.faster).toEqual(result.normal)
     expect(result).toMatchObject({ savedInterestCents: 0, monthsSaved: 0 })
+  })
+})
+
+describe('parsePercent', () => {
+  it('reads a Brazilian percentage as a fraction', () => {
+    expect(parsePercent('1,5')).toBeCloseTo(0.015, 10)
+    expect(parsePercent(' 0.43 ')).toBeCloseTo(0.0043, 10)
+    expect(parsePercent('2')).toBeCloseTo(0.02, 10)
+    expect(parsePercent('0')).toBe(0)
+  })
+
+  it('rejects text, negatives and absurd rates', () => {
+    expect(parsePercent('')).toBeNull()
+    expect(parsePercent('abc')).toBeNull()
+    expect(parsePercent('-1')).toBeNull()
+    expect(parsePercent('100')).toBeNull()
+  })
+})
+
+describe('simulableDebts', () => {
+  it('keeps contracts with a monthly payment and a known or estimable balance', () => {
+    const list = [
+      debt({ id: 'pluggy' }),
+      debt({ id: 'no-payment', monthlyPaymentCents: null }),
+      debt({
+        id: 'manual',
+        source: 'MANUAL',
+        annualRate: null,
+        balanceEstimated: true,
+        remainingInstallments: 10,
+      }),
+      debt({
+        id: 'manual-unknown',
+        source: 'MANUAL',
+        annualRate: null,
+        balanceCents: null,
+        remainingInstallments: null,
+      }),
+    ]
+    expect(simulableDebts(list).map((d) => d.id)).toEqual(['pluggy', 'manual'])
+  })
+})
+
+describe('simulateDebt', () => {
+  const thisMonth = '2026-12'
+
+  it('uses the contract CET when no rate is typed', () => {
+    const result = simulateDebt(
+      debt({
+        balanceCents: 1_000_000,
+        annualRate: 0.12,
+        monthlyPaymentCents: 50_000,
+      }),
+      { extra: '500', rate: '' },
+      thisMonth,
+    )
+    const expected = compareDebtPayoff({
+      balanceCents: 1_000_000,
+      monthlyRate: annualToMonthlyRate(0.12),
+      paymentCents: 50_000,
+      extraCents: 50_000,
+      thisMonth,
+    })
+    expect(result).toEqual(expected)
+  })
+
+  it('uses a typed monthly rate instead of the CET', () => {
+    const result = simulateDebt(
+      debt({ balanceCents: 1_000_000, monthlyPaymentCents: 50_000 }),
+      { extra: '500,00', rate: '1' },
+      thisMonth,
+    )
+    if (result.kind !== 'ok') throw new Error(result.kind)
+    expect(result.normal).toMatchObject({ months: 23, endsOn: '2028-11' })
+  })
+
+  it('values a manual loan by its remaining installments at the typed rate', () => {
+    const manual = debt({
+      source: 'MANUAL',
+      annualRate: null,
+      balanceCents: 1_200_000,
+      balanceEstimated: true,
+      monthlyPaymentCents: 100_000,
+      remainingInstallments: 12,
+    })
+    const result = simulateDebt(manual, { extra: '100', rate: '1' }, thisMonth)
+    if (result.kind !== 'ok') throw new Error(result.kind)
+    // O valor presente das 12 parcelas a 1% se paga em 12 meses.
+    expect(result.normal.months).toBe(12)
+  })
+
+  it('asks for the rate when the contract has none', () => {
+    const manual = debt({
+      source: 'MANUAL',
+      annualRate: null,
+      remainingInstallments: 12,
+    })
+    expect(simulateDebt(manual, { extra: '100', rate: '' }, thisMonth)).toEqual(
+      { kind: 'missing-rate' },
+    )
+  })
+
+  it('flags invalid fields', () => {
+    expect(simulateDebt(debt(), { extra: '', rate: '' }, thisMonth)).toEqual({
+      kind: 'invalid-extra',
+    })
+    expect(simulateDebt(debt(), { extra: 'dez', rate: '' }, thisMonth)).toEqual(
+      { kind: 'invalid-extra' },
+    )
+    expect(
+      simulateDebt(debt(), { extra: '100', rate: 'x' }, thisMonth),
+    ).toEqual({ kind: 'invalid-rate' })
   })
 })

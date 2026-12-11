@@ -33,7 +33,11 @@ export {
   HIDDEN_MONEY,
   maskMoneyText,
 } from './format'
-export type { PayoffComparison, PayoffScenario } from './holdings'
+export type {
+  DebtSimulation,
+  PayoffComparison,
+  PayoffScenario,
+} from './holdings'
 export {
   annualToMonthlyRate,
   compareDebtPayoff,
@@ -41,7 +45,10 @@ export {
   formatRate,
   HOLDINGS_QUERY_KEYS,
   investmentsSummary,
+  parsePercent,
   presentValueCents,
+  simulableDebts,
+  simulateDebt,
   simulatePayoff,
 } from './holdings'
 export { getApiErrorMessage } from './http/get-api-error-message'

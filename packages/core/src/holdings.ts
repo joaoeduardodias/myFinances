@@ -1,4 +1,5 @@
 import type { Debt, Investment } from './http/holdings'
+import { parseReaisToCents } from './money'
 
 /** Simulação que passa disso é tratada como "não termina". */
 const MAX_PAYOFF_MONTHS = 600
@@ -141,4 +142,70 @@ export function compareDebtPayoff(input: {
     savedInterestCents: normal.interestCents - faster.interestCents,
     monthsSaved: normal.months - faster.months,
   }
+}
+
+/** "1,5" → 0.015. Aceita vírgula ou ponto; fora de 0 a 100% (exclusive) é inválido. */
+export function parsePercent(text: string): number | null {
+  const trimmed = text.trim().replace(',', '.')
+  if (!/^\d+(\.\d+)?$/.test(trimmed)) return null
+  const value = Number(trimmed)
+  return value < 100 ? value / 100 : null
+}
+
+/**
+ * Contratos que dá para simular: com parcela mensal e saldo conhecido, ou
+ * lançados à mão com as parcelas que faltam (o saldo sai do valor presente).
+ */
+export function simulableDebts(debts: Debt[]): Debt[] {
+  return debts.filter(
+    (debt) =>
+      debt.monthlyPaymentCents !== null &&
+      (debt.source === 'MANUAL'
+        ? debt.remainingInstallments !== null
+        : debt.balanceCents !== null),
+  )
+}
+
+export type DebtSimulation =
+  | PayoffComparison
+  | { kind: 'invalid-extra' }
+  | { kind: 'invalid-rate' }
+  | { kind: 'missing-rate' }
+
+/**
+ * O simulador a partir do que foi digitado: extra em reais e juros ao mês em
+ * %. Juros em branco usam o CET do contrato; o lançado à mão não tem e pede.
+ */
+export function simulateDebt(
+  debt: Debt,
+  form: { extra: string; rate: string },
+  thisMonth: string,
+): DebtSimulation {
+  const extraCents = parseReaisToCents(form.extra)
+  if (extraCents === null) return { kind: 'invalid-extra' }
+  let monthlyRate: number
+  if (form.rate.trim() === '') {
+    if (debt.annualRate === null) return { kind: 'missing-rate' }
+    monthlyRate = annualToMonthlyRate(debt.annualRate)
+  } else {
+    const typed = parsePercent(form.rate)
+    if (typed === null) return { kind: 'invalid-rate' }
+    monthlyRate = typed
+  }
+  const paymentCents = debt.monthlyPaymentCents ?? 0
+  const balanceCents =
+    debt.source === 'MANUAL'
+      ? presentValueCents(
+          paymentCents,
+          monthlyRate,
+          debt.remainingInstallments ?? 0,
+        )
+      : (debt.balanceCents ?? 0)
+  return compareDebtPayoff({
+    balanceCents,
+    monthlyRate,
+    paymentCents,
+    extraCents,
+    thisMonth,
+  })
 }
