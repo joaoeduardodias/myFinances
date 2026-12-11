@@ -18,7 +18,7 @@ A web tem uma tela de Conexões simples (listar, sincronizar, remover, adicionar
 ## Não-objetivos
 
 - Permissões por tipo de dado, escopos, "Histórico de acessos/logs da Pluggy", expurgo na Pluggy: o Meu Pluggy decide o que é compartilhado e a Pluggy não oferece esses dados.
-- Grade de bancos e busca de instituição: com o Meu Pluggy o banco é escolhido dentro dele. Há um botão só: "Conectar banco".
+- Grade de bancos e busca de instituição: com o Meu Pluggy o banco é escolhido dentro dele. Há um botão só, no card "Conectar banco": "Conectar com Meu Pluggy" (o rótulo que já existia).
 - Investimentos e empréstimos da Pluggy (parte 5).
 - Diagnóstico por IA na tela de sucesso, selos e textos de marketing do desenho ("AES-256", "BACEN", "99% de acerto").
 
@@ -47,8 +47,8 @@ Decisões tomadas por mim (o João pediu para seguir sem perguntas); ele pode co
 5. **Contas na listagem:** `GET /connections` devolve `accounts` de cada conexão (`id`, `name`, `type`, `balanceCents`, `creditLimitCents`). O total do resumo (saldos das contas e faturas dos cartões) é calculado no core.
 6. **Sincronização concluída:** sem endpoint novo; usa a conexão (contas) e `GET /transactions` filtrado pelas contas dela nos últimos 12 meses (o `total` é "N transações importadas", as cinco primeiras linhas são os últimos lançamentos). Na web é um diálogo; no app, uma folha (bottom sheet).
 7. **Rótulos:** `REVOKED` → "Acesso revogado". Autorização: "Vence em N dias (dd/mm/aaaa)", em destaque com menos de 30 dias (regra atual); vencida → "Autorização vencida". Status, rótulos e dias restantes ficam no core para web e app.
-8. **App:** widget via `react-native-pluggy-connect` (WebView). Se o pacote não funcionar no Expo SDK 58, a alternativa é abrir o Pluggy Connect numa `react-native-webview` própria; a escolha fica para o plano depois de testar a instalação.
-9. **Colar `itemId`** continua, recolhido em "Outra forma de conectar", na web e no app.
+8. **App:** widget via `react-native-pluggy-connect` 1.8 sobre `react-native-webview` 14 (versão do `expo install` para o SDK 58); o bundle Android do Metro foi gerado com ele. Renovar precisa do item no widget: `POST /connections/connect-token` com `connectionId` devolve também `itemId`.
+9. **Colar `itemId`** continua, na seção "Outra forma de conectar" do card de conectar (visível, sem recolher), na web e no app.
 10. **Transparência:** bloco recolhível com o que é verdade: só leitura, nunca move dinheiro, a senha fica com a Pluggy/banco, revogar a qualquer momento corta o acesso e mantém o histórico, excluir apaga tudo daqui.
 
 ## Para quem constrói

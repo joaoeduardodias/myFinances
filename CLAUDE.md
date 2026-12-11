@@ -23,6 +23,7 @@ Monorepo pnpm + Turborepo: `apps/api` (Fastify + Prisma) e `apps/web` (Vite + Re
 - App nativo com paridade total com a web (decisão do João), sem deploy por enquanto: só na mesma rede.
 - Meu Pluggy: até 5 conexões, uso pessoal; o item é ligado pelo widget Pluggy Connect travado no conector MeuPluggy (id 200); colar o `itemId` continua como alternativa.
 - A Pluggy atualiza a cada 24h; "Sincronizar" só relê, não força atualização.
+- Conexões (web `/conexoes`, app pelo Perfil): "Revogar" apaga o item na Pluggy e mantém o histórico (status `REVOKED`, nunca mais sincroniza); "Excluir dados" revoga antes e não apaga nada se a Pluggy falhar; "Renovar autorização" reabre o widget sobre o mesmo item (`updateItem`) e sincroniza. O app usa `react-native-pluggy-connect` (WebView), mockado no `jest.setup`.
 - A projeção vai até o próximo recebimento (decisão do João).
 - Recorrente no cartão não entra em "a pagar".
 - Saque vira transferência para a Carteira.
