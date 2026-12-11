@@ -34,6 +34,7 @@ describe('AppSidebar', () => {
       'Metas',
       'Perfil',
       'Análise',
+      'Patrimônio',
       'Limites',
       'Cartões',
       'Recorrentes',

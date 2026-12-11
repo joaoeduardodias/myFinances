@@ -5,6 +5,7 @@ import {
   FileTextIcon,
   GaugeIcon,
   HomeIcon,
+  LandmarkIcon,
   type LucideIcon,
   PlugIcon,
   RepeatIcon,
@@ -32,6 +33,7 @@ export const mainNavItems: NavItemConfig[] = [
 /** Secondary pages: the sidebar "Mais" group and the profile page list. */
 export const moreNavItems: NavItemConfig[] = [
   { to: '/analise', label: 'Análise', icon: ChartPieIcon },
+  { to: '/patrimonio', label: 'Patrimônio', icon: LandmarkIcon },
   { to: '/limites', label: 'Limites', icon: GaugeIcon },
   { to: '/cartoes', label: 'Cartões', icon: CreditCardIcon },
   { to: '/recorrentes', label: 'Recorrentes', icon: RepeatIcon },

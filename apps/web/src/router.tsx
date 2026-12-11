@@ -8,6 +8,7 @@ import { CardDetail } from '@/pages/card-detail'
 import { Cards } from '@/pages/cards'
 import { Connections } from '@/pages/connections'
 import { GoalsPage } from '@/pages/goals'
+import { HoldingsPage } from '@/pages/holdings'
 import { Home } from '@/pages/home'
 import { Limits } from '@/pages/limits'
 import { Login } from '@/pages/login'
@@ -40,6 +41,7 @@ export const router = createBrowserRouter([
           { path: '/holerites', element: <Payslips /> },
           { path: '/holerites/:id', element: <PayslipDetail /> },
           { path: '/conexoes', element: <Connections /> },
+          { path: '/patrimonio', element: <HoldingsPage /> },
         ],
       },
     ],
