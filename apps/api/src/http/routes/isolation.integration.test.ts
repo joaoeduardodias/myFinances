@@ -18,6 +18,8 @@ import { getConnections } from './connections/get-connections'
 import { revokeConnectionRoute } from './connections/revoke-connection'
 import { syncConnectionRoute } from './connections/sync-connection'
 import { getDashboard } from './dashboard/get-dashboard'
+import { getDebts } from './holdings/get-debts'
+import { getInvestments } from './holdings/get-investments'
 import { getCategoryLimits } from './limits/get-category-limits'
 import { getNotifications } from './notifications/get-notifications'
 import { readNotifications } from './notifications/read-notifications'
@@ -134,6 +136,13 @@ describe('isolamento entre usuários', () => {
     })
     bankId = bank.id
 
+    await prisma.investment.create({
+      data: { userId: userAId, connectionId, pluggyInvestmentId: `inv-isolation-${Date.now()}`, name: 'CDB A', type: 'FIXED_INCOME', balanceCents: 100_000 },
+    })
+    await prisma.loan.create({
+      data: { userId: userAId, connectionId, pluggyLoanId: `loan-isolation-${Date.now()}`, productName: 'Empréstimo A', type: 'CREDITO_PESSOAL_SEM_CONSIGNACAO', outstandingBalanceCents: 200_000 },
+    })
+
     const card = await prisma.account.create({
       data: {
         userId: userAId,
@@ -213,6 +222,8 @@ describe('isolamento entre usuários', () => {
 
     app = await buildTestApp(
       getConnections,
+      getInvestments,
+      getDebts,
       deleteConnection,
       revokeConnectionRoute,
       syncConnectionRoute,
@@ -272,6 +283,8 @@ describe('isolamento entre usuários', () => {
       ['/cards', 'cards'],
       ['/payslips', 'payslips'],
       ['/advisor/simulations', 'simulations'],
+      ['/investments', 'investments'],
+      ['/debts', 'debts'],
     ])('GET %s', async (url, key) => {
       const tokenA = await signToken(app, { sub: userAId })
       const res = await app.inject({ method: 'GET', url, headers: authHeaders(tokenA) })
@@ -310,6 +323,8 @@ describe('isolamento entre usuários', () => {
       ['/recurrences', 'recurrences'],
       ['/cards', 'cards'],
       ['/payslips', 'payslips'],
+      ['/investments', 'investments'],
+      ['/debts', 'debts'],
     ])('GET %s', async (url, key) => {
       const res = await app.inject({ method: 'GET', url, headers: asB() })
       expect(res.statusCode).toBe(200)

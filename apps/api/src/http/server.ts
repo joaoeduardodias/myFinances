@@ -57,6 +57,8 @@ import { syncAll } from './routes/connections/sync-all'
 import { syncConnectionRoute } from './routes/connections/sync-connection'
 import { getDashboard } from './routes/dashboard/get-dashboard'
 import { health } from './routes/health/health'
+import { getDebts } from './routes/holdings/get-debts'
+import { getInvestments } from './routes/holdings/get-investments'
 import { declineCategoryLimit } from './routes/limits/decline-category-limit'
 import { getCategoryLimits } from './routes/limits/get-category-limits'
 import { updateCategoryLimit } from './routes/limits/update-category-limit'
@@ -183,6 +185,8 @@ app.register(createConnection)
 app.register(getConnections)
 app.register(deleteConnection)
 app.register(revokeConnectionRoute)
+app.register(getInvestments)
+app.register(getDebts)
 app.register(syncConnectionRoute)
 app.register(syncAll)
 app.register(getAccounts)
