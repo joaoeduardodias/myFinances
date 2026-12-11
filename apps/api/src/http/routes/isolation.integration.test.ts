@@ -66,6 +66,8 @@ vi.mock('@/lib/pluggy/client', () => ({
     registerWebhook: vi.fn(),
     createConnectToken: vi.fn(),
     deleteItem: vi.fn(),
+    listInvestments: vi.fn(async () => []),
+    listLoans: vi.fn(async () => []),
   },
 }))
 

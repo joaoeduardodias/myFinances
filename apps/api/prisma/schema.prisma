@@ -20,6 +20,8 @@ model User {
   sessions      UserSession[]
   connections   Connection[]
   accounts      Account[]
+  investments   Investment[]
+  loans         Loan[]
   transactions  Transaction[]
   cardBills     CardBill[]
   recurrences   Recurrence[]
@@ -137,9 +139,62 @@ model Connection {
   lastError        String?   @map("last_error")
   createdAt        DateTime  @default(now()) @map("created_at")
   accounts         Account[]
+  investments      Investment[]
+  loans            Loan[]
 
   @@index([userId])
   @@map("connections")
+}
+
+/// Investimento da Pluggy, regravado a cada sincronização da conexão.
+model Investment {
+  id                 String     @id @default(uuid())
+  userId             String     @map("user_id")
+  user               User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  connectionId       String     @map("connection_id")
+  connection         Connection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  pluggyInvestmentId String     @unique @map("pluggy_investment_id")
+  name               String
+  type               String
+  subtype            String?
+  issuer             String?
+  balanceCents       Int        @map("balance_cents")
+  investedCents      Int?       @map("invested_cents")
+  rate               Float?
+  rateType           String?    @map("rate_type")
+  dueDate            DateTime?  @map("due_date") @db.Date
+  updatedAt          DateTime   @updatedAt @map("updated_at")
+
+  @@index([userId])
+  @@map("investments")
+}
+
+/// Contrato de empréstimo da Pluggy. Contagens de parcelas só quando vêm em meses.
+model Loan {
+  id                      String     @id @default(uuid())
+  userId                  String     @map("user_id")
+  user                    User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  connectionId            String     @map("connection_id")
+  connection              Connection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  pluggyLoanId            String     @unique @map("pluggy_loan_id")
+  productName             String     @map("product_name")
+  type                    String
+  contractDate            DateTime?  @map("contract_date") @db.Date
+  endsOn                  DateTime?  @map("ends_on") @db.Date
+  contractAmountCents     Int?       @map("contract_amount_cents")
+  outstandingBalanceCents Int        @map("outstanding_balance_cents")
+  /// CET ao ano, em fração (0.0525 = 5,25%).
+  annualRate              Float?     @map("annual_rate")
+  periodicity             String?
+  amortization            String?
+  nextInstallmentCents    Int?       @map("next_installment_cents")
+  remainingMonths         Int?       @map("remaining_months")
+  totalMonths             Int?       @map("total_months")
+  overdueInstallments     Int?       @map("overdue_installments")
+  updatedAt               DateTime   @updatedAt @map("updated_at")
+
+  @@index([userId])
+  @@map("loans")
 }
 
 model Account {

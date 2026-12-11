@@ -38,6 +38,9 @@ export type PluggyClient = {
   listAccounts(itemId: string): Promise<PluggyAccount[]>
   listTransactions(accountId: string, dateFrom: IsoDate): Promise<PluggyTransaction[]>
   listBills(accountId: string): Promise<PluggyBill[]>
+  /** Crus: cada item é validado em `holdings.ts`, porque o Meu Pluggy manda campos nulos. */
+  listInvestments(itemId: string): Promise<unknown[]>
+  listLoans(itemId: string): Promise<unknown[]>
   /** Cadastra o webhook de todos os eventos; `headers` voltam em cada chamada. */
   registerWebhook(url: string, headers: Record<string, string>): Promise<void>
   /**
@@ -150,6 +153,10 @@ export function createPluggyClient(opts: {
     },
 
     listBills: (accountId) => getAllPages<PluggyBill>('/bills', { accountId }),
+
+    listInvestments: (itemId) => getAllPages<unknown>('/investments', { itemId }),
+
+    listLoans: (itemId) => getAllPages<unknown>('/loans', { itemId }),
 
     async createConnectToken(clientUserId, itemId) {
       const response = await doFetch(new URL('/connect_token', opts.baseUrl), {

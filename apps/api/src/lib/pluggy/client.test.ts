@@ -139,6 +139,21 @@ describe('createPluggyClient', () => {
     expect(accounts.map((a) => a.id)).toEqual(['a1', 'a2'])
   })
 
+  it('listInvestments and listLoans read every page of the item', async () => {
+    const { client, fetch } = setup((url) => {
+      const page = url.searchParams.get('page') ?? '1'
+      return { body: { results: [{ id: `${url.pathname}-${page}` }], totalPages: 2 } }
+    })
+
+    expect(await client.listInvestments('item-1')).toEqual([{ id: '/investments-1' }, { id: '/investments-2' }])
+    expect(await client.listLoans('item-1')).toEqual([{ id: '/loans-1' }, { id: '/loans-2' }])
+    const itemIds = fetch.mock.calls
+      .map(([input]) => new URL(String(input)))
+      .filter((url) => url.pathname !== '/auth')
+      .map((url) => url.searchParams.get('itemId'))
+    expect(itemIds).toEqual(['item-1', 'item-1', 'item-1', 'item-1'])
+  })
+
   it('registerWebhook envia url, event all e headers com a API key', async () => {
     const { client, fetch } = setup(() => ({ body: {} }))
     await client.registerWebhook('https://x.test/webhooks/pluggy', { h: 'v' })

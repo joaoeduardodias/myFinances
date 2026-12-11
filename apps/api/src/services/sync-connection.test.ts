@@ -90,6 +90,8 @@ function makeClient(over: Partial<PluggyClient> = {}): PluggyClient {
     registerWebhook: vi.fn(async () => undefined),
     createConnectToken: vi.fn(async () => 'connect-token'),
     deleteItem: vi.fn(async () => undefined),
+    listInvestments: vi.fn(async () => []),
+    listLoans: vi.fn(async () => []),
     ...over,
   }
 }

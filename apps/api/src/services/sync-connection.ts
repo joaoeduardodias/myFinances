@@ -15,6 +15,7 @@ import { type MatchCandidate, pickEntryMatch } from '@/lib/finance/match-entry'
 import { toCents } from '@/lib/finance/money'
 import { type PluggyClient, pluggy } from '@/lib/pluggy/client'
 import { itemErrorText } from '@/lib/pluggy/connection-error'
+import { pluggyDate } from '@/lib/pluggy/dates'
 import { INSTITUTIONS } from '@/lib/pluggy/institutions'
 import type { PluggyAccount } from '@/lib/pluggy/types'
 import { prisma } from '@/lib/prisma'
@@ -25,6 +26,7 @@ import { detectAndStoreRecurrences } from './detect-and-store-recurrences'
 import { linkSimilarTransactions } from './link-similar-transactions'
 import { removeTransactions } from './remove-transactions'
 import { REVOKED_STATUS } from './revoke-connection'
+import { syncHoldings } from './sync-holdings'
 import { syncPayrollLinks } from './sync-payroll-links'
 import { runExclusive } from './user-queue'
 import { ensureWalletAccount, recomputeWalletBalance } from './wallet'
@@ -41,18 +43,6 @@ type SyncedAccount = { id: string; pluggyAccountId: string; type: 'BANK' | 'CRED
 
 function toCentsAbs(value: number): number {
   return Math.round(Math.abs(value) * 100)
-}
-
-/**
- * Data civil de um campo de data da Pluggy. Meia-noite UTC é a data civil
- * "pura" (cortar evita voltar um dia no fuso de São Paulo); com hora, é um
- * instante e vale o dia no fuso do usuário.
- */
-function pluggyDate(value: string): IsoDate {
-  if (/^\d{4}-\d{2}-\d{2}$/.test(value) || /T00:00:00(\.0+)?Z$/.test(value)) {
-    return value.slice(0, 10)
-  }
-  return todayIso(env.TIMEZONE, new Date(value))
 }
 
 function errorMessage(error: unknown): string {
@@ -91,6 +81,7 @@ async function runSync(
     })
 
     const accounts = await syncAccounts(client, connection.pluggyItemId, connectionId, userId)
+    await syncHoldings(client, connection)
 
     const dateFrom = connection.lastSyncedAt
       ? addDays(todayIso(env.TIMEZONE, connection.lastSyncedAt), -RESYNC_OVERLAP_DAYS)
