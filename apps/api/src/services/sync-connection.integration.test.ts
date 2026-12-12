@@ -205,6 +205,27 @@ describe('renovação do Meu Pluggy', () => {
     ])
   })
 
+  it('a meta ligada à conta antiga passa para a conta nova', async () => {
+    const { oldBank } = await seedOldConnection()
+    const goal = await prisma.savingsGoal.create({
+      data: {
+        userId,
+        name: 'Reserva',
+        category: 'RESERVE',
+        targetCents: 10_000_000,
+        mode: 'LINKED',
+        sources: { create: { accountId: oldBank.id } },
+      },
+    })
+    const newConnectionId = await createConnection()
+
+    await syncConnection(newConnectionId, { client: newClient(), today: TODAY })
+
+    const newBank = await prisma.account.findUniqueOrThrow({ where: { pluggyAccountId: pid('new-bank') } })
+    const sources = await prisma.goalSource.findMany({ where: { goalId: goal.id } })
+    expect(sources.map((s) => s.accountId)).toEqual([newBank.id])
+  })
+
   it('na colisão de recorrente fica a confirmada, depois a descartada, depois a sugerida', async () => {
     await seedOldConnection()
     const newConnectionId = await createConnection()
@@ -367,5 +388,34 @@ describe('transação que sumiu da Pluggy', () => {
     expect(await prisma.transaction.count({ where: { accountId: walletId } })).toBe(0)
     expect((await prisma.account.findUniqueOrThrow({ where: { id: walletId } })).balanceCents).toBe(0)
     expect(await txByPluggyId('pix-in')).toMatchObject({ isTransfer: false, transferPairId: null })
+  })
+})
+
+describe('metas ligadas na sincronização', () => {
+  it('grava o retrato do mês, conclui a meta que chegou ao alvo e avisa uma vez só', async () => {
+    const connectionId = await createConnection()
+    const client = fakeClient([account('goal-bank', 'BANK')], {})
+    await syncConnection(connectionId, { client, today: TODAY })
+    const bank = await prisma.account.findUniqueOrThrow({ where: { pluggyAccountId: pid('goal-bank') } })
+    const goal = await prisma.savingsGoal.create({
+      data: {
+        userId,
+        name: 'Reserva',
+        category: 'RESERVE',
+        targetCents: 10_000,
+        mode: 'LINKED',
+        sources: { create: { accountId: bank.id } },
+      },
+    })
+
+    await syncConnection(connectionId, { client, today: TODAY })
+    await syncConnection(connectionId, { client, today: TODAY })
+
+    expect((await prisma.savingsGoal.findUniqueOrThrow({ where: { id: goal.id } })).status).toBe('COMPLETED')
+    expect(await prisma.goalSnapshot.findMany({ where: { goalId: goal.id } })).toEqual([
+      { goalId: goal.id, month: TODAY.slice(0, 7), savedCents: 10_000 },
+    ])
+    const notifications = await prisma.notification.findMany({ where: { userId, kind: 'GOAL_COMPLETED' } })
+    expect(notifications).toHaveLength(1)
   })
 })

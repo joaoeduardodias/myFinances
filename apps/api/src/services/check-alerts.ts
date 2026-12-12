@@ -1,6 +1,7 @@
-import { decideAlerts, decidePurchaseAlerts } from '@/lib/finance/alerts'
+import { decideAlerts, decideGoalReminder, decidePurchaseAlerts, type NewNotification } from '@/lib/finance/alerts'
 import { monthlyCategorySpend } from '@/lib/finance/category-limits'
-import { computeProjection } from '@/lib/finance/projection'
+import { payrollCreditIds, pickPayrollSource } from '@/lib/finance/payroll'
+import { computeProjection, type ProjectionRecurrence, type ProjectionTx } from '@/lib/finance/projection'
 import { prisma } from '@/lib/prisma'
 import { sendPush } from '@/lib/push'
 import type { IsoDate } from '@/lib/today'
@@ -60,7 +61,8 @@ export async function checkAlerts(userId: string, today: IsoDate): Promise<void>
     spent,
     existingKeys,
   })
-  const notifications = [...limitNotifications, ...purchases.notifications]
+  const goalReminder = await goalReminderFor(userId, today, recurrences, transactions)
+  const notifications = [...limitNotifications, ...purchases.notifications, ...(goalReminder ? [goalReminder] : [])]
 
   if (notifications.length > 0) {
     const created = await prisma.notification.createManyAndReturn({
@@ -90,4 +92,38 @@ export async function checkAlertsSafely(userId: string, today: IsoDate): Promise
   } catch (error) {
     console.error('Falha ao avaliar alarmes', error)
   }
+}
+
+/** Salary of the month already credited: the same "largest salary" the payroll deduction uses. */
+function salaryCreditedThisMonth(recurrences: ProjectionRecurrence[], transactions: ProjectionTx[], today: IsoDate) {
+  const incomes = recurrences.filter((r) => r.direction === 'IN' && r.kind !== 'EXTERNAL')
+  const salary = pickPayrollSource(null, incomes)
+  if (!salary) return false
+  const txs = transactions.map((t, index) => ({ ...t, id: String(index) }))
+  return payrollCreditIds(salary, txs, `${today.slice(0, 7)}-01`, today).length > 0
+}
+
+async function goalReminderFor(
+  userId: string,
+  today: IsoDate,
+  recurrences: ProjectionRecurrence[],
+  transactions: ProjectionTx[],
+): Promise<NewNotification | null> {
+  // Pure checks first: most runs end here without touching the goals.
+  if (!salaryCreditedThisMonth(recurrences, transactions, today)) return null
+  const dedupeKey = `goal-reminder:${today.slice(0, 7)}`
+  const [goals, sent] = await Promise.all([
+    prisma.savingsGoal.findMany({
+      where: { userId, mode: 'MANUAL', status: 'ACTIVE', monthlyCents: { gt: 0 } },
+      select: { name: true, monthlyCents: true },
+      orderBy: { createdAt: 'asc' },
+    }),
+    prisma.notification.count({ where: { userId, dedupeKey } }),
+  ])
+  return decideGoalReminder({
+    today,
+    salaryCreditThisMonth: true,
+    goals,
+    existingKeys: new Set(sent > 0 ? [dedupeKey] : []),
+  })
 }

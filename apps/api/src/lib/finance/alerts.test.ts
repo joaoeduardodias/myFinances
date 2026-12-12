@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { decideAlerts, decidePurchaseAlerts } from './alerts'
+import { decideAlerts, decideGoalReminder, decidePurchaseAlerts } from './alerts'
 
 const nextIncome = { recurrenceId: 'r1', description: 'Salário', date: '2026-11-05', amountCents: 500000 }
 
@@ -132,5 +132,30 @@ describe('decidePurchaseAlerts', () => {
   it('does not fire without income configured', () => {
     const r = decidePurchaseAlerts({ availableCents: 1_000_000, noIncomeConfigured: true }, [tv])
     expect(r).toEqual({ notifications: [], firedIds: [] })
+  })
+})
+
+describe('decideGoalReminder', () => {
+  const goals = [
+    { name: 'Viagem', monthlyCents: 95_000 },
+    { name: 'Reserva', monthlyCents: 50_000 },
+  ]
+
+  it('lists each goal with its planned deposit once the salary arrived', () => {
+    expect(
+      decideGoalReminder({ today: '2026-12-12', salaryCreditThisMonth: true, goals, existingKeys: new Set() }),
+    ).toEqual({
+      kind: 'GOAL_REMINDER',
+      dedupeKey: 'goal-reminder:2026-12',
+      title: 'Hora de guardar',
+      body: 'Viagem R$ 950,00, Reserva R$ 500,00',
+    })
+  })
+
+  it('stays quiet before the salary, without goals or when already sent this month', () => {
+    const base = { today: '2026-12-12', salaryCreditThisMonth: true, goals, existingKeys: new Set<string>() }
+    expect(decideGoalReminder({ ...base, salaryCreditThisMonth: false })).toBeNull()
+    expect(decideGoalReminder({ ...base, goals: [] })).toBeNull()
+    expect(decideGoalReminder({ ...base, existingKeys: new Set(['goal-reminder:2026-12']) })).toBeNull()
   })
 })

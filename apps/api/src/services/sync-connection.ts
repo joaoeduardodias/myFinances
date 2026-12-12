@@ -23,6 +23,7 @@ import { type IsoDate, todayIso } from '@/lib/today'
 import { refreshAdvisorSummaryInBackground } from './advisor-summary'
 import { checkAlertsSafely } from './check-alerts'
 import { detectAndStoreRecurrences } from './detect-and-store-recurrences'
+import { syncGoalsSafely } from './goals'
 import { linkSimilarTransactions } from './link-similar-transactions'
 import { removeTransactions } from './remove-transactions'
 import { REVOKED_STATUS } from './revoke-connection'
@@ -88,6 +89,8 @@ async function runSync(
       : addDays(today, -FIRST_SYNC_DAYS)
     const { renewed, changed } = await syncTransactions(client, accounts, userId, dateFrom)
     await mergeRenewedAccounts(renewed, userId, connectionId, today)
+    // Depois do repasse da renovação: a meta já aponta para a conta nova.
+    await syncGoalsSafely(userId, today.slice(0, 7))
     await syncBills(client, accounts, userId)
     // Na primeira sincronização o ano inteiro é novo e precisa ser pareado.
     const transferWindowDays = connection.lastSyncedAt ? TRANSFER_WINDOW_DAYS : FIRST_SYNC_DAYS
@@ -402,6 +405,12 @@ async function mergeRenewedAccounts(
       }
       if (Object.keys(cycle).length > 0) {
         await db.account.update({ where: { id: newId }, data: cycle })
+      }
+
+      // A meta ligada à conta antiga passa para a nova; se a nova já é fonte de outra meta, aquela fica.
+      const targetIsSource = await db.goalSource.findUnique({ where: { accountId: newId }, select: { id: true } })
+      if (!targetIsSource) {
+        await db.goalSource.updateMany({ where: { accountId: oldId }, data: { accountId: newId } })
       }
 
       // As faturas antigas vão junto (Cascade): as da conta nova cobrem o mesmo período.

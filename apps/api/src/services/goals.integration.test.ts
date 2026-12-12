@@ -4,6 +4,7 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 
 import { prisma } from '@/lib/prisma'
 
+import { checkAlerts } from './check-alerts'
 import { completeReachedGoals, loadGoals, notifyGoalsCompleted, writeGoalSnapshots } from './goals'
 
 const EMAIL_DOMAIN = '@goals.integration.test'
@@ -54,6 +55,7 @@ async function createAccount(balanceCents: number) {
 type GoalData = {
   name?: string
   targetCents?: number
+  monthlyCents?: number
   mode?: 'MANUAL' | 'LINKED'
   status?: 'ACTIVE' | 'PAUSED' | 'COMPLETED' | 'ARCHIVED'
 }
@@ -196,5 +198,82 @@ describe('notifyGoalsCompleted', () => {
       title: 'Você chegou lá: Viagem',
       body: 'A meta Viagem alcançou o valor-alvo.',
     })
+  })
+})
+
+describe('lembrete de aporte (checkAlerts)', () => {
+  const TODAY = '2026-12-12'
+
+  async function seedSalary(credited: boolean) {
+    const bank = await prisma.account.create({ data: { userId, type: 'BANK', name: 'Caixa', balanceCents: 0 } })
+    const salary = await prisma.recurrence.create({
+      data: {
+        userId,
+        accountId: bank.id,
+        description: 'SALARIO',
+        descriptionKey: 'salario',
+        direction: 'IN',
+        status: 'CONFIRMED',
+        expectedAmountCents: 500_000,
+        dayRule: 'NTH_BUSINESS_DAY',
+        dayValue: 5,
+      },
+    })
+    if (credited) {
+      await prisma.transaction.create({
+        data: {
+          userId,
+          accountId: bank.id,
+          status: 'POSTED',
+          source: 'PLUGGY',
+          pluggyTransactionId: `${run}-salary`,
+          date: new Date('2026-12-07'),
+          description: 'SALARIO',
+          descriptionKey: 'salario',
+          amountCents: 500_000,
+          recurrenceId: salary.id,
+        },
+      })
+    }
+  }
+
+  const reminders = () => prisma.notification.findMany({ where: { userId, kind: 'GOAL_REMINDER' } })
+
+  it('lists the active manual goals with a planned deposit once the salary arrives, once a month', async () => {
+    await seedSalary(true)
+    await createGoal({ name: 'Viagem', monthlyCents: 95_000 })
+    await createGoal({ name: 'Reserva', monthlyCents: 50_000 })
+    await createGoal({ name: 'Pausada', monthlyCents: 10_000, status: 'PAUSED' })
+    await createGoal({ name: 'Sem aporte', monthlyCents: 0 })
+    await createGoal({ name: 'Ligada', monthlyCents: 10_000, mode: 'LINKED' })
+
+    await checkAlerts(userId, TODAY)
+    await checkAlerts(userId, TODAY)
+
+    const sent = await reminders()
+    expect(sent).toHaveLength(1)
+    expect(sent[0]).toMatchObject({
+      dedupeKey: 'goal-reminder:2026-12',
+      title: 'Hora de guardar',
+      body: 'Viagem R$ 950,00, Reserva R$ 500,00',
+    })
+  })
+
+  it('waits for the salary', async () => {
+    await seedSalary(false)
+    await createGoal({ name: 'Viagem', monthlyCents: 95_000 })
+
+    await checkAlerts(userId, TODAY)
+
+    expect(await reminders()).toEqual([])
+  })
+
+  it('says nothing without a manual goal with a planned deposit', async () => {
+    await seedSalary(true)
+    await createGoal({ name: 'Sem aporte', monthlyCents: 0 })
+
+    await checkAlerts(userId, TODAY)
+
+    expect(await reminders()).toEqual([])
   })
 })

@@ -124,3 +124,16 @@ export async function notifyGoalsCompleted(userId: string, goals: { id: string; 
   // Sem esperar: o envio sai da rede e não pode segurar quem chamou.
   void sendPush(userId, created)
 }
+
+/**
+ * After a sync: month snapshot of linked goals, completion and its notice.
+ * Goals are an extra: a failure here is logged and never undoes the sync.
+ */
+export async function syncGoalsSafely(userId: string, month: string): Promise<void> {
+  try {
+    await writeGoalSnapshots(userId, month)
+    await notifyGoalsCompleted(userId, await completeReachedGoals(userId))
+  } catch (error) {
+    console.error('Failed to update savings goals after sync', { userId, error })
+  }
+}

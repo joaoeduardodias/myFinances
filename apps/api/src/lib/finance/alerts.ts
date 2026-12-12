@@ -4,7 +4,13 @@ import { formatBrl } from './money'
 import type { Projection } from './projection'
 
 export type NewNotification = {
-  kind: 'SPENDABLE_NEGATIVE' | 'CATEGORY_WARNING' | 'CATEGORY_EXCEEDED' | 'PURCHASE_AFFORDABLE'
+  kind:
+    | 'SPENDABLE_NEGATIVE'
+    | 'CATEGORY_WARNING'
+    | 'CATEGORY_EXCEEDED'
+    | 'PURCHASE_AFFORDABLE'
+    | 'GOAL_REMINDER'
+    | 'GOAL_COMPLETED'
   dedupeKey: string | null
   title: string
   body: string
@@ -96,5 +102,22 @@ export function decidePurchaseAlerts(
       body: `${s.description}: ${formatBrl(s.totalCents)} cabe no "Quanto posso gastar".`,
     })),
     firedIds: fired.map((s) => s.id),
+  }
+}
+
+/** Once a month, after the salary lands: how much each manual goal plans to take. */
+export function decideGoalReminder(input: {
+  today: IsoDate
+  salaryCreditThisMonth: boolean
+  goals: { name: string; monthlyCents: number }[]
+  existingKeys: Set<string>
+}): NewNotification | null {
+  const dedupeKey = `goal-reminder:${input.today.slice(0, 7)}`
+  if (!input.salaryCreditThisMonth || input.goals.length === 0 || input.existingKeys.has(dedupeKey)) return null
+  return {
+    kind: 'GOAL_REMINDER',
+    dedupeKey,
+    title: 'Hora de guardar',
+    body: input.goals.map((g) => `${g.name} ${formatBrl(g.monthlyCents)}`).join(', '),
   }
 }
