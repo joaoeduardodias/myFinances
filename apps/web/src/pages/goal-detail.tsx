@@ -114,9 +114,26 @@ export function GoalDetailPage() {
   const queryClient = useQueryClient()
   const [editing, setEditing] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const remove = useMutation({
+    mutationFn: () => deleteGoal(id),
+    onSuccess: async () => {
+      queryClient.removeQueries({ queryKey: ['goals', id], exact: true })
+      await queryClient.invalidateQueries({ queryKey: ['goals'] })
+      toast.success('Meta excluída.')
+      navigate('/metas')
+    },
+    onError: async (error) =>
+      toast.error(
+        await getApiErrorMessage(error, 'Não foi possível excluir a meta.'),
+      ),
+  })
+  // While deleting and after it, the detail must not load again: it would answer 404
+  // and flash the error before leaving the screen.
+  const deleting = remove.isPending || remove.isSuccess
   const detail = useQuery({
     queryKey: ['goals', id],
     queryFn: () => getGoal(id),
+    enabled: !deleting,
   })
   const list = useGoalsList()
   const currentMonth = todayInSaoPaulo().slice(0, 7)
@@ -131,18 +148,6 @@ export function GoalDetailPage() {
     onError: async (error) =>
       toast.error(
         await getApiErrorMessage(error, 'Não foi possível atualizar a meta.'),
-      ),
-  })
-  const remove = useMutation({
-    mutationFn: () => deleteGoal(id),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['goals'] })
-      toast.success('Meta excluída.')
-      navigate('/metas')
-    },
-    onError: async (error) =>
-      toast.error(
-        await getApiErrorMessage(error, 'Não foi possível excluir a meta.'),
       ),
   })
 

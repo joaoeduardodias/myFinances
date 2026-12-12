@@ -221,6 +221,39 @@ describe('GoalDetailScreen', () => {
     )
   })
 
+  it('does not reload the deleted goal before leaving', async () => {
+    const api = stubGoalsApi({ detail: detail() })
+    await renderWithApi(<GoalDetailScreen />)
+
+    await fireEvent.press(
+      await screen.findByRole('button', { name: 'Excluir' }),
+    )
+    await fireEvent.press(screen.getByRole('button', { name: 'Excluir meta' }))
+
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/goals'))
+    const detailLoads = api
+      .requests()
+      .filter((r) => r.method === 'GET' && r.path === '/goals/g1')
+    expect(detailLoads).toHaveLength(1)
+  })
+
+  it('asks for a valid date when the typed date is not real', async () => {
+    const api = stubGoalsApi({ detail: detail() })
+    await renderWithApi(<GoalDetailScreen />)
+
+    await fireEvent.press(
+      await screen.findByRole('button', { name: 'Aporte extra' }),
+    )
+    await fireEvent.changeText(screen.getByLabelText('Valor'), '100')
+    await fireEvent.changeText(screen.getByLabelText('Data'), '31/02/2026')
+    await fireEvent.press(screen.getByRole('button', { name: 'Registrar' }))
+
+    expect(
+      await screen.findByText('Informe uma data válida.'),
+    ).toBeOnTheScreen()
+    expect(api.requests().some((r) => r.method === 'POST')).toBe(false)
+  })
+
   it('lists the contributions, newest first', async () => {
     stubGoalsApi({ detail: detail() })
     await renderWithApi(<GoalDetailScreen />)

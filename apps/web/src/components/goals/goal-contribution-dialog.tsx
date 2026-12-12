@@ -3,6 +3,7 @@ import {
   formatBRL,
   getApiErrorMessage,
   goalProgressPercent,
+  isRealIsoDate,
   LINKED_CONTRIBUTION_TEXT,
   monthsToTarget,
   parseReaisToCents,
@@ -92,7 +93,8 @@ export function GoalContributionDialog({
   function submit(event: React.FormEvent) {
     event.preventDefault()
     if (!amountCents) return setError('Informe um valor maior que zero.')
-    if (!date || date > todayInSaoPaulo())
+    if (!isRealIsoDate(date)) return setError('Informe uma data válida.')
+    if (date > todayInSaoPaulo())
       return setError('A data não pode ser no futuro.')
     setError(null)
     save.mutate()

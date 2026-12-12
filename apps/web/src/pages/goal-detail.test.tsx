@@ -257,6 +257,38 @@ describe('GoalDetailPage', () => {
     expect(await screen.findByText('Lista de metas')).toBeInTheDocument()
   })
 
+  it('does not reload the deleted goal before leaving', async () => {
+    const user = userEvent.setup()
+    vi.mocked(deleteGoal).mockResolvedValue(undefined)
+    setup()
+
+    await user.click(await screen.findByRole('button', { name: 'Excluir' }))
+    await user.click(
+      await screen.findByRole('button', { name: 'Excluir meta' }),
+    )
+
+    expect(await screen.findByText('Lista de metas')).toBeInTheDocument()
+    expect(getGoal).toHaveBeenCalledTimes(1)
+  })
+
+  it('asks for a valid date when the date is cleared', async () => {
+    const user = userEvent.setup()
+    setup()
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Aporte extra' }),
+    )
+    const dialog = await screen.findByRole('dialog')
+    await user.type(within(dialog).getByLabelText('Valor'), '100')
+    await user.clear(within(dialog).getByLabelText('Data'))
+    await user.click(within(dialog).getByRole('button', { name: 'Registrar' }))
+
+    expect(
+      within(dialog).getByText('Informe uma data válida.'),
+    ).toBeInTheDocument()
+    expect(createContribution).not.toHaveBeenCalled()
+  })
+
   it('lists the contributions in a sortable table', async () => {
     const user = userEvent.setup()
     setup()
