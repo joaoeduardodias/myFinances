@@ -18,6 +18,11 @@ import { getConnections } from './connections/get-connections'
 import { revokeConnectionRoute } from './connections/revoke-connection'
 import { syncConnectionRoute } from './connections/sync-connection'
 import { getDashboard } from './dashboard/get-dashboard'
+import { createContributionRoute } from './goals/create-contribution'
+import { deleteGoalRoute } from './goals/delete-goal'
+import { getGoalRoute } from './goals/get-goal'
+import { listGoalsRoute } from './goals/list-goals'
+import { updateGoalRoute } from './goals/update-goal'
 import { getDebts } from './holdings/get-debts'
 import { getInvestments } from './holdings/get-investments'
 import { getCategoryLimits } from './limits/get-category-limits'
@@ -96,6 +101,7 @@ describe('isolamento entre usuários', () => {
   let payslipId: string
   let walletBId: string
   let simulationId: string
+  let goalId: string
 
   async function cleanUp() {
     await prisma.user.deleteMany({ where: { email: { endsWith: EMAIL_DOMAIN } } })
@@ -209,6 +215,17 @@ describe('isolamento entre usuários', () => {
       data: { userId: userAId, description: 'TV', totalCents: 320_000, installments: 10, paymentMethod: 'BOOKLET', firstDueDate: toDbDate('2027-01-05') },
     })
     simulationId = simulation.id
+    const goal = await prisma.savingsGoal.create({
+      data: {
+        userId: userAId,
+        name: 'Meta de A',
+        category: 'TRAVEL',
+        targetCents: 100_000,
+        mode: 'MANUAL',
+        contributions: { create: { kind: 'DEPOSIT', amountCents: 10_000, date: new Date('2026-01-10') } },
+      },
+    })
+    goalId = goal.id
 
     await prisma.categoryLimit.create({
       data: { userId: userAId, category: 'Mercado', status: 'ACTIVE', limitCents: 70_000, reviewedMonth: '2026-01' },
@@ -263,6 +280,11 @@ describe('isolamento entre usuários', () => {
       decideSimulationRoute,
       setSimulationAlertRoute,
       commentSimulationRoute,
+      listGoalsRoute,
+      getGoalRoute,
+      updateGoalRoute,
+      deleteGoalRoute,
+      createContributionRoute,
     )
     tokenB = await signToken(app, { sub: userBId })
   })
@@ -285,6 +307,7 @@ describe('isolamento entre usuários', () => {
       ['/advisor/simulations', 'simulations'],
       ['/investments', 'investments'],
       ['/debts', 'debts'],
+      ['/goals', 'goals'],
     ])('GET %s', async (url, key) => {
       const tokenA = await signToken(app, { sub: userAId })
       const res = await app.inject({ method: 'GET', url, headers: authHeaders(tokenA) })
@@ -325,6 +348,7 @@ describe('isolamento entre usuários', () => {
       ['/payslips', 'payslips'],
       ['/investments', 'investments'],
       ['/debts', 'debts'],
+      ['/goals', 'goals'],
     ])('GET %s', async (url, key) => {
       const res = await app.inject({ method: 'GET', url, headers: asB() })
       expect(res.statusCode).toBe(200)
@@ -453,10 +477,20 @@ describe('isolamento entre usuários', () => {
       recurrenceId,
       payslipId,
       simulationId,
+      goalId,
     })
 
     const cases: Array<[string, string, (i: ReturnType<typeof ids>) => string, unknown?]> = [
       ['DELETE', 'connections/:id', (i) => `/connections/${i.connectionId}`],
+      ['GET', 'goals/:id', (i) => `/goals/${i.goalId}`],
+      ['PATCH', 'goals/:id', (i) => `/goals/${i.goalId}`, { name: 'Meta de B' }],
+      ['DELETE', 'goals/:id', (i) => `/goals/${i.goalId}`],
+      [
+        'POST',
+        'goals/:id/contributions',
+        (i) => `/goals/${i.goalId}/contributions`,
+        { kind: 'WITHDRAWAL', amountCents: 10_000, date: '2026-01-10' },
+      ],
       ['PATCH', 'advisor/simulations/:id/decision', (i) => `/advisor/simulations/${i.simulationId}/decision`, { decision: 'BOUGHT' }],
       ['POST', 'advisor/simulations/:id/comment', (i) => `/advisor/simulations/${i.simulationId}/comment`],
       ['PATCH', 'advisor/simulations/:id/alert', (i) => `/advisor/simulations/${i.simulationId}/alert`, { active: true }],
@@ -590,6 +624,9 @@ describe('isolamento entre usuários', () => {
       expect(recurrence.status).toBe('SUGGESTED')
       expect(await prisma.recurrenceLinkDismissal.count({ where: { recurrenceId } })).toBe(0)
       expect(payslip).not.toBeNull()
+      const goal = await prisma.savingsGoal.findUniqueOrThrow({ where: { id: goalId }, include: { contributions: true } })
+      expect(goal.name).toBe('Meta de A')
+      expect(goal.contributions).toHaveLength(1)
     })
   })
 

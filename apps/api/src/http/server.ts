@@ -56,6 +56,14 @@ import { revokeConnectionRoute } from './routes/connections/revoke-connection'
 import { syncAll } from './routes/connections/sync-all'
 import { syncConnectionRoute } from './routes/connections/sync-connection'
 import { getDashboard } from './routes/dashboard/get-dashboard'
+import { createContributionRoute } from './routes/goals/create-contribution'
+import { createGoalRoute } from './routes/goals/create-goal'
+import { deleteContributionRoute } from './routes/goals/delete-contribution'
+import { deleteGoalRoute } from './routes/goals/delete-goal'
+import { getGoalRoute } from './routes/goals/get-goal'
+import { listGoalSourcesRoute } from './routes/goals/list-goal-sources'
+import { listGoalsRoute } from './routes/goals/list-goals'
+import { updateGoalRoute } from './routes/goals/update-goal'
 import { health } from './routes/health/health'
 import { getDebts } from './routes/holdings/get-debts'
 import { getInvestments } from './routes/holdings/get-investments'
@@ -187,6 +195,14 @@ app.register(deleteConnection)
 app.register(revokeConnectionRoute)
 app.register(getInvestments)
 app.register(getDebts)
+app.register(listGoalsRoute)
+app.register(getGoalRoute)
+app.register(createGoalRoute)
+app.register(updateGoalRoute)
+app.register(deleteGoalRoute)
+app.register(createContributionRoute)
+app.register(deleteContributionRoute)
+app.register(listGoalSourcesRoute)
 app.register(syncConnectionRoute)
 app.register(syncAll)
 app.register(getAccounts)

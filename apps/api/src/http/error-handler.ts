@@ -228,7 +228,8 @@ export function errorHandler(
     return reply.status(401).send({ message: error.message })
   }
   if (error instanceof BadRequestError) {
-    return reply.status(400).send({ message: error.message })
+    const { details } = error as BadRequestError
+    return reply.status(400).send({ ...details, message: error.message })
   }
   if (error instanceof ConflictError) {
     // O instanceof estreita para FastifyError (o `details` é opcional).
