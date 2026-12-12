@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  goalHistoryPoints,
   goalPace,
+  goalProjectionPoints,
   goalScenarios,
   goalTerm,
   homeGoals,
@@ -272,5 +274,99 @@ describe('homeGoals', () => {
       goal({ id: 'mid', deadlineMonth: '2028-01' }),
     ]
     expect(homeGoals(goals).map((g) => g.id)).toEqual(['soon', 'mid', 'late'])
+  })
+})
+
+describe('goalHistoryPoints', () => {
+  it('a manual goal accumulates deposits minus withdrawals by month', () => {
+    const points = goalHistoryPoints({
+      goal: goal({ mode: 'MANUAL' }),
+      contributions: [
+        {
+          id: 'a',
+          kind: 'DEPOSIT',
+          amountCents: 10_000,
+          date: '2026-10-05',
+          note: null,
+        },
+        {
+          id: 'b',
+          kind: 'DEPOSIT',
+          amountCents: 5_000,
+          date: '2026-12-01',
+          note: null,
+        },
+        {
+          id: 'c',
+          kind: 'WITHDRAWAL',
+          amountCents: 2_000,
+          date: '2026-12-20',
+          note: null,
+        },
+        {
+          id: 'd',
+          kind: 'DEPOSIT',
+          amountCents: 1_000,
+          date: '2026-10-30',
+          note: null,
+        },
+      ],
+      snapshots: [{ month: '2026-11', savedCents: 999 }],
+    })
+    expect(points).toEqual([
+      { month: '2026-10', savedCents: 11_000 },
+      { month: '2026-12', savedCents: 14_000 },
+    ])
+  })
+
+  it('a linked goal uses the monthly snapshots', () => {
+    const snapshots = [
+      { month: '2026-11', savedCents: 40_000 },
+      { month: '2026-12', savedCents: 48_600 },
+    ]
+    expect(
+      goalHistoryPoints({
+        goal: goal({ mode: 'LINKED' }),
+        contributions: [],
+        snapshots,
+      }),
+    ).toEqual(snapshots)
+  })
+})
+
+describe('goalProjectionPoints', () => {
+  it('projects month by month until the target', () => {
+    const points = goalProjectionPoints(
+      goal({
+        savedCents: 0,
+        targetCents: 30_000,
+        monthlyCents: 10_000,
+        annualRate: null,
+      }),
+      '2026-12',
+    )
+    expect(points).toEqual([
+      { month: '2026-12', savedCents: 0 },
+      { month: '2027-01', savedCents: 10_000 },
+      { month: '2027-02', savedCents: 20_000 },
+      { month: '2027-03', savedCents: 30_000 },
+    ])
+  })
+
+  it('stops at 60 months when the target is never reached', () => {
+    const points = goalProjectionPoints(
+      goal({
+        savedCents: 0,
+        targetCents: 10_000_000,
+        monthlyCents: 0,
+        annualRate: null,
+      }),
+      '2026-12',
+    )
+    expect(points).toHaveLength(61)
+    expect(points[points.length - 1]).toEqual({
+      month: '2031-12',
+      savedCents: 0,
+    })
   })
 })

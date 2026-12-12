@@ -1,5 +1,5 @@
 import { annualToMonthlyRate } from './holdings'
-import type { SavingsGoal } from './http/goals'
+import type { GoalDetail, SavingsGoal } from './http/goals'
 
 /** Projeção que passa disso é tratada como "não chega". */
 const MAX_GOAL_MONTHS = 600
@@ -189,4 +189,45 @@ export function homeGoals(goals: SavingsGoal[], count = 3): SavingsGoal[] {
       ),
     )
     .slice(0, count)
+}
+
+export type GoalPoint = { month: string; savedCents: number }
+
+const MAX_PROJECTION_MONTHS = 60
+
+/** Manual goals: running total of the contributions by month. Linked goals: the monthly snapshots. */
+export function goalHistoryPoints({
+  goal,
+  contributions,
+  snapshots,
+}: GoalDetail): GoalPoint[] {
+  if (goal.mode === 'LINKED') return snapshots
+  const byMonth = new Map<string, number>()
+  for (const c of contributions) {
+    const month = c.date.slice(0, 7)
+    const delta = c.kind === 'DEPOSIT' ? c.amountCents : -c.amountCents
+    byMonth.set(month, (byMonth.get(month) ?? 0) + delta)
+  }
+  let running = 0
+  return [...byMonth.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([month, delta]) => {
+      running += delta
+      return { month, savedCents: running }
+    })
+}
+
+/** Month-by-month projection from now until the target, capped at five years. */
+export function goalProjectionPoints(
+  goal: SavingsGoal,
+  currentMonth: string,
+): GoalPoint[] {
+  const months = Math.min(
+    monthsToTarget(goal) ?? MAX_PROJECTION_MONTHS,
+    MAX_PROJECTION_MONTHS,
+  )
+  return Array.from({ length: months + 1 }, (_, n) => ({
+    month: monthAfter(currentMonth, n),
+    savedCents: projectedBalance({ ...goal, months: n }),
+  }))
 }

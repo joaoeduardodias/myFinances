@@ -35,10 +35,12 @@ export {
 } from './format'
 export type { GoalForm } from './goal-form'
 export { goalFormSchema, toGoalInput } from './goal-form'
-export type { GoalPace, GoalScenario, GoalTerm } from './goals'
+export type { GoalPace, GoalPoint, GoalScenario, GoalTerm } from './goals'
 export {
   GOALS_QUERY_KEY,
+  goalHistoryPoints,
   goalPace,
+  goalProjectionPoints,
   goalScenarios,
   goalTerm,
   homeGoals,

@@ -1,9 +1,8 @@
 import {
   formatBRL,
   formatShortMonth,
-  monthAfter,
-  monthsToTarget,
-  projectedBalance,
+  goalHistoryPoints,
+  goalProjectionPoints,
 } from '@myfinances/core'
 import type { GoalDetail } from '@myfinances/core/http/goals'
 import { useState } from 'react'
@@ -20,50 +19,11 @@ import {
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 
-const MAX_PROJECTION_POINTS = 60
 const compactBRL = new Intl.NumberFormat('pt-BR', {
   notation: 'compact',
   style: 'currency',
   currency: 'BRL',
 })
-
-type Point = { month: string; savedCents: number }
-
-/** Manual goals: running total of deposits by month. Linked goals: the monthly snapshots. */
-function historyPoints({
-  goal,
-  contributions,
-  snapshots,
-}: GoalDetail): Point[] {
-  if (goal.mode === 'LINKED') return snapshots
-  const byMonth = new Map<string, number>()
-  for (const c of contributions) {
-    const month = c.date.slice(0, 7)
-    byMonth.set(
-      month,
-      (byMonth.get(month) ?? 0) +
-        (c.kind === 'DEPOSIT' ? c.amountCents : -c.amountCents),
-    )
-  }
-  let running = 0
-  return [...byMonth.entries()]
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([month, delta]) => {
-      running += delta
-      return { month, savedCents: running }
-    })
-}
-
-function projectionPoints({ goal }: GoalDetail, currentMonth: string): Point[] {
-  const months = Math.min(
-    monthsToTarget(goal) ?? MAX_PROJECTION_POINTS,
-    MAX_PROJECTION_POINTS,
-  )
-  return Array.from({ length: months + 1 }, (_, n) => ({
-    month: monthAfter(currentMonth, n),
-    savedCents: projectedBalance({ ...goal, months: n }),
-  }))
-}
 
 export function GoalHistoryChart({
   detail,
@@ -75,8 +35,8 @@ export function GoalHistoryChart({
   const [view, setView] = useState<'history' | 'projection'>('history')
   const points =
     view === 'history'
-      ? historyPoints(detail)
-      : projectionPoints(detail, currentMonth)
+      ? goalHistoryPoints(detail)
+      : goalProjectionPoints(detail.goal, currentMonth)
   const data = points.map((p) => ({ ...p, label: formatShortMonth(p.month) }))
 
   return (
