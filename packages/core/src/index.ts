@@ -33,6 +33,33 @@ export {
   HIDDEN_MONEY,
   maskMoneyText,
 } from './format'
+export type { GoalForm } from './goal-form'
+export { goalFormSchema, toGoalInput } from './goal-form'
+export type { GoalPace, GoalScenario, GoalTerm } from './goals'
+export {
+  GOALS_QUERY_KEY,
+  goalPace,
+  goalScenarios,
+  goalTerm,
+  homeGoals,
+  monthAfter,
+  monthsBetween,
+  monthsToTarget,
+  pickOptimization,
+  projectedBalance,
+  requiredMonthly,
+} from './goals'
+export {
+  arrivalText,
+  GOAL_CATEGORY_LABELS,
+  GOAL_PACE_LABELS,
+  GOAL_STATUS_LABELS,
+  goalOriginText,
+  goalProgressPercent,
+  LINKED_CONTRIBUTION_TEXT,
+  SOURCES_MISSING_TEXT,
+  viabilityText,
+} from './goals-presentation'
 export type {
   DebtSimulation,
   PayoffComparison,
