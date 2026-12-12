@@ -38,6 +38,7 @@ model User {
   /// Perfil do consultor; nulo = não informado.
   dependents    Int?
   purchaseSimulations PurchaseSimulation[]
+  savingsGoals  SavingsGoal[]
 
   @@map("users")
 }
@@ -163,6 +164,7 @@ model Investment {
   rate               Float?
   rateType           String?    @map("rate_type")
   dueDate            DateTime?  @map("due_date") @db.Date
+  goalSource         GoalSource?
   updatedAt          DateTime   @updatedAt @map("updated_at")
 
   @@index([userId])
@@ -215,6 +217,7 @@ model Account {
   transactions    Transaction[]
   cardBills       CardBill[]
   recurrences     Recurrence[]
+  goalSource      GoalSource?
 
   @@index([userId])
   @@map("accounts")
@@ -421,6 +424,8 @@ enum NotificationKind {
   CATEGORY_WARNING
   CATEGORY_EXCEEDED
   PURCHASE_AFFORDABLE
+  GOAL_REMINDER
+  GOAL_COMPLETED
 }
 
 model Notification {
@@ -554,4 +559,95 @@ model PurchaseSimulation {
 
   @@index([userId, createdAt])
   @@map("purchase_simulations")
+}
+
+enum GoalCategory {
+  TRAVEL
+  RESERVE
+  ASSETS
+  INVESTMENTS
+  OTHER
+}
+
+enum GoalMode {
+  MANUAL
+  LINKED
+}
+
+enum GoalStatus {
+  ACTIVE
+  PAUSED
+  COMPLETED
+  ARCHIVED
+}
+
+enum GoalContributionKind {
+  DEPOSIT
+  WITHDRAWAL
+}
+
+/// Meta de juntar dinheiro (Metas & Sonhos). Separada das metas do consultor.
+model SavingsGoal {
+  id            String               @id @default(uuid())
+  userId        String               @map("user_id")
+  user          User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name          String
+  category      GoalCategory
+  targetCents   Int                  @map("target_cents")
+  /// YYYY-MM; sem prazo quando nulo.
+  deadlineMonth String?              @map("deadline_month")
+  monthlyCents  Int                  @default(0) @map("monthly_cents")
+  /// Fração ao ano (0.1065 = 10,65%).
+  annualRate    Float?               @map("annual_rate")
+  /// LINKED: o guardado é o saldo das fontes; MANUAL: aportes − resgates.
+  mode          GoalMode
+  status        GoalStatus           @default(ACTIVE)
+  completedAt   DateTime?            @map("completed_at")
+  createdAt     DateTime             @default(now()) @map("created_at")
+  updatedAt     DateTime             @updatedAt @map("updated_at")
+  sources       GoalSource[]
+  contributions GoalContribution[]
+  snapshots     GoalSnapshot[]
+
+  @@index([userId])
+  @@map("savings_goals")
+}
+
+/// Fonte da Pluggy de uma meta ligada: um investimento ou uma conta, de uma meta só.
+model GoalSource {
+  id           String      @id @default(uuid())
+  goalId       String      @map("goal_id")
+  goal         SavingsGoal @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  investmentId String?     @unique @map("investment_id")
+  investment   Investment? @relation(fields: [investmentId], references: [id], onDelete: Cascade)
+  accountId    String?     @unique @map("account_id")
+  account      Account?    @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([goalId])
+  @@map("goal_sources")
+}
+
+model GoalContribution {
+  id          String               @id @default(uuid())
+  goalId      String               @map("goal_id")
+  goal        SavingsGoal          @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  kind        GoalContributionKind
+  amountCents Int                  @map("amount_cents")
+  date        DateTime             @db.Date
+  note        String?
+  createdAt   DateTime             @default(now()) @map("created_at")
+
+  @@index([goalId])
+  @@map("goal_contributions")
+}
+
+/// Guardado de uma meta ligada no mês, regravado a cada sincronização.
+model GoalSnapshot {
+  goalId     String      @map("goal_id")
+  goal       SavingsGoal @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  month      String
+  savedCents Int         @map("saved_cents")
+
+  @@id([goalId, month])
+  @@map("goal_snapshots")
 }
