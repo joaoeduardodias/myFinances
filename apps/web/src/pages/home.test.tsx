@@ -12,6 +12,8 @@ import { getAdvisor } from '@/http/advisor'
 import { getProfile } from '@/http/auth'
 import { type Connection, listConnections } from '@/http/connections'
 import { type Dashboard, getDashboard, syncAll } from '@/http/dashboard'
+import { listGoals } from '@/http/goals'
+import { goalFixture } from '@/test/goal-fixtures'
 
 import { Home } from './home'
 
@@ -29,6 +31,7 @@ vi.mock('@/http/advisor', () => ({
   endAdvisorGoal: vi.fn(),
 }))
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
+vi.mock('@/http/goals', () => ({ listGoals: vi.fn() }))
 
 const base: Dashboard = {
   today: '2026-10-22',
@@ -176,6 +179,10 @@ describe('Home', () => {
       user: { name: 'João Dias' },
     } as Awaited<ReturnType<typeof getProfile>>)
     vi.mocked(getAdvisor).mockReturnValue(new Promise(() => {}))
+    vi.mocked(listGoals).mockResolvedValue({
+      goals: [],
+      freeSurplusCents: null,
+    })
   })
 
   it('shows what can be spent and the per-day line', async () => {
@@ -570,5 +577,77 @@ describe('Home', () => {
     await screen.findByText('R$ 700,00')
     await user.click(screen.getByRole('button', { name: 'Sincronizar' }))
     await waitFor(() => expect(syncAll).toHaveBeenCalledWith(true))
+  })
+
+  it('shows the three active goals with the nearest deadline, linking to Metas', async () => {
+    vi.mocked(listGoals).mockResolvedValue({
+      freeSurplusCents: null,
+      goals: [
+        goalFixture({ id: 'a', name: 'Sem prazo', deadlineMonth: null }),
+        goalFixture({ id: 'b', name: 'Carro', deadlineMonth: '2029-01' }),
+        goalFixture({
+          id: 'c',
+          name: 'Viagem',
+          deadlineMonth: '2027-06',
+          savedCents: 60_000,
+          targetCents: 120_000,
+        }),
+        goalFixture({ id: 'd', name: 'Reserva', deadlineMonth: '2028-01' }),
+        goalFixture({
+          id: 'e',
+          name: 'Pausada',
+          deadlineMonth: '2027-01',
+          status: 'PAUSED',
+        }),
+      ],
+    })
+    renderHome()
+    const card = await screen.findByRole('region', {
+      name: 'Metas em andamento',
+    })
+    const items = within(card).getAllByRole('listitem')
+    expect(items.map((i) => i.getAttribute('aria-label'))).toEqual([
+      'Viagem',
+      'Reserva',
+      'Carro',
+    ])
+    expect(within(items[0]).getByText('50%')).toBeInTheDocument()
+    expect(
+      within(items[0]).getByText('R$ 600,00 de R$ 1.200,00'),
+    ).toBeInTheDocument()
+    expect(within(items[0]).getByRole('progressbar')).toHaveAttribute(
+      'aria-valuenow',
+      '50',
+    )
+    expect(
+      within(card).getByRole('link', { name: 'Ver metas' }),
+    ).toHaveAttribute('href', '/metas')
+  })
+
+  it('hides the goals card without active goals', async () => {
+    vi.mocked(listGoals).mockResolvedValue({
+      freeSurplusCents: null,
+      goals: [goalFixture({ status: 'COMPLETED' })],
+    })
+    renderHome()
+    await screen.findByRole('region', { name: 'Seu patrimônio' })
+    await waitFor(() => expect(listGoals).toHaveBeenCalled())
+    expect(
+      screen.queryByRole('region', { name: 'Metas em andamento' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('eye hides the goal values', async () => {
+    localStorage.setItem(HIDE_VALUES_STORAGE_KEY, 'true')
+    vi.mocked(listGoals).mockResolvedValue({
+      freeSurplusCents: null,
+      goals: [goalFixture()],
+    })
+    renderHome()
+    const card = await screen.findByRole('region', {
+      name: 'Metas em andamento',
+    })
+    expect(card.textContent).not.toMatch(/R\$\s?\d/)
+    expect(within(card).getByText('40,5%')).toBeInTheDocument()
   })
 })

@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 import { ConnectedAccounts } from '@/components/accounts-overview'
 import { AdvisorCard } from '@/components/advisor-card'
+import { GoalsCard } from '@/components/home/goals-card'
 import { HomeHeader } from '@/components/home/home-header'
 import { NetWorthCard } from '@/components/home/net-worth-card'
 import { SpendCard } from '@/components/home/spend-card'
@@ -86,6 +87,9 @@ function DashboardContent({ data }: { data: Dashboard }) {
         </div>
         <div className="order-5 xl:order-none">
           <SpendCard data={data} />
+        </div>
+        <div className="order-8 xl:order-none empty:hidden">
+          <GoalsCard />
         </div>
       </aside>
     </div>
