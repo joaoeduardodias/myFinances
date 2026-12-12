@@ -15,6 +15,7 @@ import { AccountsCarousel } from './accounts-carousel'
 import { AdvisorSummaryCard } from './advisor-summary-card'
 import { FlowChart } from './flow-chart'
 import { FlowSummary } from './flow-summary'
+import { GoalsCard } from './goals-card'
 import { HomeHeader } from './home-header'
 import { NetWorthCard } from './net-worth-card'
 import { PayablesCard } from './payables-card'
@@ -117,6 +118,7 @@ export function HomeScreen() {
           today={data.today}
           windowEnd={data.windowEnd}
         />
+        <GoalsCard />
       </View>
     )
   }

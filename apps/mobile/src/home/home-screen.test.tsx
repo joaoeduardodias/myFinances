@@ -10,6 +10,7 @@ import {
   restoreFetch,
   withFetch,
 } from '@/test-utils/auth-app'
+import { goalFixture } from '@/test-utils/goal-api'
 
 beforeEach(async () => {
   await AsyncStorage.clear()
@@ -164,6 +165,7 @@ interface Answers {
   connections?: unknown[]
   profile?: () => Response
   advisor?: () => Response
+  goals?: unknown[]
 }
 
 function handle(answers: Answers = {}) {
@@ -189,6 +191,12 @@ function handle(answers: Answers = {}) {
     }
     if (path.endsWith('/advisor')) {
       return answers.advisor?.() ?? jsonResponse(200, advisor)
+    }
+    if (path.endsWith('/goals')) {
+      return jsonResponse(200, {
+        goals: answers.goals ?? [],
+        freeSurplusCents: null,
+      })
     }
     if (path.endsWith('/sync')) return jsonResponse(200, { synced: 0 })
     return jsonResponse(404, { message: 'not found' })
@@ -610,5 +618,54 @@ describe('Home tab', () => {
     expect(
       screen.queryByText('Conversar com o consultor'),
     ).not.toBeOnTheScreen()
+  })
+
+  it('shows the three active goals with the nearest deadline and opens Metas', async () => {
+    const { app } = await renderHome({
+      goals: [
+        goalFixture({ id: 'a', name: 'Sem prazo', deadlineMonth: null }),
+        goalFixture({ id: 'b', name: 'Carro', deadlineMonth: '2029-01' }),
+        goalFixture({
+          id: 'c',
+          name: 'Viagem',
+          deadlineMonth: '2027-06',
+          savedCents: 60_000,
+          targetCents: 120_000,
+        }),
+        goalFixture({ id: 'd', name: 'Reserva', deadlineMonth: '2028-01' }),
+        goalFixture({
+          id: 'e',
+          name: 'Pausada',
+          deadlineMonth: '2027-01',
+          status: 'PAUSED',
+        }),
+      ],
+    })
+
+    const card = within(await screen.findByTestId('goals-card'))
+    expect(
+      card.getAllByTestId('home-goal').map((g) => g.props.accessibilityLabel),
+    ).toEqual(['Viagem', 'Reserva', 'Carro'])
+    expect(card.getByText('50%')).toBeOnTheScreen()
+    expect(card.getByText('R$ 600,00 de R$ 1.200,00')).toBeOnTheScreen()
+    await fireEvent.press(card.getByRole('button', { name: 'Ver metas' }))
+    expect(app.getPathname()).toBe('/goals')
+  })
+
+  it('hides the goals card without active goals', async () => {
+    await renderHome({ goals: [goalFixture({ status: 'COMPLETED' })] })
+    await screen.findByText('Nubank')
+
+    expect(screen.queryByTestId('goals-card')).not.toBeOnTheScreen()
+  })
+
+  it('eye hides the goal values', async () => {
+    await AsyncStorage.setItem(HIDE_VALUES_STORAGE_KEY, 'true')
+    await renderHome({ goals: [goalFixture()] })
+
+    const card = within(await screen.findByTestId('goals-card'))
+    await screen.findByRole('button', { name: 'Mostrar valores' })
+    expect(card.queryAllByText(/R\$\s?\d/)).toHaveLength(0)
+    expect(card.getByText('40,5%')).toBeOnTheScreen()
   })
 })

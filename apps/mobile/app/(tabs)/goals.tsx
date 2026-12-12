@@ -1,1 +1,1 @@
-export { GoalsScreen as default } from '@/tabs/placeholder-screen'
+export { GoalsScreen as default } from '@/goals/goals-screen'

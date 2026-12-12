@@ -4,9 +4,11 @@ import { render } from '@testing-library/react-native'
 import type { ReactElement } from 'react'
 
 import { HideValuesProvider } from '@/components/hide-values'
+import { ThemeProvider } from '@/theme/theme-provider'
+
 import { TEST_API_URL } from './auth-app'
 
-/** Renders one component with the API client, query cache and eye provider, no router. */
+/** Renders one component with the API client, query cache, theme and eye provider, no router. */
 export async function renderWithApi(ui: ReactElement) {
   configureApi(
     createApiClient({
@@ -27,9 +29,11 @@ export async function renderWithApi(ui: ReactElement) {
     },
   })
   const result = await render(
-    <QueryClientProvider client={queryClient}>
-      <HideValuesProvider>{ui}</HideValuesProvider>
-    </QueryClientProvider>,
+    <ThemeProvider>
+      <QueryClientProvider client={queryClient}>
+        <HideValuesProvider>{ui}</HideValuesProvider>
+      </QueryClientProvider>
+    </ThemeProvider>,
   )
   return { ...result, queryClient }
 }
