@@ -7,6 +7,8 @@ import { AnalysisPage } from '@/pages/analysis'
 import { CardDetail } from '@/pages/card-detail'
 import { Cards } from '@/pages/cards'
 import { Connections } from '@/pages/connections'
+import { GoalDetailPage } from '@/pages/goal-detail'
+import { GoalNewPage } from '@/pages/goal-new'
 import { GoalsPage } from '@/pages/goals'
 import { HoldingsPage } from '@/pages/holdings'
 import { Home } from '@/pages/home'
@@ -32,6 +34,8 @@ export const router = createBrowserRouter([
           { path: '/transacoes', element: <Transactions /> },
           { path: '/consultor', element: <AdvisorPage /> },
           { path: '/metas', element: <GoalsPage /> },
+          { path: '/metas/nova', element: <GoalNewPage /> },
+          { path: '/metas/:id', element: <GoalDetailPage /> },
           { path: '/perfil', element: <Profile /> },
           { path: '/analise', element: <AnalysisPage /> },
           { path: '/limites', element: <Limits /> },

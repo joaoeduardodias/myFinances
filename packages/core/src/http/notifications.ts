@@ -5,6 +5,8 @@ export type NotificationKind =
   | 'CATEGORY_WARNING'
   | 'CATEGORY_EXCEEDED'
   | 'PURCHASE_AFFORDABLE'
+  | 'GOAL_REMINDER'
+  | 'GOAL_COMPLETED'
 
 export interface AppNotification {
   id: string
