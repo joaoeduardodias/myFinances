@@ -49,7 +49,7 @@ describe('Profile', () => {
     const expected: Record<string, string> = {
       Análise: '/analise',
       Patrimônio: '/patrimonio',
-      Limites: '/limites',
+      Planejamento: '/planejamento',
       Cartões: '/cartoes',
       Recorrentes: '/recorrentes',
       Holerites: '/holerites',

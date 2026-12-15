@@ -2,6 +2,7 @@ import { createBrowserRouter } from 'react-router-dom'
 
 import { AppLayout } from '@/components/app-layout'
 import { ProtectedRoute } from '@/components/protected-route'
+import { RedirectWithSearch } from '@/components/redirect-with-search'
 import { AdvisorPage } from '@/pages/advisor'
 import { AnalysisPage } from '@/pages/analysis'
 import { CardDetail } from '@/pages/card-detail'
@@ -12,10 +13,10 @@ import { GoalNewPage } from '@/pages/goal-new'
 import { GoalsPage } from '@/pages/goals'
 import { HoldingsPage } from '@/pages/holdings'
 import { Home } from '@/pages/home'
-import { Limits } from '@/pages/limits'
 import { Login } from '@/pages/login'
 import { PayslipDetail } from '@/pages/payslip-detail'
 import { Payslips } from '@/pages/payslips'
+import { PlanningPage } from '@/pages/planning'
 import { Profile } from '@/pages/profile'
 import { Recurring } from '@/pages/recurring'
 import { Register } from '@/pages/register'
@@ -38,7 +39,11 @@ export const router = createBrowserRouter([
           { path: '/metas/:id', element: <GoalDetailPage /> },
           { path: '/perfil', element: <Profile /> },
           { path: '/analise', element: <AnalysisPage /> },
-          { path: '/limites', element: <Limits /> },
+          { path: '/planejamento', element: <PlanningPage /> },
+          {
+            path: '/limites',
+            element: <RedirectWithSearch to="/planejamento" />,
+          },
           { path: '/cartoes', element: <Cards /> },
           { path: '/cartoes/:id', element: <CardDetail /> },
           { path: '/recorrentes', element: <Recurring /> },

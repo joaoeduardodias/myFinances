@@ -34,7 +34,7 @@ export const mainNavItems: NavItemConfig[] = [
 export const moreNavItems: NavItemConfig[] = [
   { to: '/analise', label: 'Análise', icon: ChartPieIcon },
   { to: '/patrimonio', label: 'Patrimônio', icon: LandmarkIcon },
-  { to: '/limites', label: 'Limites', icon: GaugeIcon },
+  { to: '/planejamento', label: 'Planejamento', icon: GaugeIcon },
   { to: '/cartoes', label: 'Cartões', icon: CreditCardIcon },
   { to: '/recorrentes', label: 'Recorrentes', icon: RepeatIcon },
   { to: '/holerites', label: 'Holerites', icon: FileTextIcon },

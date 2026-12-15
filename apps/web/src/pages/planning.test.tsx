@@ -1,22 +1,25 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-
+import { type Dashboard, getDashboard } from '@/http/dashboard'
 import {
   type CategoryLimit,
+  type CategoryLimits,
   declineCategoryLimit,
   getCategoryLimits,
   setCategoryLimit,
 } from '@/http/limits'
 
-import { Limits } from './limits'
+import { PlanningPage } from './planning'
 
 vi.mock('@/http/limits', () => ({
   getCategoryLimits: vi.fn(),
   setCategoryLimit: vi.fn(),
   declineCategoryLimit: vi.fn(),
 }))
+vi.mock('@/http/dashboard', () => ({ getDashboard: vi.fn() }))
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 
 const limit = (over: Partial<CategoryLimit>): CategoryLimit => ({
@@ -43,19 +46,62 @@ const LIMITS: CategoryLimit[] = [
   limit({ category: 'Pets', status: 'DECLINED', spentCents: 500 }),
 ]
 
-function renderPage(limits: CategoryLimit[] = LIMITS) {
-  vi.mocked(getCategoryLimits).mockResolvedValue({ month: '2026-10', limits })
+const DASHBOARD = {
+  today: '2026-10-05',
+  nextIncome: {
+    recurrenceId: 'salary',
+    description: 'Salário',
+    date: '2026-10-30',
+    amountCents: 500000,
+  },
+  windowEnd: '2026-10-30',
+  noIncomeConfigured: false,
+  payables: [
+    {
+      kind: 'RECURRENCE',
+      refId: 'rent',
+      description: 'Aluguel',
+      dueDate: '2026-10-20',
+      amountCents: 150000,
+    },
+    {
+      kind: 'BILL',
+      refId: 'card:2026-10-10',
+      description: 'Fatura Nubank',
+      dueDate: '2026-10-10',
+      amountCents: 80000,
+    },
+  ],
+  availableCents: 123400,
+} as unknown as Dashboard
+
+function renderPage(
+  limits: CategoryLimit[] = LIMITS,
+  over: Partial<CategoryLimits> = {},
+) {
+  vi.mocked(getCategoryLimits).mockResolvedValue({
+    month: '2026-10',
+    limits,
+    plannedIncomeCents: 500000,
+    debtInstallmentsCents: 100000,
+    daysElapsed: 5,
+    daysInMonth: 31,
+    ...over,
+  })
+  vi.mocked(getDashboard).mockResolvedValue(DASHBOARD)
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
   return render(
     <QueryClientProvider client={client}>
-      <Limits />
+      <MemoryRouter>
+        <PlanningPage />
+      </MemoryRouter>
     </QueryClientProvider>,
   )
 }
 
-describe('Limits', () => {
+describe('PlanningPage', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.mocked(setCategoryLimit).mockResolvedValue(undefined)
@@ -172,19 +218,91 @@ describe('Limits', () => {
     )
   })
 
-  it('sorts rows by spent amount', async () => {
+  it('sorts active limits and suggestions by spent amount', async () => {
     const user = userEvent.setup()
     renderPage()
-    await screen.findByText('Mercado')
-    await user.click(screen.getByRole('button', { name: 'Gasto no mês' }))
-    const names = () =>
-      screen
+    await screen.findAllByText('Mercado')
+    const names = (label: string) =>
+      within(screen.getByRole('table', { name: label }))
         .getAllByRole('row')
         .slice(1)
         .map((r) => within(r).getAllByRole('cell')[0]?.textContent)
-    expect(names()[0]).toBe('Saúde')
-    expect(names().at(-1)).toBe('Mercado')
-    await user.click(screen.getByRole('button', { name: 'Gasto no mês' }))
-    expect(names()[0]).toBe('Mercado')
+    const sortBy = (label: string) =>
+      user.click(
+        within(screen.getByRole('table', { name: label })).getByRole('button', {
+          name: 'Gasto no mês',
+        }),
+      )
+
+    await sortBy('Tetos ativos')
+    expect(names('Tetos ativos')).toEqual(['Saúde', 'Lazer'])
+    await sortBy('Tetos ativos')
+    expect(names('Tetos ativos')).toEqual(['Lazer', 'Saúde'])
+
+    await sortBy('Sugestões')
+    expect(names('Sugestões')[0]).toBe('Viagem')
+    expect(names('Sugestões').at(-1)).toBe('Mercado')
+    await sortBy('Sugestões')
+    expect(names('Sugestões')[0]).toBe('Mercado')
+  })
+
+  it('shows the planned income, the budget and the free margin', async () => {
+    renderPage()
+    const summary = await screen.findByRole('region', { name: 'Resumo do mês' })
+    // Budget: active limits (500 + 400) + installments (1.000).
+    expect(within(summary).getByText('R$ 5.000,00')).toBeInTheDocument()
+    expect(within(summary).getByText('R$ 1.900,00')).toBeInTheDocument()
+    expect(within(summary).getByText('R$ 3.100,00')).toBeInTheDocument()
+    expect(within(summary).getByText('Dia 5 de 31')).toBeInTheDocument()
+    expect(within(summary).getByText('28% dos tetos gasto')).toBeInTheDocument()
+  })
+
+  it('shows what is missing when the margin is negative', async () => {
+    renderPage(LIMITS, { plannedIncomeCents: 100000 })
+    const summary = await screen.findByRole('region', { name: 'Resumo do mês' })
+    expect(within(summary).getByText('Faltam R$ 900,00')).toBeInTheDocument()
+  })
+
+  it('asks for the salary without incoming recurrences and hides the margin', async () => {
+    renderPage(LIMITS, { plannedIncomeCents: null })
+    const summary = await screen.findByRole('region', { name: 'Resumo do mês' })
+    expect(
+      within(summary).getByText('Cadastre o salário em Recorrentes'),
+    ).toBeInTheDocument()
+    expect(within(summary).queryByText('Margem livre')).not.toBeInTheDocument()
+  })
+
+  it('warns about a category spending ahead of the month', async () => {
+    renderPage()
+    expect(
+      await screen.findByText('Ritmo alto para o dia 5'),
+    ).toBeInTheDocument()
+  })
+
+  it('shows how much passed the limit', async () => {
+    renderPage([
+      limit({
+        category: 'Lazer',
+        status: 'ACTIVE',
+        limitCents: 50000,
+        spentCents: 60000,
+      }),
+    ])
+    expect(await screen.findByText('Passou R$ 100,00')).toBeInTheDocument()
+  })
+
+  it('lists the due items until the next income, in date order', async () => {
+    renderPage()
+    const timeline = await screen.findByRole('region', { name: 'Cronograma' })
+    const items = within(timeline)
+      .getAllByRole('listitem')
+      .map((li) => li.textContent)
+    expect(items[0]).toContain('Fatura Nubank')
+    expect(items[1]).toContain('Aluguel')
+    expect(items[2]).toContain('Salário')
+    expect(within(timeline).getByText('R$ 1.234,00')).toBeInTheDocument()
+    expect(
+      within(timeline).getByRole('link', { name: 'Ver dívidas' }),
+    ).toHaveAttribute('href', '/patrimonio')
   })
 })
