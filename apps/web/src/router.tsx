@@ -4,7 +4,6 @@ import { AppLayout } from '@/components/app-layout'
 import { ProtectedRoute } from '@/components/protected-route'
 import { RedirectWithSearch } from '@/components/redirect-with-search'
 import { AdvisorPage } from '@/pages/advisor'
-import { AnalysisPage } from '@/pages/analysis'
 import { CardDetail } from '@/pages/card-detail'
 import { Cards } from '@/pages/cards'
 import { Connections } from '@/pages/connections'
@@ -20,6 +19,7 @@ import { PlanningPage } from '@/pages/planning'
 import { Profile } from '@/pages/profile'
 import { Recurring } from '@/pages/recurring'
 import { Register } from '@/pages/register'
+import { ReportPage } from '@/pages/report'
 import { Transactions } from '@/pages/transactions'
 
 export const router = createBrowserRouter([
@@ -38,7 +38,8 @@ export const router = createBrowserRouter([
           { path: '/metas/nova', element: <GoalNewPage /> },
           { path: '/metas/:id', element: <GoalDetailPage /> },
           { path: '/perfil', element: <Profile /> },
-          { path: '/analise', element: <AnalysisPage /> },
+          { path: '/relatorio', element: <ReportPage /> },
+          { path: '/analise', element: <RedirectWithSearch to="/relatorio" /> },
           { path: '/planejamento', element: <PlanningPage /> },
           {
             path: '/limites',

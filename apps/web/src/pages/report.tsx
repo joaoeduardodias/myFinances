@@ -3,14 +3,20 @@ import {
   formatDate,
   type Sort,
   sortRows,
+  todayInSaoPaulo,
   toggleSort,
 } from '@myfinances/core'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { AdvisorCard } from '@/components/advisor-card'
 import { AnalysisChart, GROUP_META } from '@/components/analysis-chart'
 import { CategoryTransactionsSheet } from '@/components/category-transactions-sheet'
 import { NecessitySettingsDialog } from '@/components/necessity-settings-dialog'
+import { BudgetSplit } from '@/components/report/budget-split'
+import { HealthScoreCard } from '@/components/report/health-score-card'
+import { MonthSwitcher } from '@/components/report/month-switcher'
+import { TopCategories } from '@/components/report/top-categories'
 import { SortableHead } from '@/components/sortable-head'
 import { TransactionDialog } from '@/components/transaction-dialog'
 import { Button } from '@/components/ui/button'
@@ -35,6 +41,7 @@ import {
   type AnalysisExpense,
   getAnalysis,
 } from '@/http/analysis'
+import { getMonthReport, monthReportQueryKey } from '@/http/reports'
 import { spentCents } from '@/lib/spent'
 
 const MONTH_PARAM = /^\d{4}-(0[1-9]|1[0-2])$/
@@ -175,7 +182,7 @@ function CategoriesTable({
     setSort((current) => toggleSort(current, column))
 
   return (
-    <Card className="gap-4">
+    <Card id="para-onde-foi" className="scroll-mt-4 gap-4">
       <CardHeader>
         <CardTitle>Para onde foi</CardTitle>
       </CardHeader>
@@ -360,7 +367,62 @@ function AnalysisSkeleton() {
   )
 }
 
-export function AnalysisPage() {
+function ReportTop({
+  month,
+  months,
+  onMonth,
+}: {
+  month: string | undefined
+  months: string[] | undefined
+  onMonth: (month: string) => void
+}) {
+  const report = useQuery({
+    queryKey: monthReportQueryKey(month),
+    queryFn: () => getMonthReport(month),
+  })
+
+  if (report.isPending) return <Skeleton className="h-64" aria-busy="true" />
+  if (report.isError) {
+    return (
+      <div className="flex flex-col items-start gap-3 rounded-lg border p-4">
+        <p className="text-sm">Não foi possível carregar o relatório do mês.</p>
+        <Button variant="outline" size="sm" onClick={() => report.refetch()}>
+          Tentar novamente
+        </Button>
+      </div>
+    )
+  }
+
+  const data = report.data
+  return (
+    <section aria-label="Relatório do mês" className="flex flex-col gap-4">
+      {months && (
+        <MonthSwitcher
+          months={months}
+          month={data.month}
+          partial={data.partial}
+          onChange={onMonth}
+        />
+      )}
+      <div className="grid gap-4 lg:grid-cols-2 xl:gap-6">
+        <HealthScoreCard report={data} />
+        <div className="flex flex-col gap-4 xl:gap-6">
+          <BudgetSplit split={data.split} />
+          <TopCategories
+            categories={data.categories}
+            previousMonth={data.previousMonth}
+          />
+        </div>
+      </div>
+      <AdvisorCard
+        today={todayInSaoPaulo()}
+        linkText="Conversar no Consultor"
+      />
+    </section>
+  )
+}
+
+export function ReportPage() {
   const [params, setParams] = useSearchParams()
   const raw = params.get('mes')
   const month = raw && MONTH_PARAM.test(raw) ? raw : undefined
@@ -385,7 +447,9 @@ export function AnalysisPage() {
     <div className="flex w-full flex-col gap-4 p-4 sm:p-6 lg:p-8 xl:gap-6">
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Análise</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">
+            Relatório do mês
+          </h1>
           {period && <p className="text-muted-foreground text-sm">{period}</p>}
         </div>
         <div className="flex items-center gap-2">
@@ -397,6 +461,13 @@ export function AnalysisPage() {
           <NecessitySettingsDialog />
         </div>
       </div>
+      <ReportTop
+        month={month}
+        months={data?.months.map((m) => m.month)}
+        onMonth={(m) => setParams({ mes: m })}
+      />
+      <h2 className="text-lg font-semibold">Análise</h2>
+
       <CategoryTransactionsSheet
         category={openedCategory}
         month={month}

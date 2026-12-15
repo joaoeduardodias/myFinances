@@ -32,7 +32,7 @@ export const mainNavItems: NavItemConfig[] = [
 
 /** Secondary pages: the sidebar "Mais" group and the profile page list. */
 export const moreNavItems: NavItemConfig[] = [
-  { to: '/analise', label: 'Análise', icon: ChartPieIcon },
+  { to: '/relatorio', label: 'Relatório', icon: ChartPieIcon },
   { to: '/patrimonio', label: 'Patrimônio', icon: LandmarkIcon },
   { to: '/planejamento', label: 'Planejamento', icon: GaugeIcon },
   { to: '/cartoes', label: 'Cartões', icon: CreditCardIcon },

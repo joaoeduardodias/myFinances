@@ -15,7 +15,13 @@ import {
 } from '@/components/ui/card'
 import { getAdvisor } from '@/http/advisor'
 
-export function AdvisorCard({ today }: { today: IsoDate }) {
+export function AdvisorCard({
+  today,
+  linkText = 'Abrir consultor',
+}: {
+  today: IsoDate
+  linkText?: string
+}) {
   const { hidden } = useHideValues()
   const { data } = useQuery({
     queryKey: ['advisor'],
@@ -38,7 +44,7 @@ export function AdvisorCard({ today }: { today: IsoDate }) {
             className="text-muted-foreground"
           >
             <Link to="/consultor">
-              Abrir consultor
+              {linkText}
               <ArrowRight aria-hidden />
             </Link>
           </Button>

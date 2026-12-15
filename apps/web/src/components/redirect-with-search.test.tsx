@@ -12,7 +12,7 @@ function Where() {
 describe('RedirectWithSearch', () => {
   it('moves to the new path keeping the query string', () => {
     render(
-      <MemoryRouter initialEntries={['/analise?month=2026-11']}>
+      <MemoryRouter initialEntries={['/analise?mes=2026-11']}>
         <Routes>
           <Route
             path="/analise"
@@ -22,6 +22,6 @@ describe('RedirectWithSearch', () => {
         </Routes>
       </MemoryRouter>,
     )
-    expect(screen.getByText('/relatorio?month=2026-11')).toBeInTheDocument()
+    expect(screen.getByText('/relatorio?mes=2026-11')).toBeInTheDocument()
   })
 })

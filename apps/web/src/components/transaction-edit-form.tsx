@@ -110,6 +110,7 @@ export function TransactionEditForm({
         [
           'analysis',
           'analysis-transactions',
+          'reports',
           'transactions',
           'dashboard',
           'recurrences',

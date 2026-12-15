@@ -47,7 +47,7 @@ describe('Profile', () => {
   it('links to every "Mais" page', () => {
     setup()
     const expected: Record<string, string> = {
-      Análise: '/analise',
+      Relatório: '/relatorio',
       Patrimônio: '/patrimonio',
       Planejamento: '/planejamento',
       Cartões: '/cartoes',

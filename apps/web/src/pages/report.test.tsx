@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { cloneElement, type ReactElement } from 'react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-
+import { getAdvisor } from '@/http/advisor'
 import {
   type Analysis,
   type AnalysisTransaction,
@@ -17,9 +17,10 @@ import {
   setTransactionDescription,
   setTransactionNecessity,
 } from '@/http/analysis'
+import { getMonthReport, type MonthReport } from '@/http/reports'
 import { listCategories, setTransactionCategory } from '@/http/transactions'
 
-import { AnalysisPage } from './analysis'
+import { ReportPage } from './report'
 
 vi.mock('@/http/analysis', () => ({
   getAnalysis: vi.fn(),
@@ -31,6 +32,11 @@ vi.mock('@/http/analysis', () => ({
   listCategoryNecessities: vi.fn(),
   setCategoryNecessity: vi.fn(),
 }))
+vi.mock('@/http/reports', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/http/reports')>()),
+  getMonthReport: vi.fn(),
+}))
+vi.mock('@/http/advisor', () => ({ getAdvisor: vi.fn() }))
 vi.mock('@/http/transactions', () => ({
   listCategories: vi.fn(),
   setTransactionCategory: vi.fn(),
@@ -100,15 +106,82 @@ function Where() {
   return <output data-testid="search">{search}</output>
 }
 
-function renderPage(data: Partial<Analysis> = {}, url = '/analise') {
+const REPORT: MonthReport = {
+  month: '2026-10',
+  previousMonth: '2026-09',
+  partial: true,
+  score: {
+    total: 72,
+    parts: [
+      {
+        key: 'SURPLUS',
+        points: 12.5,
+        ratio: 0.1,
+        missing: null,
+        asOfToday: false,
+      },
+      { key: 'DEBTS', points: 25, ratio: 0.1, missing: null, asOfToday: true },
+      {
+        key: 'LIMITS',
+        points: null,
+        ratio: null,
+        missing: 'NO_LIMITS',
+        asOfToday: false,
+      },
+      {
+        key: 'RESERVE',
+        points: 16.5,
+        ratio: 4,
+        missing: null,
+        asOfToday: true,
+      },
+    ],
+  },
+  split: {
+    incomeCents: 1000000,
+    needsCents: 500000,
+    wantsCents: 200000,
+    futureCents: 250000,
+    unclassifiedCents: 50000,
+  },
+  categories: [
+    {
+      category: 'Mercado',
+      group: 'essential',
+      totalCents: 112000,
+      previousCents: 100000,
+    },
+    {
+      category: 'Lazer',
+      group: 'avoidable',
+      totalCents: 30000,
+      previousCents: 0,
+    },
+  ],
+}
+
+function renderPage(
+  data: Partial<Analysis> = {},
+  url = '/relatorio',
+  report: Partial<MonthReport> = {},
+) {
   vi.mocked(getAnalysis).mockResolvedValue({ ...base, ...data })
+  vi.mocked(getMonthReport).mockImplementation(async (month) => ({
+    ...REPORT,
+    ...(month && month !== REPORT.month ? { month, partial: false } : {}),
+    ...report,
+  }))
+  vi.mocked(getAdvisor).mockResolvedValue({
+    summary: { day: '2026-10-27', points: ['Sobrou mais que em setembro.'] },
+    goals: [],
+  } as unknown as Awaited<ReturnType<typeof getAdvisor>>)
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[url]}>
-        <AnalysisPage />
+        <ReportPage />
         <Where />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -159,7 +232,7 @@ const detailRows: AnalysisTransaction[] = [
   },
 ]
 
-describe('AnalysisPage', () => {
+describe('ReportPage', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.mocked(listAnalysisTransactions).mockResolvedValue(detailRows)
@@ -187,7 +260,7 @@ describe('AnalysisPage', () => {
 
   it('clicar numa categoria abre o detalhe com as transações dela, inclusive de cartão', async () => {
     const user = userEvent.setup()
-    renderPage({}, '/analise?mes=2026-03')
+    renderPage({}, '/relatorio?mes=2026-03')
     const table = await openMercado(user)
     expect(listAnalysisTransactions).toHaveBeenCalledWith({
       category: 'Mercado',
@@ -504,7 +577,7 @@ describe('AnalysisPage', () => {
   })
 
   it('mostra o mês filtrado no cabeçalho', async () => {
-    renderPage({ month: '2026-03' }, '/analise?mes=2026-03')
+    renderPage({ month: '2026-03' }, '/relatorio?mes=2026-03')
     expect(await screen.findByText('mar/2026')).toBeInTheDocument()
     expect(getAnalysis).toHaveBeenCalledWith('2026-03')
   })
@@ -570,5 +643,100 @@ describe('AnalysisPage', () => {
     expect(within(table).getByText('Emergência')).toBeInTheDocument()
     const categorias = screen.getByRole('table', { name: /para onde foi/i })
     expect(within(categorias).queryByText('Emergência')).toBeNull()
+  })
+
+  it('shows the health score with its parts', async () => {
+    renderPage()
+    const card = await screen.findByRole('region', { name: 'Nota de saúde' })
+    expect(within(card).getByText('72')).toBeInTheDocument()
+    expect(within(card).getByText('Atenção')).toBeInTheDocument()
+    expect(within(card).getByText('12,5 de 25')).toBeInTheDocument()
+    expect(within(card).getByText('20% ou mais da entrada')).toBeInTheDocument()
+    expect(within(card).getAllByText('hoje')).toHaveLength(2)
+  })
+
+  it('explains a part without data', async () => {
+    renderPage()
+    const card = await screen.findByRole('region', { name: 'Nota de saúde' })
+    expect(within(card).getByText('Sem tetos ativos')).toBeInTheDocument()
+  })
+
+  it('says there is no score without data', async () => {
+    renderPage({}, '/relatorio', {
+      score: { total: null, parts: REPORT.score.parts },
+    })
+    expect(
+      await screen.findByText('Sem dados para a nota deste mês'),
+    ).toBeInTheDocument()
+  })
+
+  it('marks the current month as partial', async () => {
+    renderPage()
+    expect(await screen.findByText('Parcial')).toBeInTheDocument()
+    expect(screen.getByText('O mês ainda não fechou')).toBeInTheDocument()
+  })
+
+  it('moves to the previous month with the arrow', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(
+      await screen.findByRole('button', { name: 'Mês anterior' }),
+    )
+    await waitFor(() =>
+      expect(screen.getByTestId('search')).toHaveTextContent('?mes=2026-09'),
+    )
+    expect(getMonthReport).toHaveBeenLastCalledWith('2026-09')
+    expect(screen.getByRole('button', { name: 'Próximo mês' })).toBeEnabled()
+  })
+
+  it('has no next month after the current one', async () => {
+    renderPage()
+    expect(
+      await screen.findByRole('button', { name: 'Próximo mês' }),
+    ).toBeDisabled()
+  })
+
+  it('shows the 50/30/20 split and the unclassified part', async () => {
+    renderPage()
+    const split = await screen.findByRole('region', { name: '50/30/20' })
+    expect(within(split).getByText('50%')).toBeInTheDocument()
+    expect(within(split).getByText('teto 50%')).toBeInTheDocument()
+    expect(within(split).getByText('25%')).toBeInTheDocument()
+    expect(within(split).getByText('mínimo 20%')).toBeInTheDocument()
+    expect(
+      within(split).getByText('Sem classificação: R$ 500,00'),
+    ).toBeInTheDocument()
+  })
+
+  it('says there was no income for the split', async () => {
+    renderPage({}, '/relatorio', {
+      split: { ...REPORT.split, incomeCents: 0 },
+    })
+    const split = await screen.findByRole('region', { name: '50/30/20' })
+    expect(
+      within(split).getByText('Sem entradas neste mês'),
+    ).toBeInTheDocument()
+  })
+
+  it('shows the top categories with the change against last month', async () => {
+    renderPage()
+    const top = await screen.findByRole('region', {
+      name: 'Principais categorias',
+    })
+    expect(within(top).getByText('+12% vs set')).toBeInTheDocument()
+    expect(within(top).getByText('Nova')).toBeInTheDocument()
+    expect(
+      within(top).getByRole('link', { name: 'Ver todas' }),
+    ).toHaveAttribute('href', '#para-onde-foi')
+  })
+
+  it('shows the advisor summary with a link to the advisor', async () => {
+    renderPage()
+    expect(
+      await screen.findByText('Sobrou mais que em setembro.'),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: 'Conversar no Consultor' }),
+    ).toHaveAttribute('href', '/consultor')
   })
 })

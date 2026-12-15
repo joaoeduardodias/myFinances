@@ -7,7 +7,12 @@ import {
   sortRows,
   toggleSort,
 } from '@myfinances/core'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  type QueryClient,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { DueTimeline } from '@/components/planning/due-timeline'
@@ -43,6 +48,15 @@ import {
 } from '@/http/limits'
 
 type Column = 'category' | 'spent' | 'limit' | 'usage' | 'proposal'
+
+/** A parte "Tetos" da nota do relatório usa os tetos ativos. */
+function invalidateLimits(queryClient: QueryClient) {
+  return Promise.all(
+    ['category-limits', 'reports'].map((key) =>
+      queryClient.invalidateQueries({ queryKey: [key] }),
+    ),
+  )
+}
 
 function usage(l: CategoryLimit) {
   return l.status === 'ACTIVE' && l.limitCents
@@ -81,7 +95,7 @@ function LimitDialog({
     mutationFn: (cents: number) =>
       setCategoryLimit(limit?.category ?? '', cents),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['category-limits'] })
+      await invalidateLimits(queryClient)
       onOpenChange(false)
     },
     onError: async (error) =>
@@ -166,8 +180,7 @@ export function PlanningPage() {
 
   const mutate = useMutation({
     mutationFn: (run: () => Promise<void>) => run(),
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: ['category-limits'] }),
+    onSuccess: () => invalidateLimits(queryClient),
     onError: async (error) =>
       toast.error(
         await getApiErrorMessage(

@@ -45,9 +45,12 @@ export function NecessitySettingsDialog() {
       setCategoryNecessity(v.category, v.necessity),
     onSuccess: () =>
       Promise.all(
-        ['category-necessities', 'analysis', 'analysis-transactions'].map(
-          (key) => queryClient.invalidateQueries({ queryKey: [key] }),
-        ),
+        [
+          'category-necessities',
+          'analysis',
+          'analysis-transactions',
+          'reports',
+        ].map((key) => queryClient.invalidateQueries({ queryKey: [key] })),
       ),
     onError: () =>
       toast.error('Não foi possível salvar o padrão. Tente novamente.'),

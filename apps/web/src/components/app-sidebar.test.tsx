@@ -33,7 +33,7 @@ describe('AppSidebar', () => {
       'Consultor',
       'Metas',
       'Perfil',
-      'Análise',
+      'Relatório',
       'Patrimônio',
       'Planejamento',
       'Cartões',
