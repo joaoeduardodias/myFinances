@@ -33,6 +33,8 @@ export interface Debt {
   /** `YYYY-MM` da contratação. */
   contractedOn: string | null
   overdueInstallments: number | null
+  /** Descontado em folha: já vem abatido do salário. */
+  payrollDeduction: boolean
 }
 
 export async function listInvestments() {

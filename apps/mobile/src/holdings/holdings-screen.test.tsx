@@ -50,6 +50,7 @@ const house: Debt = {
   endsOn: '2051-12',
   contractedOn: '2021-09',
   overdueInstallments: 0,
+  payrollDeduction: false,
 }
 
 const yearly: Debt = {
@@ -66,6 +67,7 @@ const yearly: Debt = {
   endsOn: '2029-08',
   contractedOn: '2025-03',
   overdueInstallments: 2,
+  payrollDeduction: false,
 }
 
 const car: Debt = {
@@ -83,6 +85,7 @@ const car: Debt = {
   endsOn: '2030-02',
   contractedOn: null,
   overdueInstallments: null,
+  payrollDeduction: false,
 }
 
 function stub({

@@ -106,6 +106,15 @@ export {
   monthProgress,
   todayInSaoPaulo,
 } from './period'
+export type { LimitTone, PlanningSummary } from './planning-presentation'
+export {
+  isPaceHigh,
+  limitStatusText,
+  limitTone,
+  marginText,
+  paceText,
+  planningSummary,
+} from './planning-presentation'
 export type { PurchaseForm } from './purchase-form'
 export { purchaseFormSchema, toSimulationInput } from './purchase-form'
 export {
@@ -113,6 +122,18 @@ export {
   transactionReviewQuery,
   transactionsQueryKey,
 } from './queries'
+export type {
+  ScoreLabel,
+  SplitBand,
+  SplitBandKey,
+} from './report-presentation'
+export {
+  missingText,
+  SCORE_PART_TEXT,
+  scoreLabel,
+  splitBands,
+  variationText,
+} from './report-presentation'
 export { reviewTotal } from './review-total'
 export type { Sort, SortOrder } from './sort'
 export { sortRows, toggleSort } from './sort'

@@ -29,6 +29,7 @@ const debt: Debt = {
   endsOn: '2051-12',
   contractedOn: '2021-09',
   overdueInstallments: 0,
+  payrollDeduction: false,
 }
 
 const investment: Investment = {

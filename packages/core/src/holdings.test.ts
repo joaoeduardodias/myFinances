@@ -30,6 +30,7 @@ function debt(over: Partial<Debt> = {}): Debt {
     endsOn: '2030-01',
     contractedOn: '2020-01',
     overdueInstallments: null,
+    payrollDeduction: false,
     ...over,
   }
 }

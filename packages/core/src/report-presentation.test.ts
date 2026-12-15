@@ -1,0 +1,99 @@
+import { describe, expect, it } from 'vitest'
+
+import {
+  missingText,
+  SCORE_PART_TEXT,
+  scoreLabel,
+  splitBands,
+  variationText,
+} from './report-presentation'
+
+describe('scoreLabel', () => {
+  it('labels the score by its range', () => {
+    expect(scoreLabel(80)).toBe('Boa')
+    expect(scoreLabel(79)).toBe('Atenção')
+    expect(scoreLabel(50)).toBe('Atenção')
+    expect(scoreLabel(49)).toBe('Frágil')
+  })
+})
+
+describe('score texts', () => {
+  it('has a title and target for every part', () => {
+    expect(SCORE_PART_TEXT.SURPLUS).toEqual({
+      title: 'Sobra',
+      target: '20% ou mais da entrada',
+    })
+    expect(SCORE_PART_TEXT.RESERVE.title).toBe('Reserva')
+  })
+
+  it('explains a missing part', () => {
+    expect(missingText('NO_LIMITS')).toBe('Sem tetos ativos')
+    expect(missingText('NO_INCOME')).toBe('Sem entradas no mês')
+    expect(missingText('NO_ESSENTIAL')).toBe(
+      'Sem gasto essencial nos últimos 6 meses',
+    )
+  })
+})
+
+describe('splitBands', () => {
+  const split = {
+    incomeCents: 10_000,
+    needsCents: 6_000,
+    wantsCents: 2_000,
+    futureCents: 1_500,
+    unclassifiedCents: 500,
+  }
+
+  it('gives each band its share and whether it meets the target', () => {
+    expect(splitBands(split)).toEqual([
+      {
+        key: 'needs',
+        label: 'Necessidades',
+        share: 0.6,
+        target: 'teto 50%',
+        withinTarget: false,
+      },
+      {
+        key: 'wants',
+        label: 'Desejos',
+        share: 0.2,
+        target: 'teto 30%',
+        withinTarget: true,
+      },
+      {
+        key: 'future',
+        label: 'Futuro',
+        share: 0.15,
+        target: 'mínimo 20%',
+        withinTarget: false,
+      },
+    ])
+  })
+
+  it('has no share without income', () => {
+    const bands = splitBands({ ...split, incomeCents: 0 })
+    expect(
+      bands.every((b) => b.share === null && b.withinTarget === null),
+    ).toBe(true)
+  })
+})
+
+describe('variationText', () => {
+  it('has no text when the previous month is unknown', () => {
+    expect(variationText(1_000, null, '2026-11')).toBeNull()
+  })
+
+  it('calls a category without spending last month new', () => {
+    expect(variationText(1_000, 0, '2026-11')).toBe('Nova')
+  })
+
+  it('calls up to 5% stable', () => {
+    expect(variationText(1_050, 1_000, '2026-11')).toBe('Estável')
+    expect(variationText(950, 1_000, '2026-11')).toBe('Estável')
+  })
+
+  it('shows the change against the previous month', () => {
+    expect(variationText(1_060, 1_000, '2026-11')).toBe('+6% vs nov')
+    expect(variationText(880, 1_000, '2026-11')).toBe('−12% vs nov')
+  })
+})

@@ -14,6 +14,12 @@ export interface CategoryLimits {
   /** Mês de referência, `YYYY-MM`. */
   month: string
   limits: CategoryLimit[]
+  /** Recebimentos do mês pelos recorrentes de entrada; `null` sem nenhum. */
+  plannedIncomeCents: number | null
+  /** Parcelas mensais das dívidas, sem as descontadas em folha. */
+  debtInstallmentsCents: number
+  daysElapsed: number
+  daysInMonth: number
 }
 
 const path = (category: string) =>
