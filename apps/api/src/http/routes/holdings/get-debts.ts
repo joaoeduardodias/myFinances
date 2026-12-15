@@ -21,6 +21,7 @@ const debtSchema = z.object({
   endsOn: z.string().nullable(),
   contractedOn: z.string().nullable(),
   overdueInstallments: z.number().int().nullable(),
+  payrollDeduction: z.boolean(),
 })
 
 export async function getDebts(app: FastifyInstance) {

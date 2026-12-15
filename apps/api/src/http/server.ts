@@ -92,6 +92,7 @@ import { getRecurrences } from './routes/recurrences/get-recurrences'
 import { linkTransactions } from './routes/recurrences/link-transactions'
 import { unlinkTransaction } from './routes/recurrences/unlink-transaction'
 import { updateRecurrence } from './routes/recurrences/update-recurrence'
+import { getMonthReport } from './routes/reports/get-month-report'
 import { createManualTransaction } from './routes/transactions/create-manual-transaction'
 import { deleteManualTransaction } from './routes/transactions/delete-manual-transaction'
 import { exportTransactions } from './routes/transactions/export-transactions'
@@ -233,6 +234,7 @@ app.register(updateCategoryNecessity)
 app.register(getCategoryLimits)
 app.register(updateCategoryLimit)
 app.register(declineCategoryLimit)
+app.register(getMonthReport)
 app.register(getNotifications)
 app.register(readNotifications)
 app.register(getAdvisor)

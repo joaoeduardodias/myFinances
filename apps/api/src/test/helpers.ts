@@ -115,6 +115,8 @@ export function makePrismaMock() {
     goalSource: model(),
     goalContribution: model(),
     goalSnapshot: model(),
+    investment: model(),
+    loan: model(),
     $transaction: vi.fn((callback) => callback(prisma)),
     $queryRaw: vi.fn(),
     $executeRaw: vi.fn(),

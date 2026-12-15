@@ -30,6 +30,8 @@ export type Debt = {
   /** Mês (`YYYY-MM`) da contratação: distingue contratos de mesmo nome. */
   contractedOn: string | null
   overdueInstallments: number | null
+  /** Descontado em folha: já vem abatido do salário. */
+  payrollDeduction: boolean
 }
 
 export function institutionName(code: string | null | undefined): string | null {
@@ -58,6 +60,7 @@ async function pluggyDebts(userId: string): Promise<Debt[]> {
       endsOn: loan.endsOn ? fromDbDate(loan.endsOn).slice(0, 7) : null,
       contractedOn: loan.contractDate ? fromDbDate(loan.contractDate).slice(0, 7) : null,
       overdueInstallments: loan.overdueInstallments,
+      payrollDeduction: false,
     }
   })
 }
@@ -93,6 +96,7 @@ async function manualDebts(userId: string, today: IsoDate): Promise<Debt[]> {
       endsOn: view.loan?.endMonth ?? null,
       contractedOn: null,
       overdueInstallments: null,
+      payrollDeduction: view.payrollDeduction,
     }))
 }
 
@@ -100,4 +104,9 @@ async function manualDebts(userId: string, today: IsoDate): Promise<Debt[]> {
 export async function listDebts(userId: string, today: IsoDate): Promise<Debt[]> {
   const [pluggy, manual] = await Promise.all([pluggyDebts(userId), manualDebts(userId, today)])
   return [...pluggy, ...manual].sort((a, b) => (b.balanceCents ?? -1) - (a.balanceCents ?? -1))
+}
+
+/** Parcelas mensais que saem do saldo: as descontadas em folha já vêm abatidas do salário. */
+export function debtInstallmentsCents(debts: Debt[]): number {
+  return debts.reduce((sum, d) => (d.payrollDeduction ? sum : sum + (d.monthlyPaymentCents ?? 0)), 0)
 }

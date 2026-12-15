@@ -58,6 +58,8 @@ function spend(monthsBack: number, category: string, cents: number) {
 beforeEach(() => {
   resetPrismaMocks(prismaMock)
   prismaMock.categoryNecessity.findMany.mockResolvedValue([])
+  prismaMock.loan.findMany.mockResolvedValue([])
+  prismaMock.recurrence.findMany.mockResolvedValue([])
 })
 
 describe('GET /category-limits', () => {
@@ -126,6 +128,66 @@ describe('GET /category-limits', () => {
     const res = await call(getCategoryLimits, { method: 'GET', url: '/category-limits' })
     const mercado = res.json().limits.find((l: { category: string }) => l.category === 'Mercado')
     expect(mercado).toMatchObject({ status: 'DECLINED', limitCents: null, proposedCents: null })
+  })
+})
+
+describe('GET /category-limits planning summary', () => {
+  function recurrenceRow(fields: Record<string, unknown>) {
+    return {
+      id: 'rec',
+      accountId: null,
+      description: 'Recorrente',
+      descriptionKey: 'recorrente',
+      direction: 'OUT',
+      expectedAmountCents: 0,
+      dayRule: 'DAY_OF_MONTH',
+      dayValue: 10,
+      nonBusinessDayPolicy: 'KEEP',
+      kind: 'MONTHLY',
+      status: 'CONFIRMED',
+      remainingInstallments: null,
+      remainingAsOf: null,
+      startsOn: null,
+      payrollDeduction: false,
+      payrollSourceId: null,
+      transactions: [],
+      payrollLinks: [],
+      account: null,
+      ...fields,
+    }
+  }
+
+  it('sends the planned income, the installments out of payroll and the day of the month', async () => {
+    const salary = recurrenceRow({ id: 'salary', direction: 'IN', description: 'Salário', descriptionKey: 'salario', expectedAmountCents: 500_000, dayValue: 5 })
+    const car = recurrenceRow({ id: 'car', kind: 'LOAN', description: 'Carro', expectedAmountCents: 150_000, remainingInstallments: 10 })
+    const payroll = recurrenceRow({ id: 'payroll', kind: 'LOAN', description: 'Consignado', expectedAmountCents: 90_000, remainingInstallments: 10, payrollDeduction: true })
+    prismaMock.transaction.findMany.mockResolvedValue([])
+    prismaMock.transaction.findFirst.mockResolvedValue(null)
+    prismaMock.categoryLimit.findMany.mockResolvedValue([])
+    prismaMock.recurrence.findMany.mockImplementation(async (args: { where: { kind?: string; direction?: string } }) => {
+      if (args.where.kind === 'LOAN') return [car, payroll]
+      if (args.where.direction === 'IN') return [salary]
+      return []
+    })
+
+    const res = await call(getCategoryLimits, { method: 'GET', url: '/category-limits' })
+
+    expect(res.statusCode).toBe(200)
+    const [year, monthNumber] = month.split('-').map(Number)
+    expect(res.json()).toMatchObject({
+      plannedIncomeCents: 500_000,
+      debtInstallmentsCents: 150_000,
+      daysElapsed: Number(todayIso().slice(8, 10)),
+      daysInMonth: new Date(Date.UTC(year, monthNumber, 0)).getUTCDate(),
+    })
+  })
+
+  it('has no planned income without incoming recurrences', async () => {
+    prismaMock.transaction.findMany.mockResolvedValue([])
+    prismaMock.transaction.findFirst.mockResolvedValue(null)
+    prismaMock.categoryLimit.findMany.mockResolvedValue([])
+    const res = await call(getCategoryLimits, { method: 'GET', url: '/category-limits' })
+    expect(res.json()).toMatchObject({ plannedIncomeCents: null, debtInstallmentsCents: 0 })
   })
 })
 

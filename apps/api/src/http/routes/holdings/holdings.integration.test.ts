@@ -129,6 +129,7 @@ describe('investments and debts routes (real Postgres)', () => {
         endsOn: '2036-12',
         contractedOn: '2016-12',
         overdueInstallments: 0,
+        payrollDeduction: false,
       },
       expect.objectContaining({ name: 'Credito Pessoal', monthlyPaymentCents: null, paidInstallments: null, endsOn: '2029-08', overdueInstallments: null }),
     ])
@@ -176,6 +177,7 @@ describe('investments and debts routes (real Postgres)', () => {
       endsOn: monthsFrom(TODAY, 39),
       contractedOn: null,
       overdueInstallments: null,
+      payrollDeduction: false,
     })
     expect(debts[1]).toMatchObject({ balanceCents: null, balanceEstimated: false, remainingInstallments: null, endsOn: null })
   })

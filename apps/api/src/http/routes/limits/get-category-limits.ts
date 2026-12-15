@@ -14,7 +14,9 @@ import {
 } from '@/lib/finance/category-limits'
 import { prisma } from '@/lib/prisma'
 import { todayIso } from '@/lib/today'
+import { debtInstallmentsCents, listDebts } from '@/services/debts'
 import { loadAnalysisInput } from '@/services/load-analysis'
+import { loadPlannedIncome } from '@/services/planned-income'
 
 export async function getCategoryLimits(app: FastifyInstance) {
   app
@@ -40,6 +42,12 @@ export async function getCategoryLimits(app: FastifyInstance) {
                   spentCents: z.number().int(),
                 }),
               ),
+              /** Recebimentos do mês pelos recorrentes de entrada; `null` sem nenhum. */
+              plannedIncomeCents: z.number().int().nullable(),
+              /** Parcelas mensais das dívidas, sem as descontadas em folha. */
+              debtInstallmentsCents: z.number().int(),
+              daysElapsed: z.number().int(),
+              daysInMonth: z.number().int(),
             }),
           },
         },
@@ -49,9 +57,11 @@ export async function getCategoryLimits(app: FastifyInstance) {
         const today = todayIso()
         const month = today.slice(0, 7)
 
-        const [input, rows] = await Promise.all([
+        const [input, rows, plannedIncomeCents, debts] = await Promise.all([
           loadAnalysisInput(userId, today),
           prisma.categoryLimit.findMany({ where: { userId } }),
+          loadPlannedIncome(userId, today),
+          listDebts(userId, today),
         ])
         const spend = monthlyCategorySpend(input.transactions, input.overrides)
         const history = (category: string, count: number) =>
@@ -89,7 +99,15 @@ export async function getCategoryLimits(app: FastifyInstance) {
           return { category, status: 'ACTIVE' as const, limitCents: row.limitCents, proposedCents, spentCents }
         })
 
-        return reply.send({ month, limits })
+        const [year, monthNumber] = month.split('-').map(Number)
+        return reply.send({
+          month,
+          limits,
+          plannedIncomeCents,
+          debtInstallmentsCents: debtInstallmentsCents(debts),
+          daysElapsed: Number(today.slice(8, 10)),
+          daysInMonth: new Date(Date.UTC(year, monthNumber, 0)).getUTCDate(),
+        })
       },
     )
 }
