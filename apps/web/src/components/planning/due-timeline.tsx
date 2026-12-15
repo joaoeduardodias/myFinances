@@ -1,16 +1,8 @@
-import { formatBRL, formatDate, type IsoDate } from '@myfinances/core'
+import { dueTimeline, formatBRL, formatDate } from '@myfinances/core'
 import { Banknote, CreditCard, Repeat } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Card } from '@/components/ui/card'
 import type { Dashboard } from '@/http/dashboard'
-
-type TimelineItem = {
-  key: string
-  date: IsoDate
-  description: string
-  amountCents: number
-  kind: 'BILL' | 'RECURRENCE' | 'INCOME'
-}
 
 const ICONS = { BILL: CreditCard, RECURRENCE: Repeat, INCOME: Banknote }
 const KIND_LABEL = {
@@ -19,31 +11,8 @@ const KIND_LABEL = {
   INCOME: 'Recebimento',
 }
 
-/** O "A pagar" até o próximo recebimento, em ordem de data, e o recebimento no fim. */
-export function timelineItems(dashboard: Dashboard): TimelineItem[] {
-  const items: TimelineItem[] = dashboard.payables.map((p) => ({
-    key: `${p.kind}:${p.refId}:${p.dueDate}`,
-    date: p.dueDate,
-    description: p.description,
-    amountCents: -p.amountCents,
-    kind: p.kind,
-  }))
-  const sorted = [...items].sort((a, b) => a.date.localeCompare(b.date))
-  const income = dashboard.nextIncome
-  if (income) {
-    sorted.push({
-      key: `INCOME:${income.recurrenceId}`,
-      date: income.date,
-      description: income.description,
-      amountCents: income.amountCents,
-      kind: 'INCOME',
-    })
-  }
-  return sorted
-}
-
 export function DueTimeline({ dashboard }: { dashboard: Dashboard }) {
-  const items = timelineItems(dashboard)
+  const items = dueTimeline(dashboard)
   return (
     <Card
       role="region"

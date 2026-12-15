@@ -42,6 +42,7 @@ export function SessionStack() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="connections" />
         <Stack.Screen name="holdings" />
+        <Stack.Screen name="planning" />
         <Stack.Screen name="goal-new" />
         <Stack.Screen name="goal/[id]" />
       </Stack.Protected>

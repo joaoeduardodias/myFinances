@@ -1,5 +1,7 @@
 import { formatBRL } from './format'
+import type { Dashboard } from './http/dashboard'
 import type { CategoryLimits } from './http/limits'
+import type { IsoDate } from './types'
 
 export type LimitTone = 'ok' | 'warning' | 'over'
 
@@ -80,4 +82,39 @@ export function isPaceHigh(input: {
 
 export function paceText(day: number): string {
   return `Ritmo alto para o dia ${day}`
+}
+
+export interface DueTimelineItem {
+  key: string
+  kind: 'BILL' | 'RECURRENCE' | 'INCOME'
+  date: IsoDate
+  description: string
+  /** Saída negativa, recebimento positivo. */
+  amountCents: number
+}
+
+/** O "A pagar" até o próximo recebimento, em ordem de data, e o recebimento no fim. */
+export function dueTimeline(
+  dashboard: Pick<Dashboard, 'payables' | 'nextIncome'>,
+): DueTimelineItem[] {
+  const items: DueTimelineItem[] = dashboard.payables
+    .map((p) => ({
+      key: `${p.kind}:${p.refId}:${p.dueDate}`,
+      kind: p.kind,
+      date: p.dueDate,
+      description: p.description,
+      amountCents: -p.amountCents,
+    }))
+    .sort((a, b) => a.date.localeCompare(b.date))
+  const income = dashboard.nextIncome
+  if (income) {
+    items.push({
+      key: `INCOME:${income.recurrenceId}`,
+      kind: 'INCOME',
+      date: income.date,
+      description: income.description,
+      amountCents: income.amountCents,
+    })
+  }
+  return items
 }

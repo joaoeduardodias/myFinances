@@ -106,8 +106,13 @@ export {
   monthProgress,
   todayInSaoPaulo,
 } from './period'
-export type { LimitTone, PlanningSummary } from './planning-presentation'
+export type {
+  DueTimelineItem,
+  LimitTone,
+  PlanningSummary,
+} from './planning-presentation'
 export {
+  dueTimeline,
   isPaceHigh,
   limitStatusText,
   limitTone,

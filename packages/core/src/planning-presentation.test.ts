@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { CategoryLimits } from './http/limits'
 import {
+  dueTimeline,
   isPaceHigh,
   limitStatusText,
   limitTone,
@@ -123,5 +124,61 @@ describe('isPaceHigh', () => {
 
   it('names the day', () => {
     expect(paceText(10)).toBe('Ritmo alto para o dia 10')
+  })
+})
+
+describe('dueTimeline', () => {
+  it('lists payables by date and the next income at the end', () => {
+    const items = dueTimeline({
+      payables: [
+        {
+          kind: 'RECURRENCE',
+          refId: 'rent',
+          description: 'Aluguel',
+          dueDate: '2026-10-20',
+          amountCents: 150_000,
+        },
+        {
+          kind: 'BILL',
+          refId: 'card:2026-10-10',
+          description: 'Fatura',
+          dueDate: '2026-10-10',
+          amountCents: 80_000,
+        },
+      ],
+      nextIncome: {
+        recurrenceId: 'salary',
+        description: 'Salário',
+        date: '2026-10-30',
+        amountCents: 500_000,
+      },
+    })
+    expect(items).toEqual([
+      {
+        key: 'BILL:card:2026-10-10:2026-10-10',
+        kind: 'BILL',
+        date: '2026-10-10',
+        description: 'Fatura',
+        amountCents: -80_000,
+      },
+      {
+        key: 'RECURRENCE:rent:2026-10-20',
+        kind: 'RECURRENCE',
+        date: '2026-10-20',
+        description: 'Aluguel',
+        amountCents: -150_000,
+      },
+      {
+        key: 'INCOME:salary',
+        kind: 'INCOME',
+        date: '2026-10-30',
+        description: 'Salário',
+        amountCents: 500_000,
+      },
+    ])
+  })
+
+  it('has only the payables without income configured', () => {
+    expect(dueTimeline({ payables: [], nextIncome: null })).toEqual([])
   })
 })

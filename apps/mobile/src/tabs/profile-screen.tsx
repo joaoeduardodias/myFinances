@@ -81,6 +81,19 @@ export function ProfileScreen() {
           Investimentos, empréstimos e simulador de quitação
         </Text>
       </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Planejamento"
+        onPress={() => router.push('/planning')}
+        className="min-h-12 justify-center rounded-lg border border-border bg-card px-4"
+      >
+        <Text className="font-label-strong text-base text-foreground">
+          Planejamento
+        </Text>
+        <Text className="font-label text-sm text-muted-foreground">
+          Tetos por categoria, margem do mês e o que vence até o salário
+        </Text>
+      </Pressable>
       <SubmitButton label="Sair" onPress={() => void signOut()} />
     </View>
   )

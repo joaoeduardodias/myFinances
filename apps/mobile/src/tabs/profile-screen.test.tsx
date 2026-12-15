@@ -70,6 +70,18 @@ describe('Profile tab', () => {
     expect(screen).toHavePathname('/holdings')
   })
 
+  it('opens the planning screen', async () => {
+    withFetch(handle)
+    const { store } = createMemoryStore({ [REFRESH_TOKEN_KEY]: 'refresh-1' })
+    await renderTabsApp(store, '/profile')
+
+    await fireEvent.press(
+      await screen.findByRole('button', { name: 'Planejamento' }),
+    )
+
+    expect(screen).toHavePathname('/planning')
+  })
+
   it('signs out and returns to login', async () => {
     const stub = withFetch(handle)
     const { store, values } = createMemoryStore({
