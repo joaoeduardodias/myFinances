@@ -1,0 +1,70 @@
+import { annualAnalysis } from '@/lib/finance/annual-analysis'
+import { closedMonths } from '@/lib/finance/category-limits'
+import { type ReserveReason, reserveTargetMonths } from '@/lib/finance/reserve-target'
+import { prisma } from '@/lib/prisma'
+import type { IsoDate } from '@/lib/today'
+
+import { loadAnalysisInput } from './load-analysis'
+
+/** Meses fechados usados na mediana do gasto essencial. */
+const ESSENTIAL_MONTHS = 6
+
+export type Reserve = {
+  /** Contas e Carteira (sem cartões) mais investimentos. */
+  savedCents: number
+  essentialMedianCents: number
+  targetMonths: number
+  reasons: ReserveReason[]
+}
+
+function median(values: number[]): number {
+  if (values.length === 0) return 0
+  const sorted = [...values].sort((a, b) => a - b)
+  const middle = Math.floor(sorted.length / 2)
+  return sorted.length % 2 === 1 ? sorted[middle] : Math.round((sorted[middle - 1] + sorted[middle]) / 2)
+}
+
+/** O que dá para usar numa emergência hoje. */
+export async function loadSavedCents(userId: string): Promise<number> {
+  const [accounts, investments] = await Promise.all([
+    prisma.account.findMany({ where: { userId, type: { in: ['BANK', 'WALLET'] } }, select: { balanceCents: true } }),
+    prisma.investment.findMany({ where: { userId }, select: { balanceCents: true } }),
+  ])
+  return [...accounts, ...investments].reduce((sum, row) => sum + row.balanceCents, 0)
+}
+
+export async function loadReserveTarget(userId: string): Promise<{ months: number; reasons: ReserveReason[] }> {
+  const [profile, dependents] = await Promise.all([
+    prisma.userProfile.findUnique({ where: { userId }, select: { incomeType: true, incomeVaries: true } }),
+    prisma.dependent.count({ where: { userId } }),
+  ])
+  return reserveTargetMonths({
+    incomeType: profile?.incomeType ?? null,
+    incomeVaries: profile?.incomeVaries ?? null,
+    dependents,
+  })
+}
+
+/** Mediana do essencial dos últimos 6 meses fechados. */
+export function essentialMedian(
+  input: Awaited<ReturnType<typeof loadAnalysisInput>>,
+  today: IsoDate,
+): number {
+  const closed = new Set(closedMonths(today, ESSENTIAL_MONTHS, input.firstDate))
+  const { months } = annualAnalysis({ ...input, today })
+  return median(months.filter((m) => closed.has(m.month)).map((m) => m.essentialCents))
+}
+
+export async function loadReserve(userId: string, today: IsoDate): Promise<Reserve> {
+  const [input, savedCents, target] = await Promise.all([
+    loadAnalysisInput(userId, today),
+    loadSavedCents(userId),
+    loadReserveTarget(userId),
+  ])
+  return {
+    savedCents,
+    essentialMedianCents: essentialMedian(input, today),
+    targetMonths: target.months,
+    reasons: target.reasons,
+  }
+}

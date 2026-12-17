@@ -10,6 +10,7 @@ const full = {
   limits: [{ limitCents: 50_000, spentCents: 40_000 }],
   reserveCents: 600_000,
   essentialMedianCents: 100_000,
+  reserveTargetMonths: 6,
 }
 
 function part(result: ReturnType<typeof healthScore>, key: string) {
@@ -38,12 +39,23 @@ describe('healthScore', () => {
       ],
       reserveCents: 300_000,
       essentialMedianCents: 100_000,
+      reserveTargetMonths: 6,
     })
     expect(part(result, 'SURPLUS')).toMatchObject({ points: 12.5, ratio: 0.1, missing: null, asOfToday: false })
     expect(part(result, 'DEBTS')).toMatchObject({ points: 12.5, ratio: 0.275, asOfToday: true })
     expect(part(result, 'LIMITS')).toMatchObject({ points: 18.8, ratio: 0.75 })
     expect(part(result, 'RESERVE')).toMatchObject({ points: 12.5, ratio: 3, asOfToday: true })
     expect(result.total).toBe(Math.round(((12.5 + 12.5 + 18.75 + 12.5) / 100) * 100))
+  })
+
+  it('measures the reserve against a 3-month target', () => {
+    const result = healthScore({ ...full, reserveCents: 300_000, reserveTargetMonths: 3 })
+    expect(part(result, 'RESERVE').points).toBe(25)
+  })
+
+  it('measures the reserve against a 12-month target', () => {
+    const result = healthScore({ ...full, reserveCents: 600_000, reserveTargetMonths: 12 })
+    expect(part(result, 'RESERVE').points).toBe(12.5)
   })
 
   it('never gives negative points to a negative surplus or reserve', () => {

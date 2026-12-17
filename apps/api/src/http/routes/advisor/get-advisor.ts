@@ -1,3 +1,4 @@
+import { ADVICE_STYLES } from '@myfinances/core/onboarding'
 import type { FastifyInstance } from 'fastify'
 import type { ZodTypeProvider } from 'fastify-type-provider-zod'
 import { z } from 'zod'
@@ -34,7 +35,11 @@ export async function getAdvisor(app: FastifyInstance) {
                   proposals: z.array(goalTargetSchema).nullable(),
                 }),
               ),
-              profile: z.object({ dependents: z.number().int().nullable() }),
+              profile: z.object({
+                /** `null` = família não informada (sem dependentes e sem perfil). */
+                dependents: z.number().int().nullable(),
+                adviceStyle: z.enum(ADVICE_STYLES).nullable(),
+              }),
               goals: z.array(
                 z.object({
                   id: z.string(),
@@ -50,12 +55,13 @@ export async function getAdvisor(app: FastifyInstance) {
       async (request, reply) => {
         const userId = await request.getCurrentUserId()
         const today = todayIso()
-        const [summary, usage, messages, goals, user] = await Promise.all([
+        const [summary, usage, messages, goals, dependents, profile] = await Promise.all([
           prisma.advisorSummary.findUnique({ where: { userId } }),
           prisma.advisorUsage.findUnique({ where: { day: today } }),
           loadAdvisorChat(userId),
           loadGoalsWithProgress(userId, today),
-          prisma.user.findUnique({ where: { id: userId }, select: { dependents: true } }),
+          prisma.dependent.count({ where: { userId } }),
+          prisma.userProfile.findUnique({ where: { userId }, select: { adviceStyle: true } }),
         ])
         return reply.send({
           summary: summary ? { day: summary.day, points: summary.points } : null,
@@ -63,7 +69,10 @@ export async function getAdvisor(app: FastifyInstance) {
           // Json do banco: a resposta valida o formato das propostas.
           messages: messages.map((m) => ({ ...m, proposals: m.proposals as never })),
           goals,
-          profile: { dependents: user?.dependents ?? null },
+          profile: {
+            dependents: dependents === 0 && !profile ? null : dependents,
+            adviceStyle: profile?.adviceStyle ?? null,
+          },
         })
       },
     )

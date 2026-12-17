@@ -29,7 +29,6 @@ const { askAdvisor: askAdvisorRoute } = await import('./ask-advisor')
 const { clearAdvisorChat } = await import('./clear-advisor-chat')
 const { acceptAdvisorGoal } = await import('./accept-advisor-goal')
 const { endAdvisorGoal } = await import('./end-advisor-goal')
-const { updateAdvisorProfile } = await import('./update-advisor-profile')
 const { getAdvisorSuggestions } = await import('./get-advisor-suggestions')
 const { askAdvisor } = await import('@/services/ask-advisor')
 const { GeminiUnavailableError } = await import('@/lib/gemini/client')
@@ -50,7 +49,8 @@ beforeEach(() => {
   isEmptyPack.mockReset().mockReturnValue(false)
   prismaMock.advisorMessage.findMany.mockResolvedValue([])
   loadGoalsWithProgress.mockReset().mockResolvedValue([])
-  prismaMock.user.findUnique.mockResolvedValue({ dependents: null })
+  prismaMock.dependent.count.mockResolvedValue(0)
+  prismaMock.userProfile.findUnique.mockResolvedValue(null)
 })
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000
@@ -63,7 +63,7 @@ describe('GET /advisor', () => {
     const res = await call(getAdvisor, 'GET', '/advisor')
 
     expect(res.statusCode).toBe(200)
-    expect(res.json()).toEqual({ summary: null, questionsAvailable: true, messages: [], goals: [], profile: { dependents: null } })
+    expect(res.json()).toEqual({ summary: null, questionsAvailable: true, messages: [], goals: [], profile: { dependents: null, adviceStyle: null } })
   })
 
   it('devolve a conversa dos últimos 7 dias, mais antiga primeiro', async () => {
@@ -100,7 +100,7 @@ describe('GET /advisor', () => {
       questionsAvailable: true,
       messages: [],
       goals: [],
-      profile: { dependents: null },
+      profile: { dependents: null, adviceStyle: null },
     })
   })
 
@@ -306,35 +306,37 @@ describe('askAdvisor', () => {
 })
 
 describe('perfil do consultor', () => {
-  it('GET /advisor returns the stored dependents', async () => {
+  beforeEach(() => {
     prismaMock.advisorSummary.findUnique.mockResolvedValue(null)
     prismaMock.advisorUsage.findUnique.mockResolvedValue(null)
-    prismaMock.user.findUnique.mockResolvedValue({ dependents: 2 })
+  })
+
+  it('GET /advisor counts the dependents and sends the advice style', async () => {
+    prismaMock.dependent.count.mockResolvedValue(2)
+    prismaMock.userProfile.findUnique.mockResolvedValue({ adviceStyle: 'DIRECT' })
 
     const res = await call(getAdvisor, 'GET', '/advisor')
 
-    expect(res.json().profile).toEqual({ dependents: 2 })
-    expect(prismaMock.user.findUnique).toHaveBeenCalledWith({ where: { id: userA }, select: { dependents: true } })
+    expect(res.json().profile).toEqual({ dependents: 2, adviceStyle: 'DIRECT' })
+    expect(prismaMock.dependent.count).toHaveBeenCalledWith({ where: { userId: userA } })
   })
 
-  it.each([0, 20, null])('PATCH /advisor/profile saves %s dependents', async (dependents) => {
-    prismaMock.user.update.mockResolvedValue({ dependents })
+  it('GET /advisor keeps the family unknown without dependents nor profile', async () => {
+    prismaMock.dependent.count.mockResolvedValue(0)
+    prismaMock.userProfile.findUnique.mockResolvedValue(null)
 
-    const res = await call(updateAdvisorProfile, 'PATCH', '/advisor/profile', { dependents })
+    const res = await call(getAdvisor, 'GET', '/advisor')
 
-    expect(res.statusCode).toBe(200)
-    expect(res.json()).toEqual({ profile: { dependents } })
-    expect(prismaMock.user.update).toHaveBeenCalledWith({
-      where: { id: userA },
-      data: { dependents },
-      select: { dependents: true },
-    })
+    expect(res.json().profile).toEqual({ dependents: null, adviceStyle: null })
   })
 
-  it.each([-1, 21, 1.5])('PATCH /advisor/profile rejects %s dependents', async (dependents) => {
-    const res = await call(updateAdvisorProfile, 'PATCH', '/advisor/profile', { dependents })
-    expect(res.statusCode).toBe(400)
-    expect(prismaMock.user.update).not.toHaveBeenCalled()
+  it('GET /advisor reports zero dependents once the profile exists', async () => {
+    prismaMock.dependent.count.mockResolvedValue(0)
+    prismaMock.userProfile.findUnique.mockResolvedValue({ adviceStyle: null })
+
+    const res = await call(getAdvisor, 'GET', '/advisor')
+
+    expect(res.json().profile).toEqual({ dependents: 0, adviceStyle: null })
   })
 })
 

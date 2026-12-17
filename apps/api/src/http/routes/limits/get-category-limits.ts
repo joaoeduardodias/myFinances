@@ -17,6 +17,7 @@ import { todayIso } from '@/lib/today'
 import { debtInstallmentsCents, listDebts } from '@/services/debts'
 import { loadAnalysisInput } from '@/services/load-analysis'
 import { loadPlannedIncome } from '@/services/planned-income'
+import { essentialMedian, loadReserveTarget, loadSavedCents } from '@/services/reserve'
 
 export async function getCategoryLimits(app: FastifyInstance) {
   app
@@ -48,6 +49,13 @@ export async function getCategoryLimits(app: FastifyInstance) {
               debtInstallmentsCents: z.number().int(),
               daysElapsed: z.number().int(),
               daysInMonth: z.number().int(),
+              /** Reserva de emergência contra o alvo do perfil; alvo `null` sem gasto essencial. */
+              reserve: z.object({
+                savedCents: z.number().int(),
+                targetMonths: z.number().int(),
+                targetCents: z.number().int().nullable(),
+                missingCents: z.number().int().nullable(),
+              }),
             }),
           },
         },
@@ -57,11 +65,13 @@ export async function getCategoryLimits(app: FastifyInstance) {
         const today = todayIso()
         const month = today.slice(0, 7)
 
-        const [input, rows, plannedIncomeCents, debts] = await Promise.all([
+        const [input, rows, plannedIncomeCents, debts, savedCents, reserveTarget] = await Promise.all([
           loadAnalysisInput(userId, today),
           prisma.categoryLimit.findMany({ where: { userId } }),
           loadPlannedIncome(userId, today),
           listDebts(userId, today),
+          loadSavedCents(userId),
+          loadReserveTarget(userId),
         ])
         const spend = monthlyCategorySpend(input.transactions, input.overrides)
         const history = (category: string, count: number) =>
@@ -99,6 +109,8 @@ export async function getCategoryLimits(app: FastifyInstance) {
           return { category, status: 'ACTIVE' as const, limitCents: row.limitCents, proposedCents, spentCents }
         })
 
+        const essentialMedianCents = essentialMedian(input, today)
+        const targetCents = essentialMedianCents > 0 ? reserveTarget.months * essentialMedianCents : null
         const [year, monthNumber] = month.split('-').map(Number)
         return reply.send({
           month,
@@ -107,6 +119,12 @@ export async function getCategoryLimits(app: FastifyInstance) {
           debtInstallmentsCents: debtInstallmentsCents(debts),
           daysElapsed: Number(today.slice(8, 10)),
           daysInMonth: new Date(Date.UTC(year, monthNumber, 0)).getUTCDate(),
+          reserve: {
+            savedCents,
+            targetMonths: reserveTarget.months,
+            targetCents,
+            missingCents: targetCents === null ? null : Math.max(0, targetCents - savedCents),
+          },
         })
       },
     )

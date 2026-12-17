@@ -41,6 +41,8 @@ const monthReportSchema = z.object({
       previousCents: cents.nullable(),
     }),
   ),
+  /** Alvo da parte Reserva, em meses de essencial. */
+  reserveTargetMonths: z.number().int(),
 })
 
 export async function getMonthReport(app: FastifyInstance) {

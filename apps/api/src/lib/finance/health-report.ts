@@ -22,6 +22,8 @@ export type HealthScoreInput = {
   limits: { limitCents: number; spentCents: number }[]
   reserveCents: number
   essentialMedianCents: number
+  /** Alvo da reserva em meses de essencial (perfil; 6 sem resposta). */
+  reserveTargetMonths: number
 }
 
 type Totals = Omit<AnalysisMonth, 'month'>
@@ -76,10 +78,10 @@ function limitsPart({ limits }: HealthScoreInput): ScorePart {
   return computed('LIMITS', ratio, linearPoints(ratio, 0, 1))
 }
 
-function reservePart({ reserveCents, essentialMedianCents }: HealthScoreInput): ScorePart {
+function reservePart({ reserveCents, essentialMedianCents, reserveTargetMonths }: HealthScoreInput): ScorePart {
   if (essentialMedianCents <= 0) return missing('RESERVE', 'NO_ESSENTIAL', true)
   const ratio = Math.max(0, reserveCents) / essentialMedianCents
-  return computed('RESERVE', ratio, linearPoints(ratio, 0, 6), true)
+  return computed('RESERVE', ratio, linearPoints(ratio, 0, reserveTargetMonths), true)
 }
 
 /**

@@ -47,6 +47,9 @@ importers:
       '@fastify/swagger-ui':
         specifier: ^5.2.3
         version: 5.2.6
+      '@myfinances/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       '@myfinances/env':
         specifier: workspace:*
         version: link:../../packages/env

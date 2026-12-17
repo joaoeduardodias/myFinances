@@ -60,6 +60,10 @@ beforeEach(() => {
   prismaMock.categoryNecessity.findMany.mockResolvedValue([])
   prismaMock.loan.findMany.mockResolvedValue([])
   prismaMock.recurrence.findMany.mockResolvedValue([])
+  prismaMock.account.findMany.mockResolvedValue([])
+  prismaMock.investment.findMany.mockResolvedValue([])
+  prismaMock.userProfile.findUnique.mockResolvedValue(null)
+  prismaMock.dependent.count.mockResolvedValue(0)
 })
 
 describe('GET /category-limits', () => {
@@ -188,6 +192,36 @@ describe('GET /category-limits planning summary', () => {
     prismaMock.categoryLimit.findMany.mockResolvedValue([])
     const res = await call(getCategoryLimits, { method: 'GET', url: '/category-limits' })
     expect(res.json()).toMatchObject({ plannedIncomeCents: null, debtInstallmentsCents: 0 })
+  })
+})
+
+describe('GET /category-limits reserve', () => {
+  it('measures the reserve against the target from the profile', async () => {
+    prismaMock.transaction.findMany.mockResolvedValue([1, 2, 3, 4, 5, 6].map((n) => spend(n, 'Mercado', 50_000)))
+    prismaMock.transaction.findFirst.mockResolvedValue({ date: monthsAgo(7) })
+    prismaMock.categoryLimit.findMany.mockResolvedValue([])
+    prismaMock.account.findMany.mockResolvedValue([{ balanceCents: 100_000 }])
+    prismaMock.userProfile.findUnique.mockResolvedValue({ incomeType: 'CLT', incomeVaries: null })
+    prismaMock.dependent.count.mockResolvedValue(2)
+
+    const res = await call(getCategoryLimits, { method: 'GET', url: '/category-limits' })
+
+    expect(res.json().reserve).toEqual({
+      savedCents: 100_000,
+      targetMonths: 8,
+      targetCents: 400_000,
+      missingCents: 300_000,
+    })
+  })
+
+  it('has no reserve target without essential spending', async () => {
+    prismaMock.transaction.findMany.mockResolvedValue([])
+    prismaMock.transaction.findFirst.mockResolvedValue(null)
+    prismaMock.categoryLimit.findMany.mockResolvedValue([])
+
+    const res = await call(getCategoryLimits, { method: 'GET', url: '/category-limits' })
+
+    expect(res.json().reserve).toEqual({ savedCents: 0, targetMonths: 6, targetCents: null, missingCents: null })
   })
 })
 

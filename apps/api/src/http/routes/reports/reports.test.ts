@@ -48,9 +48,27 @@ beforeEach(() => {
   prismaMock.recurrence.findMany.mockResolvedValue([])
   prismaMock.account.findMany.mockResolvedValue([])
   prismaMock.investment.findMany.mockResolvedValue([])
+  prismaMock.userProfile.findUnique.mockResolvedValue(null)
+  prismaMock.dependent.count.mockResolvedValue(0)
 })
 
 describe('GET /reports/month', () => {
+  it('measures the reserve against 6 months without a profile', async () => {
+    const res = await get('/reports/month')
+    expect(res.json().reserveTargetMonths).toBe(6)
+  })
+
+  it('measures the reserve against the target from the profile', async () => {
+    prismaMock.userProfile.findUnique.mockResolvedValue({ incomeType: 'SELF_EMPLOYED', incomeVaries: null })
+    prismaMock.dependent.count.mockResolvedValue(1)
+    const res = await get('/reports/month')
+    expect(res.json().reserveTargetMonths).toBe(12)
+    expect(prismaMock.userProfile.findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { userId: userA } }),
+    )
+    expect(prismaMock.dependent.count).toHaveBeenCalledWith({ where: { userId: userA } })
+  })
+
   it('rejects an invalid month', async () => {
     const res = await get('/reports/month?month=2026-13')
     expect(res.statusCode).toBe(400)

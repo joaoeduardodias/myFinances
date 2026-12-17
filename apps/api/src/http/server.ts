@@ -33,7 +33,6 @@ import { getAdvisor } from './routes/advisor/get-advisor'
 import { getAdvisorSuggestions } from './routes/advisor/get-advisor-suggestions'
 import { getSimulations } from './routes/advisor/get-simulations'
 import { setSimulationAlertRoute } from './routes/advisor/set-simulation-alert'
-import { updateAdvisorProfile } from './routes/advisor/update-advisor-profile'
 import { getAnalysis } from './routes/analysis/get-analysis'
 import { getAnalysisTransactions } from './routes/analysis/get-analysis-transactions'
 import { authenticateWithPassword } from './routes/auth/authenticate-with-password'
@@ -79,6 +78,8 @@ import { getPayslips } from './routes/payslips/get-payslips'
 import { reprocessPayslip } from './routes/payslips/reprocess-payslip'
 import { updatePayslipLines } from './routes/payslips/update-payslip-lines'
 import { uploadPayslip } from './routes/payslips/upload-payslip'
+import { getProfileAnswersRoute } from './routes/profile/get-profile-answers'
+import { updateProfileAnswersRoute } from './routes/profile/update-profile-answers'
 import { getPushPublicKey } from './routes/push/get-push-public-key'
 import { subscribePush } from './routes/push/subscribe-push'
 import { unsubscribePush } from './routes/push/unsubscribe-push'
@@ -247,7 +248,8 @@ app.register(getSimulations)
 app.register(decideSimulationRoute)
 app.register(setSimulationAlertRoute)
 app.register(commentSimulationRoute)
-app.register(updateAdvisorProfile)
+app.register(getProfileAnswersRoute)
+app.register(updateProfileAnswersRoute)
 app.register(getAdvisorSuggestions)
 app.register(getPushPublicKey)
 app.register(subscribePush)

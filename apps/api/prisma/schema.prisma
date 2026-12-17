@@ -35,8 +35,8 @@ model User {
   advisorGoals AdvisorGoal[]
   // Avisar quando o "Quanto posso gastar" ficar negativo.
   spendableNegative Boolean @default(false) @map("spendable_negative")
-  /// Perfil do consultor; nulo = não informado.
-  dependents    Int?
+  profile       UserProfile?
+  dependents    Dependent[]
   purchaseSimulations PurchaseSimulation[]
   savingsGoals  SavingsGoal[]
 
@@ -650,4 +650,82 @@ model GoalSnapshot {
 
   @@id([goalId, month])
   @@map("goal_snapshots")
+}
+
+enum IncomeType {
+  CLT
+  PUBLIC_SERVANT
+  SELF_EMPLOYED
+  BUSINESS_OWNER
+  RETIRED
+  OTHER
+}
+
+enum MaritalStatus {
+  SINGLE
+  PARTNERED
+  DATING
+}
+
+enum BillSplit {
+  EQUAL
+  PROPORTIONAL
+  MOSTLY_ME
+  MOSTLY_PARTNER
+  SEPARATE
+}
+
+enum DependentKind {
+  CHILD
+  PARENT
+  OTHER
+}
+
+enum SupportPayment {
+  BANK
+  CASH
+}
+
+enum AdviceStyle {
+  DIRECT
+  EDUCATIONAL
+}
+
+/// Respostas do onboarding; nulo = não respondido.
+model UserProfile {
+  userId              String          @id @map("user_id")
+  user                User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  incomeType          IncomeType?     @map("income_type")
+  incomeVaries        Boolean?        @map("income_varies")
+  maritalStatus       MaritalStatus?  @map("marital_status")
+  billSplit           BillSplit?      @map("bill_split")
+  supportsSomeone     Boolean?        @map("supports_someone")
+  supportWho          String?         @map("support_who")
+  supportMonthlyCents Int?            @map("support_monthly_cents")
+  supportPayment      SupportPayment? @map("support_payment")
+  mainGoal            String?         @map("main_goal")
+  /// `YYYY-MM`.
+  mainGoalDeadline    String?         @map("main_goal_deadline")
+  adviceStyle         AdviceStyle?    @map("advice_style")
+  worry               String?
+  completedAt         DateTime?       @map("completed_at")
+  dismissedAt         DateTime?       @map("dismissed_at")
+  updatedAt           DateTime        @updatedAt @map("updated_at")
+
+  @@map("user_profiles")
+}
+
+model Dependent {
+  id               String        @id @default(uuid())
+  userId           String        @map("user_id")
+  user             User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name             String?
+  kind             DependentKind
+  /// A idade é calculada na leitura.
+  birthYear        Int?          @map("birth_year")
+  monthlyCostCents Int?          @map("monthly_cost_cents")
+  position         Int
+
+  @@index([userId, position])
+  @@map("dependents")
 }
