@@ -18,7 +18,6 @@ import {
   listSimulations,
   type PurchaseSimulation,
   setSimulationAlert,
-  updateAdvisorProfile,
 } from '@/http/advisor'
 import { listAccounts } from '@/http/transactions'
 
@@ -36,7 +35,6 @@ vi.mock('@/http/advisor', () => ({
   setSimulationAlert: vi.fn(),
   commentSimulation: vi.fn(),
   getAdvisorSuggestions: vi.fn(),
-  updateAdvisorProfile: vi.fn(),
 }))
 vi.mock('@/http/transactions', () => ({ listAccounts: vi.fn() }))
 
@@ -45,7 +43,7 @@ const advisor: Advisor = {
   questionsAvailable: true,
   messages: [],
   goals: [],
-  profile: { dependents: 1 },
+  profile: { dependents: 1, adviceStyle: 'DIRECT' },
 }
 
 function simulation(
@@ -332,37 +330,19 @@ describe('AdvisorPage: simulação', () => {
 })
 
 describe('AdvisorPage: perfil e sugestões', () => {
-  it('adjusting the profile saves the dependents', async () => {
-    const user = userEvent.setup()
+  it('shows the family and the advice style from the onboarding', async () => {
     setup()
-    vi.mocked(updateAdvisorProfile).mockResolvedValue({
-      profile: { dependents: 2 },
-    })
-
     expect(
       await screen.findByText('Família (1 dependente)'),
     ).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Ajustar' }))
-    const input = screen.getByLabelText('Dependentes')
-    await user.clear(input)
-    await user.type(input, '2')
-    await user.click(screen.getByRole('button', { name: 'Salvar' }))
-
-    expect(updateAdvisorProfile).toHaveBeenCalledWith(2)
+    expect(screen.getByText('Estilo: direto')).toBeInTheDocument()
   })
 
-  it('an empty dependents field saves as not informed', async () => {
-    const user = userEvent.setup()
+  it('adjusting the profile opens the family step of the onboarding', async () => {
     setup()
-    vi.mocked(updateAdvisorProfile).mockResolvedValue({
-      profile: { dependents: null },
-    })
-
-    await user.click(await screen.findByRole('button', { name: 'Ajustar' }))
-    await user.clear(screen.getByLabelText('Dependentes'))
-    await user.click(screen.getByRole('button', { name: 'Salvar' }))
-
-    expect(updateAdvisorProfile).toHaveBeenCalledWith(null)
+    expect(
+      await screen.findByRole('link', { name: 'Ajustar' }),
+    ).toHaveAttribute('href', '/boas-vindas?etapa=2')
   })
 
   it('a suggestion sends the question to the chat', async () => {

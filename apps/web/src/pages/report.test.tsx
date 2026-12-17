@@ -158,6 +158,7 @@ const REPORT: MonthReport = {
       previousCents: 0,
     },
   ],
+  reserveTargetMonths: 12,
 }
 
 function renderPage(
@@ -653,6 +654,14 @@ describe('ReportPage', () => {
     expect(within(card).getByText('12,5 de 25')).toBeInTheDocument()
     expect(within(card).getByText('20% ou mais da entrada')).toBeInTheDocument()
     expect(within(card).getAllByText('hoje')).toHaveLength(2)
+  })
+
+  it('measures the reserve against the target from the profile', async () => {
+    renderPage()
+    const card = await screen.findByRole('region', { name: 'Nota de saúde' })
+    expect(
+      within(card).getByText('12 meses do essencial guardados'),
+    ).toBeInTheDocument()
   })
 
   it('explains a part without data', async () => {

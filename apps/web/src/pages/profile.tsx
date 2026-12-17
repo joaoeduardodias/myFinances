@@ -59,6 +59,20 @@ export function Profile() {
 
       <Card>
         <CardHeader>
+          <CardTitle>Sobre você</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-2">
+          <p className="text-muted-foreground text-sm">
+            Suas respostas ajustam a reserva de emergência e o consultor.
+          </p>
+          <Button asChild variant="outline" className="self-start">
+            <Link to="/boas-vindas">Suas respostas</Link>
+          </Button>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
           <CardTitle>Mais</CardTitle>
         </CardHeader>
         <CardContent>

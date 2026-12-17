@@ -86,6 +86,12 @@ function renderPage(
     debtInstallmentsCents: 100000,
     daysElapsed: 5,
     daysInMonth: 31,
+    reserve: {
+      savedCents: 1_000_000,
+      targetMonths: 8,
+      targetCents: 1_600_000,
+      missingCents: 600_000,
+    },
     ...over,
   })
   vi.mocked(getDashboard).mockResolvedValue(DASHBOARD)
@@ -106,6 +112,50 @@ describe('PlanningPage', () => {
     vi.clearAllMocks()
     vi.mocked(setCategoryLimit).mockResolvedValue(undefined)
     vi.mocked(declineCategoryLimit).mockResolvedValue(undefined)
+  })
+
+  it('shows how far the emergency reserve is from the target', async () => {
+    renderPage()
+    const card = await screen.findByRole('region', {
+      name: 'Reserva de emergência',
+    })
+    expect(within(card).getByText('R$ 10.000,00')).toBeInTheDocument()
+    expect(
+      within(card).getByText('Alvo: R$ 16.000,00 (8 meses do essencial)'),
+    ).toBeInTheDocument()
+    expect(within(card).getByText('Faltam R$ 6.000,00')).toBeInTheDocument()
+  })
+
+  it('says the reserve is complete when nothing is missing', async () => {
+    renderPage(LIMITS, {
+      reserve: {
+        savedCents: 2_000_000,
+        targetMonths: 6,
+        targetCents: 1_200_000,
+        missingCents: 0,
+      },
+    })
+    const card = await screen.findByRole('region', {
+      name: 'Reserva de emergência',
+    })
+    expect(within(card).getByText('Reserva completa')).toBeInTheDocument()
+  })
+
+  it('explains the reserve without essential spending', async () => {
+    renderPage(LIMITS, {
+      reserve: {
+        savedCents: 0,
+        targetMonths: 6,
+        targetCents: null,
+        missingCents: null,
+      },
+    })
+    const card = await screen.findByRole('region', {
+      name: 'Reserva de emergência',
+    })
+    expect(
+      within(card).getByText('Sem gasto essencial nos últimos 6 meses'),
+    ).toBeInTheDocument()
   })
 
   it('accepts a proposal with the proposed amount', async () => {

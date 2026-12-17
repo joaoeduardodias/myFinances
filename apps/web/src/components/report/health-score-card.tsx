@@ -1,4 +1,9 @@
-import { missingText, SCORE_PART_TEXT, scoreLabel } from '@myfinances/core'
+import {
+  missingText,
+  partTargetText,
+  SCORE_PART_TEXT,
+  scoreLabel,
+} from '@myfinances/core'
 import { Card } from '@/components/ui/card'
 import type { MonthReport, ScorePart } from '@/http/reports'
 
@@ -39,7 +44,13 @@ function ScoreRing({ total }: { total: number }) {
   )
 }
 
-function PartRow({ part }: { part: ScorePart }) {
+function PartRow({
+  part,
+  reserveTargetMonths,
+}: {
+  part: ScorePart
+  reserveTargetMonths: number
+}) {
   const text = SCORE_PART_TEXT[part.key]
   return (
     <li className="flex flex-col gap-0.5 py-2">
@@ -57,7 +68,9 @@ function PartRow({ part }: { part: ScorePart }) {
         )}
       </div>
       <span className="text-muted-foreground text-xs">
-        {part.missing ? missingText(part.missing) : text.target}
+        {part.missing
+          ? missingText(part.missing)
+          : partTargetText(part.key, reserveTargetMonths)}
       </span>
     </li>
   )
@@ -103,7 +116,11 @@ export function HealthScoreCard({ report }: { report: MonthReport }) {
       )}
       <ul className="divide-y">
         {parts.map((part) => (
-          <PartRow key={part.key} part={part} />
+          <PartRow
+            key={part.key}
+            part={part}
+            reserveTargetMonths={report.reserveTargetMonths}
+          />
         ))}
       </ul>
     </Card>

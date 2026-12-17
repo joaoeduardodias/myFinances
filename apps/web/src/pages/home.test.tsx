@@ -1,3 +1,4 @@
+import { EMPTY_PROFILE_ANSWERS } from '@myfinances/core'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -13,6 +14,11 @@ import { getProfile } from '@/http/auth'
 import { type Connection, listConnections } from '@/http/connections'
 import { type Dashboard, getDashboard, syncAll } from '@/http/dashboard'
 import { listGoals } from '@/http/goals'
+import {
+  getProfileAnswers,
+  type ProfileAnswersResponse,
+  updateProfileAnswers,
+} from '@/http/profile'
 import { goalFixture } from '@/test/goal-fixtures'
 
 import { Home } from './home'
@@ -32,6 +38,11 @@ vi.mock('@/http/advisor', () => ({
 }))
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 vi.mock('@/http/goals', () => ({ listGoals: vi.fn() }))
+vi.mock('@/http/profile', () => ({
+  getProfileAnswers: vi.fn(),
+  updateProfileAnswers: vi.fn(),
+  profileAnswersQueryKey: ['profile-answers'],
+}))
 
 const base: Dashboard = {
   today: '2026-10-22',
@@ -149,6 +160,23 @@ function connection(overrides: Partial<Connection> = {}): Connection {
   }
 }
 
+function profileAnswers(
+  over: Partial<ProfileAnswersResponse> = {},
+): ProfileAnswersResponse {
+  return {
+    answers: EMPTY_PROFILE_ANSWERS,
+    completedAt: null,
+    dismissedAt: null,
+    reserve: {
+      targetMonths: 6,
+      reasons: ['DEFAULT'],
+      savedCents: 0,
+      essentialMedianCents: 0,
+    },
+    ...over,
+  }
+}
+
 function renderHome(
   data: Partial<Dashboard> = {},
   connections: Connection[] = [connection()],
@@ -183,6 +211,44 @@ describe('Home', () => {
       goals: [],
       freeSurplusCents: null,
     })
+    vi.mocked(getProfileAnswers).mockResolvedValue(
+      profileAnswers({ completedAt: '2026-10-01T12:00:00.000Z' }),
+    )
+  })
+
+  it('invites to the onboarding until it is answered or dismissed', async () => {
+    vi.mocked(getProfileAnswers).mockResolvedValue(profileAnswers())
+    vi.mocked(updateProfileAnswers).mockResolvedValue(
+      profileAnswers({ dismissedAt: '2026-10-05T12:00:00.000Z' }),
+    )
+    const user = userEvent.setup()
+    renderHome()
+
+    const card = await screen.findByRole('region', {
+      name: 'Conte sobre você (2 min)',
+    })
+    expect(within(card).getByRole('link', { name: 'Começar' })).toHaveAttribute(
+      'href',
+      '/boas-vindas',
+    )
+    await user.click(within(card).getByRole('button', { name: 'Agora não' }))
+
+    await waitFor(() =>
+      expect(updateProfileAnswers).toHaveBeenCalledWith({ dismiss: true }),
+    )
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('region', { name: 'Conte sobre você (2 min)' }),
+      ).toBeNull(),
+    )
+  })
+
+  it('does not invite to the onboarding once it is completed', async () => {
+    renderHome()
+    await waitFor(() => expect(getProfileAnswers).toHaveBeenCalled())
+    expect(
+      screen.queryByRole('region', { name: 'Conte sobre você (2 min)' }),
+    ).toBeNull()
   })
 
   it('shows what can be spent and the per-day line', async () => {
@@ -359,7 +425,7 @@ describe('Home', () => {
           ],
         },
       ],
-      profile: { dependents: null },
+      profile: { dependents: null, adviceStyle: null },
       goals: [
         {
           id: 'g1',
@@ -546,7 +612,7 @@ describe('Home', () => {
       questionsAvailable: true,
       messages: [],
       goals: [],
-      profile: { dependents: null },
+      profile: { dependents: null, adviceStyle: null },
     })
     renderHome()
     await waitFor(() => expect(getAdvisor).toHaveBeenCalledTimes(1))

@@ -8,6 +8,7 @@ import { AdvisorCard } from '@/components/advisor-card'
 import { GoalsCard } from '@/components/home/goals-card'
 import { HomeHeader } from '@/components/home/home-header'
 import { NetWorthCard } from '@/components/home/net-worth-card'
+import { OnboardingCard } from '@/components/home/onboarding-card'
 import { SpendCard } from '@/components/home/spend-card'
 import { FlowChart, FlowSummary } from '@/components/monthly-flow'
 import { PayablesOverview } from '@/components/payables-overview'
@@ -149,6 +150,7 @@ export function Home() {
         </Notice>
       )}
 
+      <OnboardingCard />
       {isPending && <DashboardSkeleton />}
       {isError && (
         <div className="flex flex-col items-start gap-3 rounded-lg border p-4">

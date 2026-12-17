@@ -38,6 +38,13 @@ describe('Profile', () => {
     expect(screen.getByRole('radio', { name: 'Claro' })).toBeChecked()
   })
 
+  it('reopens the onboarding answers', () => {
+    setup()
+    expect(
+      screen.getByRole('link', { name: 'Suas respostas' }),
+    ).toHaveAttribute('href', '/boas-vindas')
+  })
+
   it('signs out', async () => {
     setup()
     await userEvent.click(screen.getByRole('button', { name: 'Sair' }))

@@ -18,6 +18,7 @@ import { toast } from 'sonner'
 import { DueTimeline } from '@/components/planning/due-timeline'
 import { LimitUsage } from '@/components/planning/limit-usage'
 import { PlanningSummary } from '@/components/planning/planning-summary'
+import { ReserveCard } from '@/components/planning/reserve-card'
 import { SortableHead } from '@/components/sortable-head'
 import { CategoryIcon } from '@/components/statement/category-icon'
 import { Button } from '@/components/ui/button'
@@ -323,6 +324,7 @@ export function PlanningPage() {
               daysElapsed={data.daysElapsed}
               daysInMonth={data.daysInMonth}
             />
+            <ReserveCard reserve={data.reserve} />
 
             <section
               className="flex flex-col gap-2"

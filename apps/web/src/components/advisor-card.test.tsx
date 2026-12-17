@@ -35,7 +35,7 @@ const withSummary: Advisor = {
   questionsAvailable: true,
   messages: [],
   goals: [],
-  profile: { dependents: null },
+  profile: { dependents: null, adviceStyle: null },
 }
 
 const deliveryGoal = {
@@ -77,7 +77,7 @@ describe('AdvisorCard', () => {
       questionsAvailable: true,
       messages: [],
       goals: [],
-      profile: { dependents: null },
+      profile: { dependents: null, adviceStyle: null },
     })
     expect(
       await screen.findByText(
