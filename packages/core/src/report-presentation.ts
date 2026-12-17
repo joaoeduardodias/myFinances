@@ -1,4 +1,5 @@
 import { formatShortMonth } from './format'
+import type { AnalysisTotals, SpendGroup } from './http/analysis'
 import type { BudgetSplit, ScoreMissing, ScorePartKey } from './http/reports'
 
 export type ScoreLabel = 'Boa' | 'Atenção' | 'Frágil'
@@ -98,4 +99,23 @@ export function variationText(
   const percent = Math.round(Math.abs(change) * 100)
   const month = formatShortMonth(previousMonth).split('/')[0]
   return `${change > 0 ? '+' : '−'}${percent}% vs ${month}`
+}
+
+export const SPEND_GROUP_LABEL: Record<SpendGroup, string> = {
+  essential: 'Essencial',
+  avoidable: 'Evitável',
+  emergency: 'Emergência',
+  debt: 'Dívida',
+  unclassified: 'Sem classificação',
+}
+
+/** Tudo o que saiu: os cinco grupos de gasto somados (o investido não é gasto). */
+export function spentCents(t: AnalysisTotals): number {
+  return (
+    t.essentialCents +
+    t.avoidableCents +
+    t.emergencyCents +
+    t.debtCents +
+    t.unclassifiedCents
+  )
 }

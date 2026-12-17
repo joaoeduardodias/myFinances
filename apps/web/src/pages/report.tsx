@@ -6,7 +6,7 @@ import {
   todayInSaoPaulo,
   toggleSort,
 } from '@myfinances/core'
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { AdvisorCard } from '@/components/advisor-card'
@@ -434,6 +434,8 @@ export function ReportPage() {
   const { data, isPending, isError, refetch } = useQuery({
     queryKey: ['analysis', month ?? null],
     queryFn: () => getAnalysis(month),
+    // As setas do mês vêm da janela da análise: sem isto somem enquanto o mês novo carrega.
+    placeholderData: keepPreviousData,
   })
 
   const spent = data ? spentCents(data.totals) : 0

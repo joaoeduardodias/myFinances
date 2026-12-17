@@ -1,17 +1,6 @@
+import { formatLongMonth } from '@myfinances/core'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-
-const longMonth = new Intl.DateTimeFormat('pt-BR', {
-  month: 'long',
-  year: 'numeric',
-  timeZone: 'UTC',
-})
-
-/** 'YYYY-MM' em "outubro de 2026". */
-function monthLabel(month: string) {
-  const [year, number] = month.split('-').map(Number)
-  return longMonth.format(new Date(Date.UTC(year, number - 1, 1)))
-}
 
 /** Setas pelos meses da janela (`months`, mais antigo primeiro). */
 export function MonthSwitcher({
@@ -42,7 +31,7 @@ export function MonthSwitcher({
         <ChevronLeft aria-hidden />
       </Button>
       <span className="min-w-40 text-center font-medium capitalize">
-        {monthLabel(month)}
+        {formatLongMonth(month)}
       </span>
       <Button
         variant="outline"

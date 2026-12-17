@@ -5,6 +5,7 @@ import {
   formatDate,
   formatDateTimeToDate,
   formatDayLabel,
+  formatLongMonth,
   formatShortMonth,
   formatTimeAgo,
   greeting,
@@ -140,5 +141,12 @@ describe('formatShortMonth', () => {
   it('turns YYYY-MM into a short month and year', () => {
     expect(formatShortMonth('2051-12')).toBe('dez/2051')
     expect(formatShortMonth('2027-03')).toBe('mar/2027')
+  })
+})
+
+describe('formatLongMonth', () => {
+  it('writes the month in full', () => {
+    expect(formatLongMonth('2026-10')).toBe('outubro de 2026')
+    expect(formatLongMonth('2027-01')).toBe('janeiro de 2027')
   })
 })

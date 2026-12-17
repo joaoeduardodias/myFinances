@@ -689,6 +689,22 @@ describe('ReportPage', () => {
     expect(screen.getByRole('button', { name: 'Próximo mês' })).toBeEnabled()
   })
 
+  it('keeps the month arrows while the analysis of the new month loads', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    const previous = await screen.findByRole('button', { name: 'Mês anterior' })
+    vi.mocked(getAnalysis).mockImplementation((month) =>
+      month ? new Promise(() => {}) : Promise.resolve(base),
+    )
+    await user.click(previous)
+    await waitFor(() =>
+      expect(getMonthReport).toHaveBeenLastCalledWith('2026-09'),
+    )
+    expect(
+      await screen.findByRole('button', { name: 'Próximo mês' }),
+    ).toBeEnabled()
+  })
+
   it('has no next month after the current one', async () => {
     renderPage()
     expect(

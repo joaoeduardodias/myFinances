@@ -45,6 +45,11 @@ export function formatShortMonth(month: string): string {
   return `${SHORT_MONTHS[Number(month.slice(5, 7)) - 1]}/${month.slice(0, 4)}`
 }
 
+/** 'YYYY-MM' em "outubro de 2026". */
+export function formatLongMonth(month: string): string {
+  return `${MONTH_NAMES[Number(month.slice(5, 7)) - 1]} de ${month.slice(0, 4)}`
+}
+
 /** 'YYYY-MM-DD' em 'DD/MM/YYYY', sem passar por Date: o fuso não desloca o dia. */
 export function formatDate(iso: IsoDate): string {
   const [year, month, day] = iso.slice(0, 10).split('-')

@@ -1,4 +1,4 @@
-import { formatBRL } from '@myfinances/core'
+import { formatBRL, SPEND_GROUP_LABEL } from '@myfinances/core'
 import {
   Bar,
   BarChart,
@@ -21,11 +21,14 @@ import { formatCompetence } from '@/lib/payslip'
 import { spentCents } from '@/lib/spent'
 
 export const GROUP_META = {
-  essential: { label: 'Essencial', color: 'var(--essential)' },
-  avoidable: { label: 'Evitável', color: 'var(--avoidable)' },
-  emergency: { label: 'Emergência', color: 'var(--emergency)' },
-  debt: { label: 'Dívida', color: 'var(--debt)' },
-  unclassified: { label: 'Sem classificação', color: 'var(--unclassified)' },
+  essential: { label: SPEND_GROUP_LABEL.essential, color: 'var(--essential)' },
+  avoidable: { label: SPEND_GROUP_LABEL.avoidable, color: 'var(--avoidable)' },
+  emergency: { label: SPEND_GROUP_LABEL.emergency, color: 'var(--emergency)' },
+  debt: { label: SPEND_GROUP_LABEL.debt, color: 'var(--debt)' },
+  unclassified: {
+    label: SPEND_GROUP_LABEL.unclassified,
+    color: 'var(--unclassified)',
+  },
 } as const
 
 const SPEND_BARS = [

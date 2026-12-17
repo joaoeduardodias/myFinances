@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest'
 import {
   missingText,
   SCORE_PART_TEXT,
+  SPEND_GROUP_LABEL,
   scoreLabel,
+  spentCents,
   splitBands,
   variationText,
 } from './report-presentation'
@@ -95,5 +97,33 @@ describe('variationText', () => {
   it('shows the change against the previous month', () => {
     expect(variationText(1_060, 1_000, '2026-11')).toBe('+6% vs nov')
     expect(variationText(880, 1_000, '2026-11')).toBe('−12% vs nov')
+  })
+})
+
+describe('SPEND_GROUP_LABEL', () => {
+  it('names every spending group', () => {
+    expect(SPEND_GROUP_LABEL).toEqual({
+      essential: 'Essencial',
+      avoidable: 'Evitável',
+      emergency: 'Emergência',
+      debt: 'Dívida',
+      unclassified: 'Sem classificação',
+    })
+  })
+})
+
+describe('spentCents', () => {
+  it('sums the five spending groups, not the invested amount', () => {
+    expect(
+      spentCents({
+        incomeCents: 10_000,
+        essentialCents: 4_000,
+        avoidableCents: 2_000,
+        emergencyCents: 500,
+        debtCents: 500,
+        unclassifiedCents: 300,
+        investedCents: 1_000,
+      }),
+    ).toBe(7_300)
   })
 })

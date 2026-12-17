@@ -27,6 +27,7 @@ export {
   formatDate,
   formatDateTimeToDate,
   formatDayLabel,
+  formatLongMonth,
   formatShortMonth,
   formatTimeAgo,
   greeting,
@@ -135,7 +136,9 @@ export type {
 export {
   missingText,
   SCORE_PART_TEXT,
+  SPEND_GROUP_LABEL,
   scoreLabel,
+  spentCents,
   splitBands,
   variationText,
 } from './report-presentation'
