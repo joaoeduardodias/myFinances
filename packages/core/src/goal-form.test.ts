@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import { type GoalForm, goalFormSchema, toGoalInput } from './goal-form'
+import {
+  type GoalForm,
+  goalFormSchema,
+  goalPrefill,
+  toGoalInput,
+} from './goal-form'
 
 const form: GoalForm = {
   name: ' Viagem Japão ',
@@ -80,5 +85,25 @@ describe('goal form', () => {
     expect(issues({ ...form, mode: 'LINKED', sources: [] })).toEqual({
       sources: 'Escolha ao menos uma fonte.',
     })
+  })
+})
+
+describe('goalPrefill', () => {
+  it('keeps a valid name and deadline', () => {
+    expect(goalPrefill('Quitar o carro', '2027-12')).toEqual({
+      name: 'Quitar o carro',
+      deadline: '2027-12',
+    })
+  })
+
+  it('cuts the name at 60 characters and drops an invalid deadline', () => {
+    expect(goalPrefill(` ${'a'.repeat(500)}`, '2026-13')).toEqual({
+      name: 'a'.repeat(60),
+      deadline: '',
+    })
+  })
+
+  it('has nothing to fill without parameters', () => {
+    expect(goalPrefill(null, undefined)).toEqual({ name: '', deadline: '' })
   })
 })

@@ -39,7 +39,7 @@ export function Register() {
         password: data.password,
       })
       await signIn(token)
-      navigate('/')
+      navigate('/boas-vindas')
     } catch (error) {
       toast.error(
         await getApiErrorMessage(

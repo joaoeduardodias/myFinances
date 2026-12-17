@@ -13,6 +13,7 @@ import { GoalsPage } from '@/pages/goals'
 import { HoldingsPage } from '@/pages/holdings'
 import { Home } from '@/pages/home'
 import { Login } from '@/pages/login'
+import { OnboardingPage } from '@/pages/onboarding'
 import { PayslipDetail } from '@/pages/payslip-detail'
 import { Payslips } from '@/pages/payslips'
 import { PlanningPage } from '@/pages/planning'
@@ -28,6 +29,8 @@ export const router = createBrowserRouter([
   {
     element: <ProtectedRoute />,
     children: [
+      // Fora do layout: o onboarding ocupa a tela toda.
+      { path: '/boas-vindas', element: <OnboardingPage /> },
       {
         element: <AppLayout />,
         children: [

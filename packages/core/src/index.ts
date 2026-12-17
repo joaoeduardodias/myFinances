@@ -36,7 +36,7 @@ export {
   maskMoneyText,
 } from './format'
 export type { GoalForm } from './goal-form'
-export { goalFormSchema, toGoalInput } from './goal-form'
+export { goalFormSchema, goalPrefill, toGoalInput } from './goal-form'
 export type { GoalPace, GoalPoint, GoalScenario, GoalTerm } from './goals'
 export {
   GOALS_QUERY_KEY,
@@ -130,6 +130,15 @@ export {
   onboardingSteps,
   SUPPORT_PAYMENTS,
 } from './onboarding'
+export type { DependentForm, ProfileForm } from './onboarding-form'
+export {
+  EMPTY_DEPENDENT_FORM,
+  profileFormSchema,
+  stepFormFields,
+  toProfileAnswers,
+  toProfileForm,
+  toStepUpdate,
+} from './onboarding-form'
 export {
   currentMonthRange,
   dueLabel,

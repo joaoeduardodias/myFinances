@@ -24,6 +24,7 @@ function renderRegister() {
         <Routes>
           <Route path="/register" element={<Register />} />
           <Route path="/" element={<p>início</p>} />
+          <Route path="/boas-vindas" element={<p>boas-vindas</p>} />
         </Routes>
       </MemoryRouter>
     </ThemeProvider>,
@@ -54,14 +55,16 @@ describe('Register', () => {
     expect(createUser).not.toHaveBeenCalled()
   })
 
-  it('creates the user, signs in and navigates to /', async () => {
+  it('creates the user, signs in and opens the onboarding', async () => {
     vi.mocked(createUser).mockResolvedValue()
     vi.mocked(signInWithPassword).mockResolvedValue({ token: 'a-token' })
     renderRegister()
 
     await fill('12345678')
 
-    await waitFor(() => expect(screen.getByText('início')).toBeInTheDocument())
+    await waitFor(() =>
+      expect(screen.getByText('boas-vindas')).toBeInTheDocument(),
+    )
     expect(createUser).toHaveBeenCalledWith({
       name: 'Ana',
       email: 'ana@exemplo.com',

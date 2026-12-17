@@ -22,7 +22,10 @@ vi.mock('@/http/goals', () => ({
   listGoals: vi.fn(),
 }))
 
-function setup(freeSurplusCents: number | null = 158_000) {
+function setup(
+  freeSurplusCents: number | null = 158_000,
+  entry = '/metas/nova',
+) {
   vi.mocked(listGoals).mockResolvedValue({ goals: [], freeSurplusCents })
   vi.mocked(listGoalSources).mockResolvedValue(sourcesFixture)
   const client = new QueryClient({
@@ -30,7 +33,7 @@ function setup(freeSurplusCents: number | null = 158_000) {
   })
   render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={['/metas/nova']}>
+      <MemoryRouter initialEntries={[entry]}>
         <Routes>
           <Route path="/metas/nova" element={<GoalNewPage />} />
           <Route path="/metas/:id" element={<p>Detalhe da meta</p>} />
@@ -49,6 +52,22 @@ async function fillBasics(user: ReturnType<typeof userEvent.setup>) {
 beforeEach(() => vi.clearAllMocks())
 
 describe('GoalNewPage', () => {
+  it('starts with the name and deadline from the onboarding goal', async () => {
+    setup(158_000, '/metas/nova?nome=Quitar+o+carro&prazo=2027-12')
+    expect(await screen.findByLabelText('Nome da meta')).toHaveValue(
+      'Quitar o carro',
+    )
+    expect(screen.getByLabelText('Prazo')).toHaveValue('2027-12')
+  })
+
+  it('ignores an invalid deadline and cuts a long name to the goal limit', async () => {
+    setup(158_000, `/metas/nova?nome=${'a'.repeat(500)}&prazo=2026-13`)
+    expect(await screen.findByLabelText('Nome da meta')).toHaveValue(
+      'a'.repeat(60),
+    )
+    expect(screen.getByLabelText('Prazo')).toHaveValue('')
+  })
+
   it('creates a manual goal with the initial amount and opens it', async () => {
     const user = userEvent.setup()
     vi.mocked(createGoal).mockResolvedValue({ id: 'new-goal' })

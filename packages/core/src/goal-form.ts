@@ -87,3 +87,16 @@ export function toGoalInput(form: GoalForm): GoalInput {
   const initialCents = optionalCents(form.initial) ?? 0
   return initialCents > 0 ? { ...input, initialCents } : input
 }
+
+const MAX_GOAL_NAME = 60
+
+/** Name and deadline a link may suggest (the onboarding goal); invalid parts are dropped. */
+export function goalPrefill(
+  name: string | null | undefined,
+  deadline: string | null | undefined,
+): { name: string; deadline: string } {
+  return {
+    name: (name ?? '').trim().slice(0, MAX_GOAL_NAME),
+    deadline: deadline && YEAR_MONTH.test(deadline) ? deadline : '',
+  }
+}

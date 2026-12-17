@@ -38,12 +38,15 @@ function FieldMessage({ id, error }: { id: string; error?: FieldError }) {
   )
 }
 
-function initialValues(goal?: SavingsGoal): GoalFormValues {
+function initialValues(
+  goal?: SavingsGoal,
+  prefill?: { name: string; deadline: string },
+): GoalFormValues {
   return {
-    name: goal?.name ?? '',
+    name: goal?.name ?? prefill?.name ?? '',
     category: goal?.category ?? 'TRAVEL',
     target: goal ? centsToInput(goal.targetCents) : '',
-    deadline: goal?.deadlineMonth ?? '',
+    deadline: goal?.deadlineMonth ?? prefill?.deadline ?? '',
     monthly: goal?.monthlyCents ? centsToInput(goal.monthlyCents) : '',
     rate: goal?.annualRate
       ? String(Math.round(goal.annualRate * 10_000) / 100).replace('.', ',')
@@ -62,10 +65,13 @@ function initialValues(goal?: SavingsGoal): GoalFormValues {
  */
 export function GoalForm({
   goal,
+  prefill,
   submitLabel,
   onSubmit,
 }: {
   goal?: SavingsGoal
+  /** Name and deadline suggested by a link (new goals only). */
+  prefill?: { name: string; deadline: string }
   submitLabel: string
   onSubmit: (input: GoalInput) => Promise<unknown>
 }) {
@@ -82,7 +88,7 @@ export function GoalForm({
     formState: { errors, isSubmitting },
   } = useForm<GoalFormValues>({
     resolver: zodResolver(goalFormSchema),
-    defaultValues: initialValues(goal),
+    defaultValues: initialValues(goal, prefill),
   })
   const [mode, target, monthly, deadline, rate, initial] = watch([
     'mode',
