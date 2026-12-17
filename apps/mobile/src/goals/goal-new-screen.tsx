@@ -1,6 +1,7 @@
+import { goalPrefill } from '@myfinances/core'
 import { createGoal } from '@myfinances/core/http/goals'
 import { useQueryClient } from '@tanstack/react-query'
-import { router } from 'expo-router'
+import { router, useLocalSearchParams } from 'expo-router'
 import { ScrollView, Text, View } from 'react-native'
 
 import { GoalForm } from './goal-form'
@@ -8,6 +9,8 @@ import { BackLink, invalidateGoals } from './goal-ui'
 
 export function GoalNewScreen() {
   const queryClient = useQueryClient()
+  const params = useLocalSearchParams<{ name?: string; deadline?: string }>()
+  const prefill = goalPrefill(params.name, params.deadline)
 
   return (
     <ScrollView
@@ -29,6 +32,7 @@ export function GoalNewScreen() {
         </Text>
       </View>
       <GoalForm
+        prefill={prefill}
         submitLabel="Criar meta"
         onSubmit={async (input) => {
           const { id } = await createGoal(input)

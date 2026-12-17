@@ -46,6 +46,7 @@ export function SessionStack() {
         <Stack.Screen name="report" />
         <Stack.Screen name="goal-new" />
         <Stack.Screen name="goal/[id]" />
+        <Stack.Screen name="onboarding" />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="(auth)" />

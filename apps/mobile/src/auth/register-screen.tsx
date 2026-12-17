@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { getApiErrorMessage } from '@myfinances/core'
 import { signUpMobile } from '@myfinances/core/http/mobile-auth'
-import { Link } from 'expo-router'
+import { Link, router } from 'expo-router'
 import { useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { View } from 'react-native'
@@ -29,6 +29,7 @@ export function RegisterScreen() {
     setFormError(null)
     try {
       await signIn(await signUpMobile(data))
+      router.replace('/onboarding')
     } catch (error) {
       setFormError(
         await getApiErrorMessage(

@@ -10,7 +10,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react-native'
-import { router } from 'expo-router'
+import { router, useLocalSearchParams } from 'expo-router'
 
 import { jsonResponse, restoreFetch } from '@/test-utils/auth-app'
 import { CURRENT_MONTH, inMonths, stubGoalsApi } from '@/test-utils/goal-api'
@@ -20,11 +20,13 @@ import { GoalNewScreen } from './goal-new-screen'
 
 jest.mock('expo-router', () => ({
   router: { push: jest.fn(), back: jest.fn(), replace: jest.fn() },
+  useLocalSearchParams: jest.fn(() => ({})),
 }))
 
 afterEach(() => {
   restoreFetch()
   jest.clearAllMocks()
+  jest.mocked(useLocalSearchParams).mockReturnValue({})
 })
 
 async function fillBasics() {
@@ -37,6 +39,30 @@ async function fillBasics() {
 }
 
 describe('GoalNewScreen', () => {
+  it('starts from the goal written in the onboarding', async () => {
+    stubGoalsApi({ freeSurplusCents: 158_000 })
+    jest.mocked(useLocalSearchParams).mockReturnValue({
+      name: '  Quitar o carro ',
+      deadline: '2027-12',
+    })
+    await renderWithApi(<GoalNewScreen />)
+
+    expect(await screen.findByDisplayValue('Quitar o carro')).toBeOnTheScreen()
+    expect(screen.getByDisplayValue('12/2027')).toBeOnTheScreen()
+  })
+
+  it('ignores a malformed deadline from the link', async () => {
+    stubGoalsApi({ freeSurplusCents: 158_000 })
+    jest.mocked(useLocalSearchParams).mockReturnValue({
+      name: 'Viagem',
+      deadline: '12-2027',
+    })
+    await renderWithApi(<GoalNewScreen />)
+
+    expect(await screen.findByDisplayValue('Viagem')).toBeOnTheScreen()
+    expect(screen.queryByDisplayValue('12-2027')).toBeNull()
+  })
+
   it('creates a manual goal with the initial amount and opens it', async () => {
     const api = stubGoalsApi({ freeSurplusCents: 158_000 })
     await renderWithApi(<GoalNewScreen />)

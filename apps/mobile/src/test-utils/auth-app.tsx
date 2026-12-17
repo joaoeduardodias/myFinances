@@ -25,6 +25,7 @@ import ConnectionsRoute from '../../app/connections'
 import GoalDetailRoute from '../../app/goal/[id]'
 import GoalNewRoute from '../../app/goal-new'
 import HoldingsRoute from '../../app/holdings'
+import OnboardingRoute from '../../app/onboarding'
 import PlanningRoute from '../../app/planning'
 import ReportRoute from '../../app/report'
 
@@ -106,6 +107,10 @@ function HomeStub() {
   return <Text>Tela inicial</Text>
 }
 
+function OnboardingStub() {
+  return <Text>Boas-vindas</Text>
+}
+
 type RouteFiles = Record<string, ComponentType>
 
 const authRoutes = {
@@ -125,6 +130,7 @@ const tabRoutes = {
   holdings: HoldingsRoute,
   planning: PlanningRoute,
   report: ReportRoute,
+  onboarding: OnboardingRoute,
   'goal-new': GoalNewRoute,
   'goal/[id]': GoalDetailRoute,
 }
@@ -181,7 +187,10 @@ export function renderAuthApp(
   store: KeyValueStore,
   initialUrl = '/login',
 ): Promise<AppResult> {
-  return renderApp(store, initialUrl, { '(tabs)/index': HomeStub })
+  return renderApp(store, initialUrl, {
+    '(tabs)/index': HomeStub,
+    onboarding: OnboardingStub,
+  })
 }
 
 /** The real app shell with the real tabs. */

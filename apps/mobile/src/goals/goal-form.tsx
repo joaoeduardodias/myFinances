@@ -20,6 +20,7 @@ import { Pressable, Text, View } from 'react-native'
 
 import { ChoiceChips } from '@/components/choice-chips'
 import { FormError } from '@/components/form-error'
+import { MonthField } from '@/components/month-field'
 import { SubmitButton } from '@/components/submit-button'
 import { TextField } from '@/components/text-field'
 
@@ -39,49 +40,15 @@ const MODE_OPTIONS = [
   { value: 'LINKED', label: 'Ligada à Pluggy' },
 ] as const
 
-/** A typed text that is not a month: the schema rejects it instead of dropping the deadline. */
-const NOT_A_MONTH = 'not-a-month'
-
-function MonthField({
-  value,
-  onChange,
-  onBlur,
-  error,
-}: {
-  value: string
-  onChange: (value: string) => void
-  onBlur: () => void
-  error?: string
-}) {
-  const [text, setText] = useState(() => {
-    const [year, month] = value.split('-')
-    return value ? `${month}/${year}` : ''
-  })
-  return (
-    <TextField
-      label="Prazo (mm/aaaa)"
-      value={text}
-      onChangeText={(next) => {
-        setText(next)
-        const match = /^(0[1-9]|1[0-2])\/(\d{4})$/.exec(next.trim())
-        onChange(
-          match ? `${match[2]}-${match[1]}` : next.trim() ? NOT_A_MONTH : '',
-        )
-      }}
-      onBlur={onBlur}
-      error={error}
-      keyboardType="numbers-and-punctuation"
-      autoComplete="off"
-    />
-  )
-}
-
-function initialValues(goal?: SavingsGoal): GoalFormValues {
+function initialValues(
+  goal?: SavingsGoal,
+  prefill?: { name: string; deadline: string },
+): GoalFormValues {
   return {
-    name: goal?.name ?? '',
+    name: goal?.name ?? prefill?.name ?? '',
     category: goal?.category ?? 'TRAVEL',
     target: goal ? centsToInput(goal.targetCents) : '',
-    deadline: goal?.deadlineMonth ?? '',
+    deadline: goal?.deadlineMonth ?? prefill?.deadline ?? '',
     monthly: goal?.monthlyCents ? centsToInput(goal.monthlyCents) : '',
     rate: goal?.annualRate
       ? String(Math.round(goal.annualRate * 10_000) / 100).replace('.', ',')
@@ -100,10 +67,13 @@ function initialValues(goal?: SavingsGoal): GoalFormValues {
  */
 export function GoalForm({
   goal,
+  prefill,
   submitLabel,
   onSubmit,
 }: {
   goal?: SavingsGoal
+  /** New goal started from the onboarding's main goal. */
+  prefill?: { name: string; deadline: string }
   submitLabel: string
   onSubmit: (input: GoalInput) => Promise<unknown>
 }) {
@@ -119,7 +89,7 @@ export function GoalForm({
     formState: { errors, isSubmitting },
   } = useForm<GoalFormValues>({
     resolver: zodResolver(goalFormSchema),
-    defaultValues: initialValues(goal),
+    defaultValues: initialValues(goal, prefill),
   })
   const [mode, target, monthly, deadline, rate, initial] = watch([
     'mode',

@@ -18,7 +18,7 @@ async function fillAndSubmit(name: string, email: string, password: string) {
 }
 
 describe('RegisterScreen', () => {
-  it('creates the account and opens the tabs', async () => {
+  it('creates the account and opens the onboarding', async () => {
     const { calls } = withFetch(() =>
       jsonResponse(201, { token: 'access-1', refreshToken: 'refresh-1' }),
     )
@@ -27,8 +27,8 @@ describe('RegisterScreen', () => {
 
     await fillAndSubmit(' João ', 'joao@example.com', 'secret123')
 
-    expect(await screen.findByText('Tela inicial')).toBeOnTheScreen()
-    expect(app.getPathname()).toBe('/')
+    expect(await screen.findByText('Boas-vindas')).toBeOnTheScreen()
+    expect(app.getPathname()).toBe('/onboarding')
     expect(calls).toEqual([
       {
         path: '/users',
