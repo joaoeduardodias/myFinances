@@ -101,6 +101,34 @@ export {
   toManualTransactionInput,
 } from './manual-transaction'
 export { parseReaisToCents } from './money'
+export type {
+  AdviceStyle,
+  BillSplit,
+  DependentAnswer,
+  DependentKind,
+  IncomeType,
+  MaritalStatus,
+  OnboardingStep,
+  ProfileAnswers,
+  QuestionKey,
+  StepKey,
+  SupportPayment,
+} from './onboarding'
+export {
+  ADVICE_STYLE_QUOTE,
+  ADVICE_STYLES,
+  ageFrom,
+  BILL_SPLITS,
+  clearHiddenAnswers,
+  DEPENDENT_KINDS,
+  EMPTY_PROFILE_ANSWERS,
+  GEMINI_NOTICE,
+  INCOME_TYPES,
+  MARITAL_STATUSES,
+  OPTION_LABEL,
+  onboardingSteps,
+  SUPPORT_PAYMENTS,
+} from './onboarding'
 export {
   currentMonthRange,
   dueLabel,
