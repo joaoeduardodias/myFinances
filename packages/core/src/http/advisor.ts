@@ -1,3 +1,4 @@
+import type { AdviceStyle } from '../onboarding'
 import { getApi } from './client'
 
 export type GoalTarget =
@@ -39,6 +40,7 @@ export interface Advisor {
 export interface AdvisorProfile {
   /** `null` when not informed. */
   dependents: number | null
+  adviceStyle: AdviceStyle | null
 }
 
 export function getAdvisor() {
@@ -150,10 +152,4 @@ export function commentSimulation(id: string) {
 
 export function getAdvisorSuggestions() {
   return getApi().get('advisor/suggestions').json<{ suggestions: string[] }>()
-}
-
-export function updateAdvisorProfile(dependents: number | null) {
-  return getApi()
-    .patch('advisor/profile', { json: { dependents } })
-    .json<{ profile: AdvisorProfile }>()
 }

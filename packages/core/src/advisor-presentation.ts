@@ -4,6 +4,7 @@ import type {
   PurchaseResult,
   PurchaseSimulation,
 } from './http/advisor'
+import type { AdviceStyle } from './onboarding'
 
 export function goalLabel(
   target: GoalTarget,
@@ -29,6 +30,10 @@ export function familyLabel(dependents: number | null): string {
   if (dependents === null) return 'Família: não informada'
   if (dependents === 0) return 'Família (sem dependentes)'
   return `Família (${dependents} ${dependents === 1 ? 'dependente' : 'dependentes'})`
+}
+
+export function adviceStyleLabel(style: AdviceStyle): string {
+  return style === 'DIRECT' ? 'Estilo: direto' : 'Estilo: educativo'
 }
 
 /** "2027-04" to "abril de 2027". */

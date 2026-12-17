@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest'
 
 import {
   missingText,
+  partTargetText,
+  reserveReasonText,
+  reserveTargetText,
   SCORE_PART_TEXT,
   SPEND_GROUP_LABEL,
   scoreLabel,
@@ -125,5 +128,42 @@ describe('spentCents', () => {
         investedCents: 1_000,
       }),
     ).toBe(7_300)
+  })
+})
+
+describe('reserveTargetText', () => {
+  it.each([
+    [1, '1 mês do essencial guardado'],
+    [6, '6 meses do essencial guardados'],
+    [12, '12 meses do essencial guardados'],
+  ])('%s months', (months, text) => {
+    expect(reserveTargetText(months)).toBe(text)
+  })
+})
+
+describe('partTargetText', () => {
+  it('uses the reserve target of the report for the reserve part', () => {
+    expect(partTargetText('RESERVE', 12)).toBe(
+      '12 meses do essencial guardados',
+    )
+    expect(partTargetText('SURPLUS', 12)).toBe('20% ou mais da entrada')
+  })
+})
+
+describe('reserveReasonText', () => {
+  it.each([
+    [
+      12,
+      ['VARIABLE_INCOME', 'DEPENDENTS'],
+      2,
+      '12 meses: renda variável e 2 dependentes',
+    ],
+    [6, ['SALARIED'], 0, '6 meses: salário CLT'],
+    [3, ['STABLE_INCOME'], 0, '3 meses: renda estável'],
+    [6, ['DEFAULT'], 0, '6 meses: padrão'],
+    [8, ['SALARIED', 'DEPENDENTS'], 2, '8 meses: salário CLT e 2 dependentes'],
+    [7, ['DEFAULT', 'DEPENDENTS'], 1, '7 meses: padrão e 1 dependente'],
+  ] as const)('%s months for %j', (months, reasons, dependents, text) => {
+    expect(reserveReasonText(months, [...reasons], dependents)).toBe(text)
   })
 })

@@ -20,6 +20,13 @@ export interface CategoryLimits {
   debtInstallmentsCents: number
   daysElapsed: number
   daysInMonth: number
+  /** Reserva de emergência contra o alvo do perfil; alvo `null` sem gasto essencial. */
+  reserve: {
+    savedCents: number
+    targetMonths: number
+    targetCents: number | null
+    missingCents: number | null
+  }
 }
 
 const path = (category: string) =>

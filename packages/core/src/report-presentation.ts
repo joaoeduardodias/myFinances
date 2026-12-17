@@ -1,5 +1,6 @@
 import { formatShortMonth } from './format'
 import type { AnalysisTotals, SpendGroup } from './http/analysis'
+import type { ReserveReason } from './http/profile'
 import type { BudgetSplit, ScoreMissing, ScorePartKey } from './http/reports'
 
 export type ScoreLabel = 'Boa' | 'Atenção' | 'Frágil'
@@ -16,6 +17,7 @@ export const SCORE_PART_TEXT: Record<
   SURPLUS: { title: 'Sobra', target: '20% ou mais da entrada' },
   DEBTS: { title: 'Dívidas', target: 'Parcelas até 15% da entrada' },
   LIMITS: { title: 'Tetos', target: 'Todas as categorias dentro do teto' },
+  // O alvo da Reserva depende do perfil: use `partTargetText`.
   RESERVE: { title: 'Reserva', target: '6 meses do essencial guardados' },
 }
 
@@ -23,6 +25,46 @@ const MISSING_TEXT: Record<ScoreMissing, string> = {
   NO_INCOME: 'Sem entradas no mês',
   NO_LIMITS: 'Sem tetos ativos',
   NO_ESSENTIAL: 'Sem gasto essencial nos últimos 6 meses',
+}
+
+export function reserveTargetText(months: number): string {
+  return months === 1
+    ? '1 mês do essencial guardado'
+    : `${months} meses do essencial guardados`
+}
+
+/** Alvo de cada parte; o da Reserva vem do perfil. */
+export function partTargetText(
+  key: ScorePartKey,
+  reserveTargetMonths: number,
+): string {
+  return key === 'RESERVE'
+    ? reserveTargetText(reserveTargetMonths)
+    : SCORE_PART_TEXT[key].target
+}
+
+const RESERVE_REASON_TEXT: Record<
+  Exclude<ReserveReason, 'DEPENDENTS'>,
+  string
+> = {
+  STABLE_INCOME: 'renda estável',
+  SALARIED: 'salário CLT',
+  VARIABLE_INCOME: 'renda variável',
+  DEFAULT: 'padrão',
+}
+
+/** "12 meses: renda variável e 2 dependentes". */
+export function reserveReasonText(
+  months: number,
+  reasons: ReserveReason[],
+  dependents: number,
+): string {
+  const parts = reasons.map((reason) =>
+    reason === 'DEPENDENTS'
+      ? `${dependents} ${dependents === 1 ? 'dependente' : 'dependentes'}`
+      : RESERVE_REASON_TEXT[reason],
+  )
+  return `${months} meses: ${parts.join(' e ')}`
 }
 
 export function missingText(missing: ScoreMissing): string {

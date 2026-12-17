@@ -9,7 +9,6 @@ import {
   getAdvisorSuggestions,
   listSimulations,
   setSimulationAlert,
-  updateAdvisorProfile,
 } from './advisor'
 import { configureApi } from './client'
 
@@ -84,12 +83,6 @@ describe('purchase simulations', () => {
       () => getAdvisorSuggestions(),
       get,
       ['advisor/suggestions'],
-    ],
-    [
-      'updateAdvisorProfile',
-      () => updateAdvisorProfile(2),
-      patch,
-      ['advisor/profile', { json: { dependents: 2 } }],
     ],
   ] as const)('%s calls the API', async (_name, run, method, args) => {
     method.mockReset().mockReturnValue(json())

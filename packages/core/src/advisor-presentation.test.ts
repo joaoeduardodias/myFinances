@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  adviceStyleLabel,
   familyLabel,
   goalLabel,
   purchaseDecisionText,
@@ -91,5 +92,12 @@ describe('advisor presentation', () => {
     expect(
       purchaseDecisionText({ ...base, decision: 'BOUGHT', recurrenceId: 'r1' }),
     ).toBe('Compra registrada. Recorrente de 10 parcelas criado.')
+  })
+})
+
+describe('adviceStyleLabel', () => {
+  it('names the chosen style', () => {
+    expect(adviceStyleLabel('DIRECT')).toBe('Estilo: direto')
+    expect(adviceStyleLabel('EDUCATIONAL')).toBe('Estilo: educativo')
   })
 })

@@ -47,6 +47,12 @@ const data: CategoryLimits = {
   debtInstallmentsCents: 150_000,
   daysElapsed: 15,
   daysInMonth: 31,
+  reserve: {
+    savedCents: 0,
+    targetMonths: 6,
+    targetCents: null,
+    missingCents: null,
+  },
 }
 
 describe('planningSummary', () => {

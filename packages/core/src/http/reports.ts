@@ -38,6 +38,8 @@ export interface MonthReport {
   score: { total: number | null; parts: ScorePart[] }
   split: BudgetSplit
   categories: ComparedCategory[]
+  /** Alvo da parte Reserva, em meses de essencial. */
+  reserveTargetMonths: number
 }
 
 export function getMonthReport(month?: string) {

@@ -1,4 +1,5 @@
 export {
+  adviceStyleLabel,
   familyLabel,
   goalLabel,
   purchaseDecisionText,
@@ -163,6 +164,9 @@ export type {
 } from './report-presentation'
 export {
   missingText,
+  partTargetText,
+  reserveReasonText,
+  reserveTargetText,
   SCORE_PART_TEXT,
   SPEND_GROUP_LABEL,
   scoreLabel,
