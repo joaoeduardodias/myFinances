@@ -1,4 +1,9 @@
-import { missingText, SCORE_PART_TEXT, scoreLabel } from '@myfinances/core'
+import {
+  missingText,
+  partTargetText,
+  SCORE_PART_TEXT,
+  scoreLabel,
+} from '@myfinances/core'
 import type { MonthReport } from '@myfinances/core/http/reports'
 import { Text, View } from 'react-native'
 
@@ -77,7 +82,9 @@ export function HealthScoreCard({ report }: { report: MonthReport }) {
               ) : null}
             </View>
             <Text className="font-label text-xs text-muted-foreground">
-              {part.missing ? missingText(part.missing) : text.target}
+              {part.missing
+                ? missingText(part.missing)
+                : partTargetText(part.key, report.reserveTargetMonths)}
             </Text>
           </View>
         )

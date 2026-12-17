@@ -1,3 +1,4 @@
+import { EMPTY_PROFILE_ANSWERS } from '@myfinances/core'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { fireEvent, screen } from 'expo-router/testing-library'
 import { REFRESH_TOKEN_KEY } from '@/auth/session'
@@ -23,6 +24,19 @@ function handle(path: string) {
       user: { id: 'u1', name: 'João Dias', email: 'joao@example.com' },
     })
   }
+  if (path.endsWith('/profile/answers')) {
+    return jsonResponse(200, {
+      answers: EMPTY_PROFILE_ANSWERS,
+      completedAt: '2026-10-01T12:00:00.000Z',
+      dismissedAt: null,
+      reserve: {
+        targetMonths: 6,
+        reasons: ['DEFAULT'],
+        savedCents: 0,
+        essentialMedianCents: 0,
+      },
+    })
+  }
   if (path.endsWith('/connections')) {
     return jsonResponse(200, { connections: [] })
   }
@@ -44,6 +58,18 @@ describe('Profile tab', () => {
 
     expect(screen.getByRole('radio', { name: 'Claro' })).toBeChecked()
     expect(await AsyncStorage.getItem(THEME_STORAGE_KEY)).toBe('light')
+  })
+
+  it('reopens the onboarding answers', async () => {
+    withFetch(handle)
+    const { store } = createMemoryStore({ [REFRESH_TOKEN_KEY]: 'refresh-1' })
+    await renderTabsApp(store, '/profile')
+
+    await fireEvent.press(
+      await screen.findByRole('button', { name: 'Suas respostas' }),
+    )
+
+    expect(screen).toHavePathname('/onboarding')
   })
 
   it('opens the connections screen', async () => {

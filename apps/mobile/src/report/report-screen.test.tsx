@@ -126,6 +126,7 @@ const REPORT: MonthReport = {
       previousCents: 100_000,
     },
   ],
+  reserveTargetMonths: 12,
 }
 
 function stub() {
@@ -184,6 +185,15 @@ describe('ReportScreen', () => {
     expect(within(card).getByText('12,5 de 25')).toBeOnTheScreen()
     expect(within(card).getByText('Sem tetos ativos')).toBeOnTheScreen()
     expect(within(card).getAllByText('hoje')).toHaveLength(2)
+  })
+
+  it('measures the reserve against the target from the profile', async () => {
+    stub()
+    await renderWithApi(<ReportScreen />)
+    const card = await screen.findByLabelText('Nota de saúde')
+    expect(
+      within(card).getByText('12 meses do essencial guardados'),
+    ).toBeOnTheScreen()
   })
 
   it('marks the current month as partial', async () => {

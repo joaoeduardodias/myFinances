@@ -30,6 +30,7 @@ import { ActionButton } from '@/components/action-button'
 import { DueTimeline } from './due-timeline'
 import { LimitCard } from './limit-card'
 import { LimitEditSheet } from './limit-edit-sheet'
+import { ReserveCard } from './reserve-card'
 
 const LIMITS_KEY = ['category-limits']
 const DASHBOARD_KEY = ['dashboard']
@@ -292,6 +293,7 @@ export function PlanningScreen() {
       {data ? (
         <>
           <SummaryCard data={data} />
+          <ReserveCard reserve={data.reserve} />
 
           {dashboard.data ? (
             <View className="gap-3">

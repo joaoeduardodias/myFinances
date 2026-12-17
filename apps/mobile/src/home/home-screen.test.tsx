@@ -1,3 +1,4 @@
+import { EMPTY_PROFILE_ANSWERS } from '@myfinances/core'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { act, fireEvent, waitFor, within } from '@testing-library/react-native'
 import { screen } from 'expo-router/testing-library'
@@ -157,7 +158,7 @@ const advisor = {
   questionsAvailable: true,
   messages: [],
   goals: [],
-  profile: { dependents: null },
+  profile: { dependents: null, adviceStyle: null },
 }
 
 interface Answers {
@@ -166,6 +167,22 @@ interface Answers {
   profile?: () => Response
   advisor?: () => Response
   goals?: unknown[]
+  profileAnswers?: () => Response
+}
+
+function profileAnswers(over: Record<string, unknown> = {}) {
+  return {
+    answers: EMPTY_PROFILE_ANSWERS,
+    completedAt: null,
+    dismissedAt: null,
+    reserve: {
+      targetMonths: 6,
+      reasons: ['DEFAULT'],
+      savedCents: 0,
+      essentialMedianCents: 0,
+    },
+    ...over,
+  }
 }
 
 function handle(answers: Answers = {}) {
@@ -180,6 +197,12 @@ function handle(answers: Answers = {}) {
       return jsonResponse(200, {
         connections: answers.connections ?? [connection()],
       })
+    }
+    if (path.endsWith('/profile/answers')) {
+      return (
+        answers.profileAnswers?.() ??
+        jsonResponse(404, { message: 'not found' })
+      )
     }
     if (path.endsWith('/profile')) {
       return (
@@ -218,6 +241,61 @@ function section(testID: string) {
 }
 
 describe('Home tab', () => {
+  it('invites to the onboarding until it is answered', async () => {
+    const { app } = await renderHome({
+      profileAnswers: () => jsonResponse(200, profileAnswers()),
+    })
+
+    const card = await screen.findByLabelText('Conte sobre você (2 min)')
+    await fireEvent.press(within(card).getByRole('button', { name: 'Começar' }))
+
+    expect(app.getPathname()).toBe('/onboarding')
+  })
+
+  it('dismisses the onboarding invite with "Agora não"', async () => {
+    let dismissed = false
+    const { stub } = await renderHome({
+      profileAnswers: () =>
+        jsonResponse(
+          200,
+          profileAnswers(
+            dismissed ? { dismissedAt: '2026-10-05T12:00:00.000Z' } : {},
+          ),
+        ),
+    })
+
+    const card = await screen.findByLabelText('Conte sobre você (2 min)')
+    dismissed = true
+    await fireEvent.press(
+      within(card).getByRole('button', { name: 'Agora não' }),
+    )
+
+    await waitFor(() =>
+      expect(screen.queryByLabelText('Conte sobre você (2 min)')).toBeNull(),
+    )
+    expect(
+      stub.calls.filter((c) => c.path.endsWith('/profile/answers') && c.body),
+    ).toEqual([{ path: '/profile/answers', body: { dismiss: true } }])
+  })
+
+  it('does not invite once the onboarding is completed', async () => {
+    const { stub } = await renderHome({
+      profileAnswers: () =>
+        jsonResponse(
+          200,
+          profileAnswers({ completedAt: '2026-10-01T12:00:00.000Z' }),
+        ),
+    })
+
+    expect(await screen.findByText('Nubank')).toBeOnTheScreen()
+    await waitFor(() =>
+      expect(stub.calls.some((c) => c.path.endsWith('/profile/answers'))).toBe(
+        true,
+      ),
+    )
+    expect(screen.queryByLabelText('Conte sobre você (2 min)')).toBeNull()
+  })
+
   it('shows each account balance from the dashboard', async () => {
     await renderHome()
 

@@ -57,6 +57,19 @@ export function ProfileScreen() {
       </View>
       <Pressable
         accessibilityRole="button"
+        accessibilityLabel="Suas respostas"
+        onPress={() => router.push('/onboarding')}
+        className="min-h-12 justify-center rounded-lg border border-border bg-card px-4"
+      >
+        <Text className="font-label-strong text-base text-foreground">
+          Suas respostas
+        </Text>
+        <Text className="font-label text-sm text-muted-foreground">
+          Renda, família e objetivo: ajustam a reserva e o consultor
+        </Text>
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
         accessibilityLabel="Conexões"
         onPress={() => router.push('/connections')}
         className="min-h-12 justify-center rounded-lg border border-border bg-card px-4"

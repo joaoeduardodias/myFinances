@@ -6,19 +6,26 @@ import {
   within,
 } from '@testing-library/react-native'
 
+import { router } from 'expo-router'
+
 import { jsonResponse, restoreFetch, withFetch } from '@/test-utils/auth-app'
 import { renderWithApi } from '@/test-utils/render-with-api'
 
 import { AdvisorScreen } from './advisor-screen'
 
-afterEach(restoreFetch)
+jest.mock('expo-router', () => ({ router: { push: jest.fn() } }))
+
+afterEach(() => {
+  restoreFetch()
+  jest.clearAllMocks()
+})
 
 const advisor = {
   summary: null,
   questionsAvailable: true,
   messages: [] as unknown[],
   goals: [],
-  profile: { dependents: 1 },
+  profile: { dependents: 1, adviceStyle: 'DIRECT' },
 }
 
 function simulation(extra: Record<string, unknown> = {}) {
@@ -279,22 +286,22 @@ describe('AdvisorScreen: simulação', () => {
 })
 
 describe('AdvisorScreen: perfil, sugestões e chat', () => {
-  it('adjusting the profile saves the dependents', async () => {
-    const stubbed = stub({
-      'PATCH /advisor/profile': () =>
-        jsonResponse(200, { profile: { dependents: 2 } }),
-    })
+  it('shows the family and the advice style from the onboarding', async () => {
+    stub({})
     await renderWithApi(<AdvisorScreen />)
 
     expect(await screen.findByText('Família (1 dependente)')).toBeOnTheScreen()
-    await fireEvent.press(screen.getByRole('button', { name: 'Ajustar' }))
-    await fireEvent.changeText(screen.getByLabelText('Dependentes'), '2')
-    await fireEvent.press(screen.getByRole('button', { name: 'Salvar' }))
+    expect(screen.getByText('Estilo: direto')).toBeOnTheScreen()
+  })
 
-    expect(await screen.findByText('Família (2 dependentes)')).toBeOnTheScreen()
-    expect(sent(stubbed, '/advisor/profile')[0]?.body).toEqual({
-      dependents: 2,
-    })
+  it('adjusting the profile opens the family step of the onboarding', async () => {
+    stub({})
+    await renderWithApi(<AdvisorScreen />)
+
+    await fireEvent.press(
+      await screen.findByRole('button', { name: 'Ajustar' }),
+    )
+    expect(router.push).toHaveBeenCalledWith('/onboarding?step=2')
   })
 
   it('a suggestion sends the question to the chat', async () => {

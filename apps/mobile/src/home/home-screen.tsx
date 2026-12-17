@@ -18,6 +18,7 @@ import { FlowSummary } from './flow-summary'
 import { GoalsCard } from './goals-card'
 import { HomeHeader } from './home-header'
 import { NetWorthCard } from './net-worth-card'
+import { OnboardingCard } from './onboarding-card'
 import { PayablesCard } from './payables-card'
 import { SpendCard } from './spend-card'
 
@@ -133,6 +134,7 @@ export function HomeScreen() {
       }
     >
       <HomeHeader syncing={sync.isPending} onSync={() => sync.mutate(true)} />
+      <OnboardingCard />
       {data?.noIncomeConfigured ? (
         <Notice>
           Confirme seu salário em Recorrentes para a projeção ir até o próximo

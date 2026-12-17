@@ -81,6 +81,12 @@ function stub(over: Partial<CategoryLimits> = {}) {
         debtInstallmentsCents: 100_000,
         daysElapsed: 5,
         daysInMonth: 31,
+        reserve: {
+          savedCents: 1_000_000,
+          targetMonths: 8,
+          targetCents: 1_600_000,
+          missingCents: 600_000,
+        },
         ...over,
       })
     }
@@ -96,6 +102,47 @@ function stub(over: Partial<CategoryLimits> = {}) {
 }
 
 describe('PlanningScreen', () => {
+  it('shows how far the emergency reserve is from the target', async () => {
+    stub()
+    await renderWithApi(<PlanningScreen />)
+    const card = await screen.findByLabelText('Reserva de emergência')
+    expect(within(card).getByText('R$ 10.000,00')).toBeOnTheScreen()
+    expect(
+      within(card).getByText('Alvo: R$ 16.000,00 (8 meses do essencial)'),
+    ).toBeOnTheScreen()
+    expect(within(card).getByText('Faltam R$ 6.000,00')).toBeOnTheScreen()
+  })
+
+  it('says the reserve is complete when nothing is missing', async () => {
+    stub({
+      reserve: {
+        savedCents: 2_000_000,
+        targetMonths: 6,
+        targetCents: 1_200_000,
+        missingCents: 0,
+      },
+    })
+    await renderWithApi(<PlanningScreen />)
+    const card = await screen.findByLabelText('Reserva de emergência')
+    expect(within(card).getByText('Reserva completa')).toBeOnTheScreen()
+  })
+
+  it('explains the reserve without essential spending', async () => {
+    stub({
+      reserve: {
+        savedCents: 0,
+        targetMonths: 6,
+        targetCents: null,
+        missingCents: null,
+      },
+    })
+    await renderWithApi(<PlanningScreen />)
+    const card = await screen.findByLabelText('Reserva de emergência')
+    expect(
+      within(card).getByText('Sem gasto essencial nos últimos 6 meses'),
+    ).toBeOnTheScreen()
+  })
+
   it('shows the planned income, the budget and the free margin', async () => {
     stub()
     await renderWithApi(<PlanningScreen />)
