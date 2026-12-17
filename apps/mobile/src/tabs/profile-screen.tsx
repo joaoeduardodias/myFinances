@@ -94,6 +94,19 @@ export function ProfileScreen() {
           Tetos por categoria, margem do mês e o que vence até o salário
         </Text>
       </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Relatório do mês"
+        onPress={() => router.push('/report')}
+        className="min-h-12 justify-center rounded-lg border border-border bg-card px-4"
+      >
+        <Text className="font-label-strong text-base text-foreground">
+          Relatório do mês
+        </Text>
+        <Text className="font-label text-sm text-muted-foreground">
+          Nota de saúde, 50/30/20 e para onde foi o dinheiro
+        </Text>
+      </Pressable>
       <SubmitButton label="Sair" onPress={() => void signOut()} />
     </View>
   )

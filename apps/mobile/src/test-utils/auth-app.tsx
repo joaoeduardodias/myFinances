@@ -26,6 +26,7 @@ import GoalDetailRoute from '../../app/goal/[id]'
 import GoalNewRoute from '../../app/goal-new'
 import HoldingsRoute from '../../app/holdings'
 import PlanningRoute from '../../app/planning'
+import ReportRoute from '../../app/report'
 
 export const TEST_API_URL = 'http://api.test'
 
@@ -123,6 +124,7 @@ const tabRoutes = {
   connections: ConnectionsRoute,
   holdings: HoldingsRoute,
   planning: PlanningRoute,
+  report: ReportRoute,
   'goal-new': GoalNewRoute,
   'goal/[id]': GoalDetailRoute,
 }
