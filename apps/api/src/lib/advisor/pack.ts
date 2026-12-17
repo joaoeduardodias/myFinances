@@ -1,5 +1,7 @@
+import { ageFrom, type DependentAnswer, OPTION_LABEL, type ProfileAnswers } from '@myfinances/core/onboarding'
 import type { AnalysisMonth } from '@/lib/finance/annual-analysis'
 import { LIMIT_CATEGORIES } from '@/lib/finance/category-limits'
+
 import { formatBrl } from '@/lib/finance/money'
 import type { Projection } from '@/lib/finance/projection'
 import type { IsoDate } from '@/lib/today'
@@ -49,8 +51,8 @@ export type AdvisorPack = {
   historyStartMonth: string | null
   /** Metas ativas com o andamento desde o mês em que foram aceitas. */
   goals: { target: GoalTarget; startMonth: string; months: GoalMonth[] }[]
-  /** Advisor profile; null when not informed. */
-  dependents: number | null
+  /** Respostas do onboarding; null sem perfil. */
+  profile: ProfileAnswers | null
 }
 
 /** Estorno deixa o gasto negativo; no pacote vale zero. */
@@ -75,7 +77,7 @@ export function buildAdvisorPack(input: {
   historyStartMonth?: string | null
   /** Salário por mês; sem ele, toda entrada conta como renda. */
   salaryByMonth?: Map<string, number>
-  dependents?: number | null
+  profile?: ProfileAnswers | null
 }): AdvisorPack {
   const { today, projection, spend, limits } = input
   // Meses antes do primeiro dado leriam como gasto zero para o Gemini.
@@ -142,7 +144,7 @@ export function buildAdvisorPack(input: {
       ...goal,
       months: goalProgress(goal.target, goal.startMonth, { months: input.months, spend, currentMonth }),
     })),
-    dependents: input.dependents ?? null,
+    profile: input.profile ?? null,
   }
 }
 
@@ -215,16 +217,63 @@ function shortDate(date: IsoDate): string {
   return `${date.slice(8, 10)}/${date.slice(5, 7)}`
 }
 
-function familyLine(dependents: number): string {
-  if (dependents === 0) return 'Família: sem dependentes.'
-  return `Família: ${dependents} ${dependents === 1 ? 'dependente' : 'dependentes'}.`
+function quoted(text: string): string {
+  return `"${text}"`
 }
 
-/** Texto que vai ao Gemini: valores em "R$ 1.234,56", datas DD/MM, nenhum texto do usuário. */
+function dependentLine(d: DependentAnswer, today: IsoDate): string {
+  const parts = [
+    d.name,
+    OPTION_LABEL.dependentKind[d.kind],
+    d.birthYear === null ? null : `${ageFrom(d.birthYear, today)} anos`,
+    d.monthlyCostCents === null ? null : `${money(d.monthlyCostCents)}/mês`,
+  ].filter((part): part is string => part !== null)
+  return `- Dependente: ${parts.join(', ')}`
+}
+
+/** Bloco "Perfil:" só com o que foi respondido; vazio quando nada foi. */
+export function profileLines(profile: ProfileAnswers, today: IsoDate): string[] {
+  const lines: string[] = []
+  if (profile.incomeType) {
+    const varies = profile.incomeVaries === null ? '' : profile.incomeVaries ? ', varia muito' : ', estável'
+    lines.push(`- Renda: ${OPTION_LABEL.incomeType[profile.incomeType]}${varies}`)
+  }
+  if (profile.maritalStatus) {
+    const split = profile.billSplit ? `; contas: ${OPTION_LABEL.billSplit[profile.billSplit]}` : ''
+    lines.push(`- Estado civil: ${OPTION_LABEL.maritalStatus[profile.maritalStatus]}${split}`)
+    // Sem a etapa Família respondida, lista vazia não quer dizer "ninguém depende".
+    if (profile.dependents.length === 0) lines.push('- Dependentes: nenhum')
+  }
+  for (const d of profile.dependents) lines.push(dependentLine(d, today))
+  if (profile.supportsSomeone === false) lines.push('- Ajuda fora de casa: não')
+  if (profile.supportsSomeone) {
+    const parts = [
+      profile.supportWho ? quoted(profile.supportWho) : null,
+      profile.supportMonthlyCents === null ? null : `${money(profile.supportMonthlyCents)}/mês`,
+      profile.supportPayment === 'CASH' ? 'em dinheiro' : profile.supportPayment === 'BANK' ? 'pelo banco' : null,
+    ].filter((part): part is string => part !== null)
+    lines.push(`- Ajuda fora de casa: ${parts.join(', ') || 'sim'}`)
+  }
+  if (profile.mainGoal) {
+    const deadline = profile.mainGoalDeadline
+      ? ` até ${profile.mainGoalDeadline.slice(5, 7)}/${profile.mainGoalDeadline.slice(0, 4)}`
+      : ''
+    lines.push(`- Objetivo: ${quoted(profile.mainGoal)}${deadline}`)
+  }
+  if (profile.worry) lines.push(`- Preocupação: ${quoted(profile.worry)}`)
+  if (profile.adviceStyle) lines.push(`- Estilo pedido: ${OPTION_LABEL.adviceStyle[profile.adviceStyle]}`)
+  return lines
+}
+
+/**
+ * Texto que vai ao Gemini: valores em "R$ 1.234,56", datas DD/MM. Do usuário,
+ * só as respostas do perfil, com os textos livres entre aspas (decisão do João).
+ */
 export function packPrompt(pack: AdvisorPack): string {
   const { spendable } = pack
   const lines: string[] = [`Hoje: ${shortDate(pack.today)}`]
-  if (pack.dependents !== null) lines.push(familyLine(pack.dependents))
+  const profile = pack.profile ? profileLines(pack.profile, pack.today) : []
+  if (profile.length > 0) lines.push('Perfil:', ...profile)
 
   const totals = `${money(spendable.availableCents)} no total, ${money(spendable.perDayCents)} por dia`
   if (spendable.noIncomeConfigured) {

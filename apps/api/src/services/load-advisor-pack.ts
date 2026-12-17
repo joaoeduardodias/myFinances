@@ -10,6 +10,7 @@ import type { IsoDate } from '@/lib/today'
 import { loadActiveGoals } from './advisor-goals'
 import { loadAnalysisInput } from './load-analysis'
 import { loadFinanceSnapshot } from './load-finance-snapshot'
+import { loadProfileAnswers } from './user-profile'
 
 /**
  * Renda recorrente confirmada: o salário de cada mês (desde `from`) e a
@@ -62,7 +63,7 @@ async function loadIncome(userId: string, from: IsoDate) {
 
 /** Reúne projeção, análise e limites do usuário no pacote de totais do consultor. */
 export async function loadAdvisorPack(userId: string, today: IsoDate): Promise<AdvisorPack> {
-  const [snapshot, analysis, limitRows, goals, dependents] = await Promise.all([
+  const [snapshot, analysis, limitRows, goals, profile] = await Promise.all([
     loadFinanceSnapshot(userId, today),
     loadAnalysisInput(userId, today),
     prisma.categoryLimit.findMany({
@@ -70,7 +71,7 @@ export async function loadAdvisorPack(userId: string, today: IsoDate): Promise<A
       select: { category: true, limitCents: true },
     }),
     loadActiveGoals(userId),
-    prisma.dependent.count({ where: { userId } }),
+    loadProfileAnswers(userId),
   ])
   const { months } = annualAnalysis(analysis)
   const income = await loadIncome(userId, `${months[0].month}-01`)
@@ -94,6 +95,6 @@ export async function loadAdvisorPack(userId: string, today: IsoDate): Promise<A
     goals,
     historyStartMonth: fullHistoryStart(income.firstDates),
     salaryByMonth: income.salary,
-    dependents: dependents > 0 ? dependents : null,
+    profile: profile.answers,
   })
 }

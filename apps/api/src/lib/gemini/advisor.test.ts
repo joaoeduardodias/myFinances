@@ -1,3 +1,4 @@
+import { EMPTY_PROFILE_ANSWERS } from '@myfinances/core/onboarding'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { AdvisorPack } from '../advisor/pack'
@@ -17,7 +18,7 @@ const PACK: AdvisorPack = {
   goals: [],
   historyStartMonth: null,
   incomeIsSalary: false,
-  dependents: null,
+  profile: null,
 }
 
 function run(raw: object) {
@@ -162,5 +163,54 @@ describe('commentPurchase', () => {
   it('an empty comment throws GeminiUnavailableError', async () => {
     const { deps } = run({ comment: '   ' })
     await expect(commentPurchase(PACK, purchase, result, deps)).rejects.toBeInstanceOf(GeminiUnavailableError)
+  })
+})
+
+const PURCHASE = {
+  purchase: { description: 'TV', totalCents: 320_000, installments: 10, paymentMethod: 'CARD' as const },
+  result: {
+    installmentCents: 32_000,
+    spendable: { beforeCents: 50_000, afterCents: 18_000, untilDate: '2026-11-05', noIncomeConfigured: false },
+    typicalSurplus: { beforeCents: 100_000, afterCents: 68_000 },
+    wait: { months: 4, month: '2027-02' },
+  },
+}
+
+describe('advice style', () => {
+  const DIRECT =
+    'Estilo pedido pela pessoa: direto e estratégico. Frases curtas; comece pelos riscos e pelo caminho mais rápido.'
+  const EDUCATIONAL =
+    'Estilo pedido pela pessoa: educativo e cauteloso. Explique as opções sem termos de mercado e sem pressa.'
+  const withStyle = (adviceStyle: 'DIRECT' | 'EDUCATIONAL' | null): AdvisorPack => ({
+    ...PACK,
+    profile: { ...EMPTY_PROFILE_ANSWERS, adviceStyle },
+  })
+  const system = (sent: () => { system_instruction: { parts: { text: string }[] } }) =>
+    sent().system_instruction.parts[0].text
+
+  it.each([
+    ['DIRECT', DIRECT],
+    ['EDUCATIONAL', EDUCATIONAL],
+  ] as const)('ends every system prompt with the %s sentence', async (style, sentence) => {
+    const summary = run({ points: ['a'] })
+    await writeSummary(withStyle(style), summary.deps)
+    expect(system(summary.sent).endsWith(sentence)).toBe(true)
+
+    const answer = run({ answer: 'ok' })
+    await answerQuestion(withStyle(style), 'oi', answer.deps)
+    expect(system(answer.sent).endsWith(sentence)).toBe(true)
+
+    const comment = run({ comment: 'ok' })
+    await commentPurchase(withStyle(style), PURCHASE.purchase, PURCHASE.result, comment.deps)
+    expect(system(comment.sent).endsWith(sentence)).toBe(true)
+  })
+
+  it('adds no style sentence without a chosen style', async () => {
+    const plain = run({ points: ['a'] })
+    await writeSummary(PACK, plain.deps)
+    const styled = run({ points: ['a'] })
+    await writeSummary(withStyle(null), styled.deps)
+    expect(system(styled.sent)).toBe(system(plain.sent))
+    expect(system(plain.sent)).not.toContain('Estilo pedido')
   })
 })

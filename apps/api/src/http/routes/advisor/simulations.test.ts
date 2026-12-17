@@ -31,7 +31,7 @@ const pack = {
   indicators: { months: [], incomeTrend: null, risingCategories: [] },
   goals: [],
   incomeIsSalary: true,
-  dependents: null,
+  profile: null,
   today: '2026-12-10',
   spendable: { availableCents: 50_000, perDayCents: 0, untilDate: '2026-12-15', windowEnd: '2026-12-15', noIncomeConfigured: false },
   months: [

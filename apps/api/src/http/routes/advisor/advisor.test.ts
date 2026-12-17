@@ -354,7 +354,7 @@ describe('GET /advisor/suggestions', () => {
       goals: [],
       historyStartMonth: null,
       incomeIsSalary: false,
-      dependents: null,
+      profile: null,
     })
 
     const res = await call(getAdvisorSuggestions, 'GET', '/advisor/suggestions')

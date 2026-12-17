@@ -16,7 +16,7 @@ function pack(over: Partial<AdvisorPack> = {}): AdvisorPack {
     goals: [],
     historyStartMonth: null,
     incomeIsSalary: false,
-    dependents: null,
+    profile: null,
     ...over,
   }
 }

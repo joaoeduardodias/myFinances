@@ -1,3 +1,4 @@
+import { EMPTY_PROFILE_ANSWERS, type ProfileAnswers } from '@myfinances/core/onboarding'
 import { describe, expect, it } from 'vitest'
 
 import type { AnalysisMonth } from '@/lib/finance/annual-analysis'
@@ -137,16 +138,56 @@ describe('buildAdvisorPack', () => {
     })
   })
 
-  it.each([
-    [undefined, null],
-    [null, null],
-    [0, 'Família: sem dependentes.'],
-    [1, 'Família: 1 dependente.'],
-    [3, 'Família: 3 dependentes.'],
-  ])('prompt shows the family line for %s dependents', (dependents, line) => {
-    const text = packPrompt(buildAdvisorPack({ today, projection, months, spend, limits, dependents }))
-    if (line) expect(text.split('\n')[1]).toBe(line)
-    else expect(text).not.toContain('Família')
+  it.each([undefined, null, EMPTY_PROFILE_ANSWERS])('prompt has no profile block for %s', (profile) => {
+    const text = packPrompt(buildAdvisorPack({ today, projection, months, spend, limits, profile }))
+    expect(text).not.toContain('Perfil')
+    expect(text).not.toContain('Família')
+  })
+
+  it('prompt carries every answered profile question, free text in quotes', () => {
+    const profile: ProfileAnswers = {
+      incomeType: 'SELF_EMPLOYED',
+      incomeVaries: true,
+      maritalStatus: 'PARTNERED',
+      billSplit: 'PROPORTIONAL',
+      dependents: [
+        { name: 'Mateus', kind: 'CHILD', birthYear: 2022, monthlyCostCents: 185_000 },
+        { name: null, kind: 'OTHER', birthYear: null, monthlyCostCents: null },
+      ],
+      supportsSomeone: true,
+      supportWho: 'mãe',
+      supportMonthlyCents: 60_000,
+      supportPayment: 'CASH',
+      mainGoal: 'Quitar o carro',
+      mainGoalDeadline: '2027-12',
+      adviceStyle: 'DIRECT',
+      worry: 'dívida do cartão',
+    }
+    const lines = packPrompt(buildAdvisorPack({ today, projection, months, spend, limits, profile })).split('\n')
+    const block = lines.slice(lines.indexOf('Perfil:') + 1, lines.indexOf('Perfil:') + 9)
+    expect(block).toEqual([
+      '- Renda: Autônomo ou freelancer, varia muito',
+      '- Estado civil: Casado(a) ou união estável; contas: Proporcional à renda',
+      '- Dependente: Mateus, Filho(a), 4 anos, R$ 1.850,00/mês',
+      '- Dependente: Outro',
+      '- Ajuda fora de casa: "mãe", R$ 600,00/mês, em dinheiro',
+      '- Objetivo: "Quitar o carro" até 12/2027',
+      '- Preocupação: "dívida do cartão"',
+      '- Estilo pedido: Direto e estratégico',
+    ])
+  })
+
+  it('prompt tells that nobody depends on the person once the family step is answered', () => {
+    const profile: ProfileAnswers = { ...EMPTY_PROFILE_ANSWERS, incomeType: 'CLT', maritalStatus: 'SINGLE' }
+    const text = packPrompt(buildAdvisorPack({ today, projection, months, spend, limits, profile }))
+    expect(text).toContain('- Renda: CLT')
+    expect(text).toContain('- Dependentes: nenhum')
+  })
+
+  it('prompt says nothing about dependents when the family step was skipped', () => {
+    const profile: ProfileAnswers = { ...EMPTY_PROFILE_ANSWERS, incomeType: 'CLT' }
+    const text = packPrompt(buildAdvisorPack({ today, projection, months, spend, limits, profile }))
+    expect(text).not.toContain('Dependente')
   })
 
   it('prompt só tem totais', () => {
