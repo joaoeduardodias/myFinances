@@ -4,7 +4,7 @@ import { signInMobile } from '@myfinances/core/http/mobile-auth'
 import { Link } from 'expo-router'
 import { useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
-import { View } from 'react-native'
+import { Pressable, Text, View } from 'react-native'
 
 import { AuthShell } from '@/components/auth-shell'
 import { FormError } from '@/components/form-error'
@@ -86,11 +86,13 @@ export function LoginScreen() {
           loading={isSubmitting}
           onPress={handleSubmit(onSubmit)}
         />
-        <Link
-          href="/register"
-          className="self-center py-2 font-label-strong text-base text-primary"
-        >
-          Criar conta
+        {/* Link drops `className` on native: the styled Text carries the look. */}
+        <Link href="/register" asChild>
+          <Pressable className="min-h-11 justify-center self-center px-2">
+            <Text className="font-label-strong text-base text-primary">
+              Criar conta
+            </Text>
+          </Pressable>
         </Link>
       </View>
     </AuthShell>

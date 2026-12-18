@@ -1,0 +1,12 @@
+// O `Link` do expo-router não repassa `className` no app nativo: a classe some
+// em silêncio e o texto cai no preto padrão do sistema, ilegível no tema
+// escuro. Use `<Link asChild>` com um `Pressable`/`Text` estilizado dentro.
+JsxAttribute(name = $name) as $attribute where {
+  $name <: `className`,
+  $attribute <: within JsxOpeningElement(name = `Link`),
+  register_diagnostic(
+    span = $attribute,
+    message = "`className` no `Link` é ignorado no app nativo. Use `<Link asChild>` e estilize o `Pressable`/`Text` de dentro.",
+    severity = "error"
+  )
+}

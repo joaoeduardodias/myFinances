@@ -1,6 +1,7 @@
 {
   "root": false,
   "extends": "//",
+  "plugins": ["../../config/biome/no-classname-on-link.grit"],
   "overrides": [
     {
       "includes": ["global.css"],
