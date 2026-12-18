@@ -353,9 +353,11 @@ describe('AdvisorScreen: estilo de conselho', () => {
     await fireEvent.press(
       await screen.findByRole('radio', { name: 'Educativo e cauteloso' }),
     )
-    expect(
-      screen.getByRole('radio', { name: 'Direto e estratégico' }),
-    ).toBeDisabled()
+    await waitFor(() =>
+      expect(
+        screen.getByRole('radio', { name: 'Direto e estratégico' }),
+      ).toBeDisabled(),
+    )
   })
 })
 
