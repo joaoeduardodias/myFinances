@@ -1,4 +1,4 @@
-import type { ProfileAnswers } from '../onboarding'
+import type { OnboardingAnswers } from '../onboarding'
 import { getApi } from './client'
 
 export type ReserveReason =
@@ -7,9 +7,10 @@ export type ReserveReason =
   | 'VARIABLE_INCOME'
   | 'DEFAULT'
   | 'DEPENDENTS'
+  | 'SUPPORTS_FAMILY'
 
 export interface ProfileAnswersResponse {
-  answers: ProfileAnswers
+  answers: OnboardingAnswers
   completedAt: string | null
   dismissedAt: string | null
   reserve: {
@@ -17,11 +18,15 @@ export interface ProfileAnswersResponse {
     reasons: ReserveReason[]
     savedCents: number
     essentialMedianCents: number
+    /** Reserve in reais; `null` without spending data nor income. */
+    targetCents: number | null
+    /** True when `targetCents` comes from the income, not from spending. */
+    estimated: boolean
   }
 }
 
 /** Uma etapa por vez: só os campos enviados mudam. */
-export type ProfileAnswersUpdate = Partial<ProfileAnswers> & {
+export type ProfileAnswersUpdate = Partial<OnboardingAnswers> & {
   complete?: true
   dismiss?: true
 }

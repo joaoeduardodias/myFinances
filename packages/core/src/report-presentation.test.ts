@@ -163,6 +163,13 @@ describe('reserveReasonText', () => {
     [6, ['DEFAULT'], 0, '6 meses: padrão'],
     [8, ['SALARIED', 'DEPENDENTS'], 2, '8 meses: salário CLT e 2 dependentes'],
     [7, ['DEFAULT', 'DEPENDENTS'], 1, '7 meses: padrão e 1 dependente'],
+    [
+      9,
+      ['DEFAULT', 'DEPENDENTS', 'SUPPORTS_FAMILY'],
+      2,
+      '9 meses: padrão, 2 dependentes e ajuda à família',
+    ],
+    [7, ['DEFAULT', 'SUPPORTS_FAMILY'], 0, '7 meses: padrão e ajuda à família'],
   ] as const)('%s months for %j', (months, reasons, dependents, text) => {
     expect(reserveReasonText(months, [...reasons], dependents)).toBe(text)
   })

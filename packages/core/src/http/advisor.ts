@@ -1,4 +1,4 @@
-import type { AdviceStyle } from '../onboarding'
+import type { AdviceStyle, Household } from '../onboarding'
 import { getApi } from './client'
 
 export type GoalTarget =
@@ -38,8 +38,8 @@ export interface Advisor {
 }
 
 export interface AdvisorProfile {
-  /** `null` when not informed. */
-  dependents: number | null
+  household: Household | null
+  dependentsCount: number | null
   adviceStyle: AdviceStyle | null
 }
 

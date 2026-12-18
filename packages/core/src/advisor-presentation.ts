@@ -1,10 +1,11 @@
 import { formatBRL } from './format'
 import type {
+  AdvisorProfile,
   GoalTarget,
   PurchaseResult,
   PurchaseSimulation,
 } from './http/advisor'
-import type { AdviceStyle } from './onboarding'
+import type { AdviceStyle, Household } from './onboarding'
 
 export function goalLabel(
   target: GoalTarget,
@@ -26,10 +27,20 @@ export function sameGoal(a: GoalTarget, b: GoalTarget): boolean {
   )
 }
 
-export function familyLabel(dependents: number | null): string {
-  if (dependents === null) return 'Família: não informada'
-  if (dependents === 0) return 'Família (sem dependentes)'
-  return `Família (${dependents} ${dependents === 1 ? 'dependente' : 'dependentes'})`
+const HOUSEHOLD_SHORT: Record<Household, string> = {
+  ALONE: 'Mora sozinho(a)',
+  PARTNER_SHARED_BILLS: 'Casado(a)',
+  SUPPORTS_FAMILY: 'Ajuda a família',
+}
+
+export function familyLabel(
+  profile: Pick<AdvisorProfile, 'household' | 'dependentsCount'>,
+): string {
+  if (profile.household === null) return 'Família: não informada'
+  const count = profile.dependentsCount ?? 0
+  const dependents =
+    count > 0 ? `, ${count} ${count === 1 ? 'dependente' : 'dependentes'}` : ''
+  return `${HOUSEHOLD_SHORT[profile.household]}${dependents}`
 }
 
 export function adviceStyleLabel(style: AdviceStyle): string {

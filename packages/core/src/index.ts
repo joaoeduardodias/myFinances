@@ -103,42 +103,36 @@ export {
 } from './manual-transaction'
 export { parseReaisToCents } from './money'
 export type {
+  Activity,
   AdviceStyle,
-  BillSplit,
-  DependentAnswer,
-  DependentKind,
-  IncomeType,
-  MaritalStatus,
-  OnboardingStep,
-  ProfileAnswers,
-  QuestionKey,
+  Household,
+  IncomeRange,
+  MainPriority,
+  OnboardingAnswers,
   StepKey,
-  SupportPayment,
 } from './onboarding'
 export {
+  ACTIVITIES,
   ADVICE_STYLE_QUOTE,
   ADVICE_STYLES,
-  ageFrom,
-  BILL_SPLITS,
-  clearHiddenAnswers,
-  DEPENDENT_KINDS,
-  EMPTY_PROFILE_ANSWERS,
+  EMPTY_ONBOARDING_ANSWERS,
+  estimatedIncomeCents,
   GEMINI_NOTICE,
-  INCOME_TYPES,
-  MARITAL_STATUSES,
+  HOUSEHOLDS,
+  INCOME_RANGES,
+  incomeRangeFor,
+  isStepAnswered,
+  MAIN_PRIORITIES,
+  MAX_DEPENDENTS,
+  MAX_INCOME_CENTS,
+  NO_ACTIVITY_LABEL,
+  ONBOARDING_STEPS,
   OPTION_LABEL,
-  onboardingSteps,
-  SUPPORT_PAYMENTS,
+  PRIORITY_FOCUS_LABEL,
+  toggleActivity,
 } from './onboarding'
-export type { DependentForm, ProfileForm } from './onboarding-form'
-export {
-  EMPTY_DEPENDENT_FORM,
-  profileFormSchema,
-  stepFormFields,
-  toProfileAnswers,
-  toProfileForm,
-  toStepUpdate,
-} from './onboarding-form'
+export type { ParsedIncome } from './onboarding-form'
+export { parseIncomeInput } from './onboarding-form'
 export {
   currentMonthRange,
   dueLabel,
