@@ -2,6 +2,7 @@ import {
   formatBRL,
   GEMINI_NOTICE,
   getApiErrorMessage,
+  type IncomeRange,
   incomeRangeFor,
   isStepAnswered,
   ONBOARDING_STEPS,
@@ -136,6 +137,17 @@ function OnboardingFlow({ saved }: { saved: ProfileAnswersResponse }) {
     if (cents !== null) change({ incomeRange: incomeRangeFor(cents) })
   }
 
+  function onRangeChange(incomeRange: IncomeRange) {
+    // A range that contradicts the typed amount wins: the amount goes, so the
+    // saved income never disagrees with its range.
+    const { cents } = parseIncomeInput(income)
+    if (cents !== null && incomeRangeFor(cents) !== incomeRange) {
+      setIncome('')
+      setIncomeError(null)
+    }
+    change({ incomeRange })
+  }
+
   async function onContinue() {
     const parsed = parseIncomeInput(income)
     if (step.key === 'INCOME' && parsed.error) {
@@ -188,7 +200,7 @@ function OnboardingFlow({ saved }: { saved: ProfileAnswersResponse }) {
           error={incomeError}
           range={answers.incomeRange}
           onTextChange={onIncomeChange}
-          onRangeChange={(incomeRange) => change({ incomeRange })}
+          onRangeChange={onRangeChange}
         />
       ) : null}
       {step.key === 'ACTIVITIES' ? (

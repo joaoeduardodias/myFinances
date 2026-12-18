@@ -121,6 +121,20 @@ describe('OnboardingPage', () => {
     })
   })
 
+  it('picking a range that does not fit the typed income clears the typed value', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    const field = await screen.findByLabelText('Renda mensal em reais')
+    await user.type(field, '10.350,00')
+    await user.click(screen.getByRole('radio', { name: 'Até R$ 3.500' }))
+    expect(field).toHaveValue('')
+    await user.click(continueButton())
+    expect(updateProfileAnswers).toHaveBeenCalledWith({
+      monthlyIncomeCents: null,
+      incomeRange: 'UP_TO_3500',
+    })
+  })
+
   it('shows an error for an invalid income and stays on the step', async () => {
     const user = userEvent.setup()
     renderPage()

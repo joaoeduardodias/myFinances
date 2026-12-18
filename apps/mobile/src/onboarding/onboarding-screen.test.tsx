@@ -97,6 +97,24 @@ describe('OnboardingScreen', () => {
     ])
   })
 
+  it('picking a range that does not fit the typed income clears the typed value', async () => {
+    const api = stub()
+    await openAt()
+    await fireEvent.changeText(
+      await screen.findByLabelText('Renda mensal em reais'),
+      '10.350,00',
+    )
+    await fireEvent.press(screen.getByRole('radio', { name: 'Até R$ 3.500' }))
+    expect(screen.getByLabelText('Renda mensal em reais')).toHaveDisplayValue(
+      '',
+    )
+    await fireEvent.press(continueButton())
+    await screen.findByText('2 de 4')
+    expect(patches(api)).toEqual([
+      { monthlyIncomeCents: null, incomeRange: 'UP_TO_3500' },
+    ])
+  })
+
   it('shows an error for an invalid income and stays on the step', async () => {
     const api = stub()
     await openAt()
