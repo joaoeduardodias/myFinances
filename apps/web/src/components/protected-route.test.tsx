@@ -23,7 +23,7 @@ function renderAt(pathname: string) {
         <Route element={<ProtectedRoute />}>
           <Route path="/" element={<p>conteúdo protegido</p>} />
         </Route>
-        <Route path="/login" element={<p>tela de login</p>} />
+        <Route path="/comecar" element={<p>boas-vindas</p>} />
       </Routes>
     </MemoryRouter>,
   )
@@ -36,12 +36,12 @@ describe('ProtectedRoute', () => {
     vi.mocked(hasSession).mockReturnValue(true)
   })
 
-  it('redirects to /login without a session', () => {
+  it('redirects to the welcome screen without a session', () => {
     vi.mocked(hasSession).mockReturnValue(false)
 
     renderAt('/')
 
-    expect(screen.getByText('tela de login')).toBeInTheDocument()
+    expect(screen.getByText('boas-vindas')).toBeInTheDocument()
   })
 
   it('shows a spinner while the session loads', () => {

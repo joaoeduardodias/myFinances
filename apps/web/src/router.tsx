@@ -22,8 +22,10 @@ import { Recurring } from '@/pages/recurring'
 import { Register } from '@/pages/register'
 import { ReportPage } from '@/pages/report'
 import { Transactions } from '@/pages/transactions'
+import { Welcome } from '@/pages/welcome'
 
 export const router = createBrowserRouter([
+  { path: '/comecar', element: <Welcome /> },
   { path: '/login', element: <Login /> },
   { path: '/register', element: <Register /> },
   {

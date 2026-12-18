@@ -36,7 +36,7 @@ function SessionError({ onRetry }: { onRetry: () => void }) {
 export function ProtectedRoute() {
   const { isLoading, hasFailed, refresh } = useAuth()
 
-  if (!hasSession()) return <Navigate to="/login" replace />
+  if (!hasSession()) return <Navigate to="/comecar" replace />
   if (isLoading) return <SessionLoading />
   if (hasFailed) return <SessionError onRetry={refresh} />
 
