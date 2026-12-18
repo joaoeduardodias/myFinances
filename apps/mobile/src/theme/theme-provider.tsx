@@ -1,4 +1,4 @@
-import { themes, toCssVariables } from '@myfinances/tokens'
+import { themes, toNativeVariables } from '@myfinances/tokens'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { vars } from 'nativewind'
 import {
@@ -27,8 +27,8 @@ export const THEME_STORAGE_KEY = 'myfinances-theme'
 const DEFAULT_THEME: ThemePreference = 'dark'
 
 const themeVariables = {
-  dark: vars(toCssVariables(themes.dark)),
-  light: vars(toCssVariables(themes.light)),
+  dark: vars(toNativeVariables(themes.dark)),
+  light: vars(toNativeVariables(themes.light)),
 } as const
 
 const ThemeContext = createContext<ThemeContextValue | null>(null)

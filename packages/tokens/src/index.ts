@@ -1,5 +1,10 @@
 export { contrastRatio } from './contrast'
-export { renderTokensCss, tailwindColors, toCssVariables } from './css'
+export {
+  renderTokensCss,
+  tailwindColors,
+  toCssVariables,
+  toNativeVariables,
+} from './css'
 export {
   fonts,
   radius,
