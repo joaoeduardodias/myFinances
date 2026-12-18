@@ -348,7 +348,7 @@ describe('Home tab', () => {
     stub.setHandler(() => jsonResponse(401, { message: 'Sessão expirada.' }))
     await act(() => app.queryClient.refetchQueries({ queryKey: ['dashboard'] }))
 
-    expect(await screen.findByLabelText('E-mail')).toBeOnTheScreen()
+    expect(await screen.findByText('Começar agora')).toBeOnTheScreen()
     expect(app.queryClient.getQueryCache().getAll()).toEqual([])
   })
 

@@ -12,9 +12,10 @@ import {
 import { SessionStack } from '@/auth/session-stack'
 import { HideValuesProvider } from '@/components/hide-values'
 import { ThemeProvider } from '@/theme/theme-provider'
-import AuthLayout from '../../app/(auth)/_layout'
+import * as AuthLayout from '../../app/(auth)/_layout'
 import LoginRoute from '../../app/(auth)/login'
 import RegisterRoute from '../../app/(auth)/register'
+import WelcomeRoute from '../../app/(auth)/welcome'
 import TabsLayout from '../../app/(tabs)/_layout'
 import AdvisorRoute from '../../app/(tabs)/advisor'
 import GoalsRoute from '../../app/(tabs)/goals'
@@ -117,6 +118,7 @@ const authRoutes = {
   '(auth)/_layout': AuthLayout,
   '(auth)/login': LoginRoute,
   '(auth)/register': RegisterRoute,
+  '(auth)/welcome': WelcomeRoute,
 }
 
 const tabRoutes = {
