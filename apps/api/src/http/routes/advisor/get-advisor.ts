@@ -61,7 +61,7 @@ export async function getAdvisor(app: FastifyInstance) {
           loadAdvisorChat(userId),
           loadGoalsWithProgress(userId, today),
           prisma.dependent.count({ where: { userId } }),
-          prisma.userProfile.findUnique({ where: { userId }, select: { adviceStyle: true } }),
+          prisma.userProfile.findUnique({ where: { userId }, select: { adviceStyle: true, maritalStatus: true } }),
         ])
         return reply.send({
           summary: summary ? { day: summary.day, points: summary.points } : null,
@@ -70,7 +70,8 @@ export async function getAdvisor(app: FastifyInstance) {
           messages: messages.map((m) => ({ ...m, proposals: m.proposals as never })),
           goals,
           profile: {
-            dependents: dependents === 0 && !profile ? null : dependents,
+            // The family step is answered once the marital status is (same rule as the advisor prompt).
+            dependents: dependents === 0 && !profile?.maritalStatus ? null : dependents,
             adviceStyle: profile?.adviceStyle ?? null,
           },
         })

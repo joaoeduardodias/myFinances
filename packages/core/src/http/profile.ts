@@ -28,6 +28,13 @@ export type ProfileAnswersUpdate = Partial<ProfileAnswers> & {
 
 export const profileAnswersQueryKey = ['profile-answers'] as const
 
+/** Queries that carry the profile (family, style, reserve target): refresh them after saving answers. */
+export const queriesUsingProfile = [
+  ['advisor'],
+  ['category-limits'],
+  ['reports'],
+] as const
+
 export function getProfileAnswers() {
   return getApi().get('profile/answers').json<ProfileAnswersResponse>()
 }

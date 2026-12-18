@@ -1,6 +1,6 @@
 import { EMPTY_PROFILE_ANSWERS, type ProfileAnswers } from '@myfinances/core'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -17,6 +17,7 @@ vi.mock('@/http/profile', () => ({
   getProfileAnswers: vi.fn(),
   updateProfileAnswers: vi.fn(),
   profileAnswersQueryKey: ['profile-answers'],
+  queriesUsingProfile: [['advisor'], ['category-limits'], ['reports']],
 }))
 
 function response(
@@ -46,7 +47,7 @@ function renderPage(entry = '/boas-vindas') {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   })
-  return render(
+  const view = render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[entry]}>
         <Routes>
@@ -56,6 +57,7 @@ function renderPage(entry = '/boas-vindas') {
       </MemoryRouter>
     </QueryClientProvider>,
   )
+  return { ...view, client }
 }
 
 beforeEach(() => {
@@ -188,6 +190,47 @@ describe('OnboardingPage', () => {
       await screen.findByDisplayValue('Quitar o carro'),
     ).toBeInTheDocument()
     expect(screen.getByDisplayValue('2027-12')).toBeInTheDocument()
+  })
+
+  it('keeps what is being typed when the answers are refetched', async () => {
+    const user = userEvent.setup()
+    vi.mocked(getProfileAnswers).mockResolvedValue(
+      response({ mainGoal: 'Quitar o carro' }),
+    )
+    const { client } = renderPage('/boas-vindas?etapa=4')
+    const goal = await screen.findByDisplayValue('Quitar o carro')
+    await user.clear(goal)
+    await user.type(goal, 'Comprar a casa')
+
+    vi.mocked(getProfileAnswers).mockResolvedValue(
+      response({ mainGoal: 'Quitar o carro' }, { savedCents: 50_000 }),
+    )
+    await act(() => client.refetchQueries({ queryKey: ['profile-answers'] }))
+    // The cache notifies observers on a later tick.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+
+    expect(screen.getByDisplayValue('Comprar a casa')).toBeInTheDocument()
+  })
+
+  it('refreshes the advisor, limits and reports after saving a step', async () => {
+    const user = userEvent.setup()
+    const { client } = renderPage()
+    for (const key of [
+      ['advisor'],
+      ['category-limits'],
+      ['reports', '2026-12'],
+    ])
+      client.setQueryData(key, {})
+    await user.click(await screen.findByRole('radio', { name: 'CLT' }))
+    await user.click(screen.getByRole('button', { name: 'Continuar' }))
+
+    expect(await screen.findByText('Etapa 2 de 5')).toBeInTheDocument()
+    for (const key of [
+      ['advisor'],
+      ['category-limits'],
+      ['reports', '2026-12'],
+    ])
+      expect(client.getQueryState(key)?.isInvalidated).toBe(true)
   })
 
   it('warns that free text goes to Gemini', async () => {

@@ -14,6 +14,7 @@ import {
   type ProfileAnswersResponse,
   type ProfileAnswersUpdate,
   profileAnswersQueryKey,
+  queriesUsingProfile,
   updateProfileAnswers,
 } from '@myfinances/core/http/profile'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -108,7 +109,11 @@ function OnboardingFlow({ saved }: { saved: ProfileAnswersResponse }) {
 
   const save = useMutation({
     mutationFn: (update: ProfileAnswersUpdate) => updateProfileAnswers(update),
-    onSuccess: (next) => queryClient.setQueryData(profileAnswersQueryKey, next),
+    onSuccess: (next) => {
+      queryClient.setQueryData(profileAnswersQueryKey, next)
+      for (const queryKey of queriesUsingProfile)
+        void queryClient.invalidateQueries({ queryKey })
+    },
   })
 
   if (done) {

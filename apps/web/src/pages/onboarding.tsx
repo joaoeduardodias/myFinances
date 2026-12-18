@@ -10,7 +10,7 @@ import {
 } from '@myfinances/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Loader2Icon, SparklesIcon } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useSearchParams } from 'react-router-dom'
 
@@ -23,6 +23,7 @@ import {
   type ProfileAnswersResponse,
   type ProfileAnswersUpdate,
   profileAnswersQueryKey,
+  queriesUsingProfile,
   updateProfileAnswers,
 } from '@/http/profile'
 import { zodResolver } from '@/lib/zod-resolver'
@@ -57,15 +58,22 @@ export function OnboardingPage() {
   const { reset, watch, trigger, getValues, control, register, formState } =
     form
 
+  // Seeds the form once: later refetches must not wipe what is being typed.
+  const seeded = useRef(false)
   const loaded = profile.data
   useEffect(() => {
-    if (loaded) reset(toProfileForm(loaded.answers))
+    if (!loaded || seeded.current) return
+    seeded.current = true
+    reset(toProfileForm(loaded.answers))
   }, [loaded, reset])
 
   const save = useMutation({
     mutationFn: (update: ProfileAnswersUpdate) => updateProfileAnswers(update),
-    onSuccess: (saved) =>
-      queryClient.setQueryData(profileAnswersQueryKey, saved),
+    onSuccess: (saved) => {
+      queryClient.setQueryData(profileAnswersQueryKey, saved)
+      for (const queryKey of queriesUsingProfile)
+        void queryClient.invalidateQueries({ queryKey })
+    },
   })
 
   if (profile.isPending) {

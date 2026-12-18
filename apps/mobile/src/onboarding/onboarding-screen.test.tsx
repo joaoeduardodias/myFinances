@@ -87,6 +87,20 @@ describe('OnboardingScreen', () => {
     expect(patches(api)).toEqual([{ incomeType: 'CLT' }])
   })
 
+  it('refreshes the advisor, limits and reports after saving a step', async () => {
+    stub()
+    jest.mocked(useLocalSearchParams).mockReturnValue({})
+    const { queryClient } = await renderWithApi(<OnboardingScreen />)
+    const keys = [['advisor'], ['category-limits'], ['reports', '2026-12']]
+    for (const key of keys) queryClient.setQueryData(key, {})
+    await fireEvent.press(await screen.findByRole('radio', { name: 'CLT' }))
+    await fireEvent.press(screen.getByRole('button', { name: 'Continuar' }))
+
+    expect(await screen.findByText('Etapa 2 de 5')).toBeOnTheScreen()
+    for (const key of keys)
+      expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true)
+  })
+
   it('skips a step without saving', async () => {
     const api = stub()
     await openAt()
