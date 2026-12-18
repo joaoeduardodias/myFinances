@@ -5,7 +5,7 @@ self.addEventListener('push', (event) => {
   const data = event.data ? event.data.json() : {}
   event.waitUntil(
     (async () => {
-      await self.registration.showNotification(data.title || 'myFinances', {
+      await self.registration.showNotification(data.title || 'FINORA', {
         body: data.body,
         icon: '/icon-192.png',
         tag: data.id,

@@ -148,8 +148,8 @@ app.register(rateLimiter)
 const swaggerOptions: FastifyDynamicSwaggerOptions = {
   openapi: {
     info: {
-      title: 'Api Documentation - myFinances',
-      description: 'API documentation - myFinances',
+      title: 'Api Documentation - FINORA',
+      description: 'API documentation - FINORA',
       version: '1.0.0',
     },
     components: {
