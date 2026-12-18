@@ -249,6 +249,11 @@ describe('Home tab', () => {
     })
 
     const card = await screen.findByLabelText('Conte sobre você (2 min)')
+    expect(
+      within(card).getByText(
+        '4 perguntas rápidas sobre renda, família e prioridade ajustam sua reserva de emergência e as dicas do consultor.',
+      ),
+    ).toBeTruthy()
     await fireEvent.press(within(card).getByRole('button', { name: 'Começar' }))
 
     expect(app.getPathname()).toBe('/onboarding')

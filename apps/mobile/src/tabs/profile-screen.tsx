@@ -65,7 +65,7 @@ export function ProfileScreen() {
           Suas respostas
         </Text>
         <Text className="font-label text-sm text-muted-foreground">
-          Renda, família e objetivo: ajustam a reserva e o consultor
+          Renda, família e prioridade: ajustam a reserva e o consultor
         </Text>
       </Pressable>
       <Pressable
