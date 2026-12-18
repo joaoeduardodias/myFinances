@@ -91,7 +91,7 @@ function statusText(status: MonthStatus, direction: RecurrenceDirection) {
 
 const STATUS_CLASS: Record<MonthStatus['state'], string> = {
   PAID: 'bg-income/15 text-income',
-  DUE: 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
+  DUE: 'bg-attention/15 text-attention',
   LATE: 'bg-destructive/15 text-destructive',
 }
 

@@ -39,7 +39,7 @@ export function GoalCard({
       accessibilityRole="button"
       accessibilityLabel={goal.name}
       onPress={() => router.push(`/goal/${goal.id}`)}
-      className={`gap-3 rounded-xl border border-border bg-card p-5 active:opacity-80 ${completed ? 'opacity-80' : ''}`}
+      className="gap-3 rounded-xl border border-border bg-card p-5 active:opacity-80"
     >
       <View className="flex-row items-center gap-3">
         <GoalIcon category={goal.category} />

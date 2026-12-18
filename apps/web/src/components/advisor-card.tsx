@@ -33,7 +33,7 @@ export function AdvisorCard({
 
   return (
     // FINORA gradient; the muted tone is lifted so secondary text stays readable on it.
-    <Card className="from-ai-from to-ai-to border-0 bg-gradient-to-br text-white [--muted-foreground:rgb(255_255_255/0.8)]">
+    <Card className="from-ai-from to-ai-to border-0 bg-gradient-to-br text-white [--muted-foreground:rgb(255_255_255/0.9)]">
       <CardHeader>
         <CardDescription>Consultor</CardDescription>
         <CardAction>

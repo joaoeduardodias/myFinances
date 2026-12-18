@@ -27,7 +27,7 @@ export function AdvisorSummaryCard({ today }: { today: IsoDate }) {
       colors={[palette['ai-from'], palette['ai-to']]}
       style={{ borderRadius: 12, padding: 20, gap: 16 }}
     >
-      <Text className="font-label-strong text-xs uppercase tracking-wider text-white/80">
+      <Text className="font-label-strong text-xs uppercase tracking-wider text-white/90">
         Consultor
       </Text>
       {data.summary ? (
@@ -42,13 +42,13 @@ export function AdvisorSummaryCard({ today }: { today: IsoDate }) {
             </View>
           ))}
           {data.summary.day !== today ? (
-            <Text className="font-label text-sm text-white/80">
+            <Text className="font-label text-sm text-white/90">
               {`Atualizado em ${formatDate(data.summary.day).slice(0, 5)}`}
             </Text>
           ) : null}
         </View>
       ) : (
-        <Text className="font-label text-base text-white/80">
+        <Text className="font-label text-base text-white/90">
           O resumo aparece depois da próxima sincronização.
         </Text>
       )}

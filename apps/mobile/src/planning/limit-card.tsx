@@ -91,7 +91,7 @@ export function LimitCard({
         <Text className="font-label text-xs text-destructive">{status}</Text>
       ) : null}
       {paceHigh ? (
-        <Text className="font-label text-xs text-amber-600 dark:text-amber-400">
+        <Text className="font-label text-xs text-attention">
           {paceText(daysElapsed)}
         </Text>
       ) : null}

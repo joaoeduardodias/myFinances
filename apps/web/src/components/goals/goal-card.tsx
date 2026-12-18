@@ -28,7 +28,7 @@ export function GoalCard({
 
   return (
     <li aria-label={goal.name}>
-      <Card className={cn('gap-3 px-5 py-4', completed && 'opacity-80')}>
+      <Card className="gap-3 px-5 py-4">
         <Link
           to={`/metas/${goal.id}`}
           className="flex flex-col gap-3 focus-visible:outline-none"

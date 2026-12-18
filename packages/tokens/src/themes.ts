@@ -64,12 +64,16 @@ const palette: Record<TokenName, Pair> = {
   muted: ['#F2F3FF', '#1D2940'],
   // Same hue, lightness only: light darkened from #6E7A73 (4.25:1 on background)
   // and then from #6A756E (4.34:1 on muted); dark lightened from #8391A8
-  // (3.96:1 on popover).
-  'muted-foreground': ['#68726B', '#8F9CB0'],
+  // (3.96:1 on popover) and then from #8F9CB0 (4.34:1 as placeholder on the
+  // input fill).
+  'muted-foreground': ['#68726B', '#98A5B9'],
   accent: ['#F2F3FF', '#1D2940'],
   'accent-foreground': ['#131B2E', '#E7ECF5'],
-  destructive: ['#DC2626', '#FF8A80'],
-  income: ['#05875F', '#4CC79A'], // light darkened from #059669 (3.77:1 on card), same hue
+  // Status colors (destructive, income, attention) also label pills on a 15%
+  // tint of themselves, so light was darkened for that, same hue: #DC2626,
+  // #05875F and #B36205 gave about 3.7:1 there.
+  destructive: ['#C22121', '#FF8A80'],
+  income: ['#047452', '#4CC79A'], // light first darkened from #059669 (3.77:1 on card)
   essential: ['#3B5BDB', '#8EA8FF'],
   avoidable: ['#D97706', '#F2B856'],
   emergency: ['#9333EA', '#C49BFF'],
@@ -92,11 +96,13 @@ const palette: Record<TokenName, Pair> = {
   'sidebar-border': ['rgba(15,23,42,0.06)', 'rgba(226,232,240,0.08)'],
   'sidebar-ring': ['#047857', '#4CC79A'],
   'ink-2': ['#3E4943', '#B4BFD1'],
-  attention: ['#B36205', '#F2B856'], // light darkened from #D97706 (3.19:1 on card), same hue
+  attention: ['#9A5404', '#F2B856'], // light first darkened from #D97706 (3.19:1 on card)
   'open-finance': ['#2563EB', '#7AA7FF'],
   'surface-elevated': ['#FFFFFF', '#26334D'],
   'ai-from': ['#065F46', '#064E3B'],
-  'ai-to': ['#0C857A', '#0F766E'], // light darkened from #0D9488 (3.74:1 with white text), same hue
+  // Light darkened from #0D9488 (3.74:1 with white text) and then from #0C857A
+  // (3.97:1 with the 90% white of secondary text), same hue.
+  'ai-to': ['#0B796F', '#0F766E'],
 }
 
 function pick(index: 0 | 1): Record<TokenName, string> {

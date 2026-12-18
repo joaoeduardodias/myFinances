@@ -2,24 +2,37 @@ import { formatBRL } from '@myfinances/core'
 import { Nfc } from 'lucide-react'
 import { BILL_STATUS_LABELS, type Bill, type CardAccount } from '@/http/cards'
 
-/** Cores aproximadas dos cartões mais comuns, achadas pelo nome; o resto fica grafite. */
-const BRANDS: { match: RegExp; gradient: string }[] = [
-  { match: /nubank|nu\b/i, gradient: 'from-[#820ad1] to-[#4a0577]' },
-  { match: /inter/i, gradient: 'from-[#ff7a00] to-[#c84f00]' },
-  { match: /ita[uú]/i, gradient: 'from-[#ec7000] to-[#003399]' },
-  { match: /c6/i, gradient: 'from-[#2b2b2b] to-[#0a0a0a]' },
-  { match: /santander/i, gradient: 'from-[#ec0000] to-[#8f0000]' },
-  { match: /bradesco/i, gradient: 'from-[#cc092f] to-[#7a0019]' },
-  { match: /caixa/i, gradient: 'from-[#0070af] to-[#003f66]' },
-  { match: /brasil|\bbb\b|ourocard/i, gradient: 'from-[#465eff] to-[#1c2a8c]' },
-  { match: /picpay/i, gradient: 'from-[#21c25e] to-[#0f7a39]' },
-  { match: /mercado ?pago/i, gradient: 'from-[#00b1ea] to-[#00669c]' },
+/**
+ * Cores aproximadas dos cartões mais comuns, achadas pelo nome; o resto fica
+ * grafite. Os tons claros das marcas
+ * (laranja, verde, azul-claro) foram escurecidos para o texto branco passar de
+ * 4,5:1.
+ */
+interface CardGradient {
+  from: string
+  to: string
+}
+
+export const CARD_BRANDS: (CardGradient & { match: RegExp })[] = [
+  { match: /nubank|nu\b/i, from: '#820ad1', to: '#4a0577' },
+  { match: /inter/i, from: '#b35500', to: '#c84f00' },
+  { match: /ita[uú]/i, from: '#a54e00', to: '#003399' },
+  { match: /c6/i, from: '#2b2b2b', to: '#0a0a0a' },
+  { match: /santander/i, from: '#ec0000', to: '#8f0000' },
+  { match: /bradesco/i, from: '#cc092f', to: '#7a0019' },
+  { match: /caixa/i, from: '#0070af', to: '#003f66' },
+  { match: /brasil|\bbb\b|ourocard/i, from: '#465eff', to: '#1c2a8c' },
+  { match: /picpay/i, from: '#178842', to: '#0f7a39' },
+  { match: /mercado ?pago/i, from: '#007ca4', to: '#00669c' },
 ]
 
-const DEFAULT_GRADIENT = 'from-slate-700 to-slate-950'
+export const FALLBACK_CARD_GRADIENT: CardGradient = {
+  from: '#314158',
+  to: '#020618',
+}
 
-function gradientFor(name: string) {
-  return BRANDS.find((b) => b.match.test(name))?.gradient ?? DEFAULT_GRADIENT
+export function cardGradientFor(name: string): CardGradient {
+  return CARD_BRANDS.find((b) => b.match.test(name)) ?? FALLBACK_CARD_GRADIENT
 }
 
 /** Frente de um cartão físico: nome, final do número, fatura e ciclo. */
@@ -30,9 +43,13 @@ export function CreditCardFace({
   account: CardAccount
   bill?: Bill
 }) {
+  const gradient = cardGradientFor(account.name)
   return (
     <div
-      className={`relative flex aspect-[86/54] w-full flex-col justify-between overflow-hidden rounded-2xl bg-linear-to-br p-5 text-white shadow-lg ${gradientFor(account.name)}`}
+      className="relative flex aspect-[86/54] w-full flex-col justify-between overflow-hidden rounded-2xl p-5 text-white shadow-lg"
+      style={{
+        backgroundImage: `linear-gradient(to bottom right, ${gradient.from}, ${gradient.to})`,
+      }}
     >
       {/* Brilho diagonal, como o reflexo de um cartão plástico. */}
       <span
@@ -56,7 +73,7 @@ export function CreditCardFace({
 
       <div className="relative flex items-end justify-between gap-3">
         <div className="flex min-w-0 flex-col">
-          <span className="text-xs uppercase opacity-75">
+          <span className="text-xs uppercase">
             {bill
               ? `Fatura ${BILL_STATUS_LABELS[bill.status].toLowerCase()}`
               : 'Sem fatura'}
@@ -65,7 +82,7 @@ export function CreditCardFace({
             {bill ? formatBRL(bill.amountCents) : '—'}
           </span>
         </div>
-        <span className="text-right text-xs opacity-75">
+        <span className="text-right text-xs">
           {`Fecha ${account.closingDay ?? '-'} · vence ${account.dueDay ?? '-'}`}
         </span>
       </div>

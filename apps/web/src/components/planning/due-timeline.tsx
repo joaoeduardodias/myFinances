@@ -52,7 +52,7 @@ export function DueTimeline({ dashboard }: { dashboard: Dashboard }) {
                   </span>
                 </span>
                 <span
-                  className={`text-sm font-semibold tabular-nums ${item.amountCents < 0 ? 'text-destructive' : 'text-emerald-600 dark:text-emerald-400'}`}
+                  className={`text-sm font-semibold tabular-nums ${item.amountCents < 0 ? 'text-destructive' : 'text-income'}`}
                 >
                   {formatBRL(item.amountCents)}
                 </span>

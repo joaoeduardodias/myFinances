@@ -11,7 +11,7 @@ const points = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 })
 
 const LABEL_TONE = {
   Boa: 'text-income',
-  Atenção: 'text-amber-600 dark:text-amber-400',
+  Atenção: 'text-attention',
   Frágil: 'text-destructive',
 } as const
 

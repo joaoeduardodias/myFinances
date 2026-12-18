@@ -58,9 +58,7 @@ export function LimitUsage({
       </div>
       {status && <span className="text-destructive text-xs">{status}</span>}
       {paceHigh && (
-        <span className="text-xs text-amber-600 dark:text-amber-400">
-          {paceText(daysElapsed)}
-        </span>
+        <span className="text-xs text-attention">{paceText(daysElapsed)}</span>
       )}
     </div>
   )

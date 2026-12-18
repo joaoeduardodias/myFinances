@@ -82,7 +82,7 @@ export function NotificationsBell() {
           {unreadCount > 0 && (
             <span
               data-testid="notifications-badge"
-              className="bg-destructive absolute -top-0.5 -right-0.5 flex min-w-4 items-center justify-center rounded-full px-1 text-[10px] leading-4 font-medium text-white"
+              className="bg-destructive dark:bg-destructive/60 absolute -top-0.5 -right-0.5 flex min-w-4 items-center justify-center rounded-full px-1 text-[10px] leading-4 font-medium text-white"
             >
               {unreadCount > 9 ? '9+' : unreadCount}
             </span>
