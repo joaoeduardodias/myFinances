@@ -46,8 +46,8 @@ export function OptionCard({
       accessibilityState={{ checked, disabled }}
       disabled={disabled}
       onPress={onSelect}
-      className={`min-h-14 flex-row items-center justify-between gap-3 rounded-xl border-2 border-b-4 px-4 py-3 disabled:opacity-70 ${
-        checked ? 'border-primary bg-primary/10' : 'border-border bg-card'
+      className={`min-h-14 flex-row items-center justify-between gap-3 rounded-xl border-2 border-b-4 bg-card px-4 py-3 disabled:opacity-70 ${
+        checked ? 'border-primary' : 'border-border'
       }`}
     >
       <View className="flex-1 flex-row items-center gap-3">

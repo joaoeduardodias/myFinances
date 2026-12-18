@@ -242,12 +242,16 @@ describe('Diagnosis', () => {
     expect(screen.getByText(/estimativa/)).toBeOnTheScreen()
   })
 
-  it('"Conectar banco agora" opens Conexões to connect', async () => {
+  it('"Conectar banco agora" opens Conexões over Início, so Voltar has somewhere to go', async () => {
     await finish({ targetCents: null })
     await fireEvent.press(
       screen.getByRole('button', { name: 'Conectar banco agora' }),
     )
-    expect(router.replace).toHaveBeenCalledWith('/connections?connect=1')
+    expect(router.replace).toHaveBeenCalledWith('/')
+    expect(router.push).toHaveBeenCalledWith('/connections?connect=1')
+    expect(
+      jest.mocked(router.replace).mock.invocationCallOrder[0],
+    ).toBeLessThan(jest.mocked(router.push).mock.invocationCallOrder[0])
   })
 
   it('"Ir para o painel e conectar depois" goes to Início', async () => {

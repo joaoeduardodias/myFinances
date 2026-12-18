@@ -77,7 +77,12 @@ export function Diagnosis({ profile }: { profile: ProfileAnswersResponse }) {
         </View>
         <SubmitButton
           label="Conectar banco agora"
-          onPress={() => router.replace('/connections?connect=1')}
+          onPress={() => {
+            // Sign up and the onboarding replace the stack: Início goes
+            // underneath first, so "Voltar" in Conexões has somewhere to go.
+            router.replace('/')
+            router.push('/connections?connect=1')
+          }}
         />
         <Pressable
           accessibilityRole="button"
