@@ -63,7 +63,7 @@ describe('GET /advisor', () => {
     const res = await call(getAdvisor, 'GET', '/advisor')
 
     expect(res.statusCode).toBe(200)
-    expect(res.json()).toEqual({ summary: null, questionsAvailable: true, messages: [], goals: [], profile: { dependents: null, adviceStyle: null } })
+    expect(res.json()).toEqual({ summary: null, questionsAvailable: true, messages: [], goals: [], profile: { household: null, dependentsCount: null, adviceStyle: null } })
   })
 
   it('devolve a conversa dos últimos 7 dias, mais antiga primeiro', async () => {
@@ -100,7 +100,7 @@ describe('GET /advisor', () => {
       questionsAvailable: true,
       messages: [],
       goals: [],
-      profile: { dependents: null, adviceStyle: null },
+      profile: { household: null, dependentsCount: null, adviceStyle: null },
     })
   })
 
@@ -311,41 +311,25 @@ describe('perfil do consultor', () => {
     prismaMock.advisorUsage.findUnique.mockResolvedValue(null)
   })
 
-  it('GET /advisor counts the dependents and sends the advice style', async () => {
-    prismaMock.dependent.count.mockResolvedValue(2)
-    prismaMock.userProfile.findUnique.mockResolvedValue({ adviceStyle: 'DIRECT' })
+  it('GET /advisor sends the family and the advice style from the onboarding', async () => {
+    prismaMock.userProfile.findUnique.mockResolvedValue({
+      adviceStyle: 'DIRECT',
+      household: 'SUPPORTS_FAMILY',
+      dependentsCount: 2,
+    })
 
     const res = await call(getAdvisor, 'GET', '/advisor')
 
-    expect(res.json().profile).toEqual({ dependents: 2, adviceStyle: 'DIRECT' })
-    expect(prismaMock.dependent.count).toHaveBeenCalledWith({ where: { userId: userA } })
+    expect(res.json().profile).toEqual({ household: 'SUPPORTS_FAMILY', dependentsCount: 2, adviceStyle: 'DIRECT' })
+    expect(prismaMock.dependent.count).not.toHaveBeenCalled()
   })
 
-  it('GET /advisor keeps the family unknown without dependents nor profile', async () => {
-    prismaMock.dependent.count.mockResolvedValue(0)
+  it('GET /advisor keeps the family unknown without a profile', async () => {
     prismaMock.userProfile.findUnique.mockResolvedValue(null)
 
     const res = await call(getAdvisor, 'GET', '/advisor')
 
-    expect(res.json().profile).toEqual({ dependents: null, adviceStyle: null })
-  })
-
-  it('GET /advisor reports zero dependents once the family step was answered', async () => {
-    prismaMock.dependent.count.mockResolvedValue(0)
-    prismaMock.userProfile.findUnique.mockResolvedValue({ adviceStyle: null, maritalStatus: 'SINGLE' })
-
-    const res = await call(getAdvisor, 'GET', '/advisor')
-
-    expect(res.json().profile).toEqual({ dependents: 0, adviceStyle: null })
-  })
-
-  it('GET /advisor keeps the family unknown when the profile exists but the family step was not answered', async () => {
-    prismaMock.dependent.count.mockResolvedValue(0)
-    prismaMock.userProfile.findUnique.mockResolvedValue({ adviceStyle: 'EDUCATIONAL', maritalStatus: null })
-
-    const res = await call(getAdvisor, 'GET', '/advisor')
-
-    expect(res.json().profile).toEqual({ dependents: null, adviceStyle: 'EDUCATIONAL' })
+    expect(res.json().profile).toEqual({ household: null, dependentsCount: null, adviceStyle: null })
   })
 })
 

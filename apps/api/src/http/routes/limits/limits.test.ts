@@ -201,8 +201,7 @@ describe('GET /category-limits reserve', () => {
     prismaMock.transaction.findFirst.mockResolvedValue({ date: monthsAgo(7) })
     prismaMock.categoryLimit.findMany.mockResolvedValue([])
     prismaMock.account.findMany.mockResolvedValue([{ balanceCents: 100_000 }])
-    prismaMock.userProfile.findUnique.mockResolvedValue({ incomeType: 'CLT', incomeVaries: null })
-    prismaMock.dependent.count.mockResolvedValue(2)
+    prismaMock.userProfile.findUnique.mockResolvedValue({ activities: [], activitiesAnswered: true, household: 'ALONE', dependentsCount: 2 })
 
     const res = await call(getCategoryLimits, { method: 'GET', url: '/category-limits' })
 
