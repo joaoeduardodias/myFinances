@@ -17,6 +17,9 @@ interface OptionCardProps {
   /** `radio` for one choice, `checkbox` for many. */
   kind?: 'radio' | 'checkbox'
   icon?: LucideIcon
+  /** Smaller line under the label. */
+  description?: string
+  disabled?: boolean
 }
 
 /**
@@ -30,6 +33,8 @@ export function OptionCard({
   onSelect,
   kind = 'radio',
   icon: Icon,
+  description,
+  disabled = false,
 }: OptionCardProps) {
   const Mark =
     kind === 'radio'
@@ -44,6 +49,7 @@ export function OptionCard({
       className={cn(
         'flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border-2 border-b-4 px-4 py-3.5 transition-colors',
         'has-[:focus-visible]:ring-ring/50 has-[:focus-visible]:ring-[3px]',
+        'has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-70',
         checked
           ? 'border-primary bg-primary/10'
           : 'border-border bg-card hover:bg-muted',
@@ -53,12 +59,18 @@ export function OptionCard({
         type={kind}
         name={name}
         checked={checked}
+        disabled={disabled}
         onChange={onSelect}
         className="sr-only"
       />
       <span className="flex items-center gap-3">
         {Icon && <Icon className="text-primary size-5 shrink-0" aria-hidden />}
-        <span className="text-base">{label}</span>
+        <span className="flex flex-col">
+          <span className="text-base">{label}</span>
+          {description && (
+            <span className="text-muted-foreground text-sm">{description}</span>
+          )}
+        </span>
       </span>
       <Mark
         className={cn(
