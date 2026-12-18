@@ -14,6 +14,7 @@ import {
   View,
 } from 'react-native'
 
+import { AdviceStyleChoice } from './advice-style-choice'
 import { AdvisorChat } from './advisor-chat'
 import { ProfileChips } from './profile-chips'
 import { PurchaseSimulator, SIMULATIONS_KEY } from './purchase-simulator'
@@ -65,6 +66,9 @@ export function AdvisorScreen() {
         Consultor
       </Text>
       {advisor.data ? <ProfileChips profile={advisor.data.profile} /> : null}
+      {advisor.data ? (
+        <AdviceStyleChoice saved={advisor.data.profile.adviceStyle} />
+      ) : null}
 
       {simulatorOpen ? (
         <PurchaseSimulator />

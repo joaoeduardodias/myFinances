@@ -61,7 +61,7 @@ function simulation(extra: Record<string, unknown> = {}) {
   }
 }
 
-type Routes = Record<string, () => Response>
+type Routes = Record<string, () => Response | Promise<Response>>
 
 function stub(
   routes: Routes = {},
@@ -286,6 +286,76 @@ describe('AdvisorScreen: simulação', () => {
     expect(
       await screen.findByText('Comentário indisponível no momento.'),
     ).toBeOnTheScreen()
+  })
+})
+
+describe('AdvisorScreen: estilo de conselho', () => {
+  it('shows the saved advice style checked', async () => {
+    stub()
+    await renderWithApi(<AdvisorScreen />)
+    expect(
+      await screen.findByText('Como prefere os conselhos?'),
+    ).toBeOnTheScreen()
+    expect(
+      screen.getByRole('radio', { name: 'Direto e estratégico' }),
+    ).toBeChecked()
+    expect(
+      screen.getByRole('radio', { name: 'Educativo e cauteloso' }),
+    ).not.toBeChecked()
+  })
+
+  it('saves the other style and confirms it', async () => {
+    let current = advisor
+    const stubbed = stub({
+      'GET /advisor': () => jsonResponse(200, current),
+      'PATCH /profile/answers': () => {
+        current = {
+          ...advisor,
+          profile: { ...advisor.profile, adviceStyle: 'EDUCATIONAL' },
+        }
+        return jsonResponse(200, {})
+      },
+    })
+    await renderWithApi(<AdvisorScreen />)
+    await fireEvent.press(
+      await screen.findByRole('radio', { name: 'Educativo e cauteloso' }),
+    )
+    expect(
+      await screen.findByText('Estilo de conselho salvo.'),
+    ).toBeOnTheScreen()
+    expect(sent(stubbed, '/profile/answers').map((c) => c.body)).toEqual([
+      { adviceStyle: 'EDUCATIONAL' },
+    ])
+    expect(
+      screen.getByRole('radio', { name: 'Educativo e cauteloso' }),
+    ).toBeChecked()
+  })
+
+  it('restores the previous style when saving fails', async () => {
+    stub({ 'PATCH /profile/answers': () => jsonResponse(500, {}) })
+    await renderWithApi(<AdvisorScreen />)
+    await fireEvent.press(
+      await screen.findByRole('radio', { name: 'Educativo e cauteloso' }),
+    )
+    expect(
+      await screen.findByText(
+        'Não foi possível salvar o estilo. Tente novamente.',
+      ),
+    ).toBeOnTheScreen()
+    expect(
+      screen.getByRole('radio', { name: 'Direto e estratégico' }),
+    ).toBeChecked()
+  })
+
+  it('disables the choice while saving', async () => {
+    stub({ 'PATCH /profile/answers': () => new Promise<Response>(() => {}) })
+    await renderWithApi(<AdvisorScreen />)
+    await fireEvent.press(
+      await screen.findByRole('radio', { name: 'Educativo e cauteloso' }),
+    )
+    expect(
+      screen.getByRole('radio', { name: 'Direto e estratégico' }),
+    ).toBeDisabled()
   })
 })
 
