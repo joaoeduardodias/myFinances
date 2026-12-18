@@ -21,9 +21,9 @@ describe('profile answers http', () => {
 
   it('sends one step with PATCH /profile/answers', async () => {
     api.patch.mockReturnValue(json({ answers: {} }))
-    await updateProfileAnswers({ incomeType: 'CLT', complete: true })
+    await updateProfileAnswers({ incomeRange: 'UP_TO_3500', complete: true })
     expect(api.patch).toHaveBeenCalledWith('profile/answers', {
-      json: { incomeType: 'CLT', complete: true },
+      json: { incomeRange: 'UP_TO_3500', complete: true },
     })
   })
 

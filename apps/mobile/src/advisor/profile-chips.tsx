@@ -15,14 +15,14 @@ function Chip({ children }: { children: string }) {
 export function ProfileChips({ profile }: { profile: AdvisorProfile }) {
   return (
     <View className="flex-row flex-wrap items-center gap-2">
-      <Chip>{familyLabel(profile.dependents)}</Chip>
+      <Chip>{familyLabel(profile)}</Chip>
       {profile.adviceStyle ? (
         <Chip>{adviceStyleLabel(profile.adviceStyle)}</Chip>
       ) : null}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Ajustar"
-        onPress={() => router.push('/onboarding?step=2')}
+        onPress={() => router.push('/onboarding?step=3')}
         className="min-h-11 justify-center px-2"
       >
         <Text className="font-label-strong text-sm text-primary">Ajustar</Text>

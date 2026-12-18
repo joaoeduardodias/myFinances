@@ -1,4 +1,4 @@
-import { EMPTY_PROFILE_ANSWERS } from '@myfinances/core'
+import { EMPTY_ONBOARDING_ANSWERS } from '@myfinances/core'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { act, fireEvent, waitFor, within } from '@testing-library/react-native'
 import { screen } from 'expo-router/testing-library'
@@ -158,7 +158,7 @@ const advisor = {
   questionsAvailable: true,
   messages: [],
   goals: [],
-  profile: { dependents: null, adviceStyle: null },
+  profile: { household: null, dependentsCount: null, adviceStyle: null },
 }
 
 interface Answers {
@@ -172,7 +172,7 @@ interface Answers {
 
 function profileAnswers(over: Record<string, unknown> = {}) {
   return {
-    answers: EMPTY_PROFILE_ANSWERS,
+    answers: EMPTY_ONBOARDING_ANSWERS,
     completedAt: null,
     dismissedAt: null,
     reserve: {
@@ -180,6 +180,8 @@ function profileAnswers(over: Record<string, unknown> = {}) {
       reasons: ['DEFAULT'],
       savedCents: 0,
       essentialMedianCents: 0,
+      targetCents: null,
+      estimated: false,
     },
     ...over,
   }
@@ -346,7 +348,7 @@ describe('Home tab', () => {
     stub.setHandler(() => jsonResponse(401, { message: 'Sessão expirada.' }))
     await act(() => app.queryClient.refetchQueries({ queryKey: ['dashboard'] }))
 
-    expect(await screen.findByLabelText('E-mail')).toBeOnTheScreen()
+    expect(await screen.findByText('Começar agora')).toBeOnTheScreen()
     expect(app.queryClient.getQueryCache().getAll()).toEqual([])
   })
 

@@ -1,13 +1,14 @@
-import { zodResolver } from '@hookform/resolvers/zod'
 import {
+  formatBRL,
+  GEMINI_NOTICE,
   getApiErrorMessage,
-  onboardingSteps,
-  type ProfileForm,
-  profileFormSchema,
-  stepFormFields,
-  toProfileAnswers,
-  toProfileForm,
-  toStepUpdate,
+  type IncomeRange,
+  incomeRangeFor,
+  isStepAnswered,
+  ONBOARDING_STEPS,
+  type OnboardingAnswers,
+  parseIncomeInput,
+  toggleActivity,
 } from '@myfinances/core'
 import {
   getProfileAnswers,
@@ -18,29 +19,26 @@ import {
   updateProfileAnswers,
 } from '@myfinances/core/http/profile'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useLocalSearchParams } from 'expo-router'
+import { router, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
-import {
-  ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  Text,
-  View,
-} from 'react-native'
+import { ActivityIndicator, Text, View } from 'react-native'
 
 import { FormError } from '@/components/form-error'
 import { SubmitButton } from '@/components/submit-button'
 
 import { Diagnosis } from './diagnosis'
-import { OnboardingStepFields } from './onboarding-step'
+import {
+  ActivitiesFields,
+  FamilyFields,
+  IncomeFields,
+  PriorityFields,
+} from './step-fields'
+import { StepShell } from './step-shell'
 
-const STEP_COUNT = 5
+const STEP_COUNT = ONBOARDING_STEPS.length
 const SAVE_FAILED = 'Não foi possível salvar suas respostas. Tente de novo.'
 
-/** `?step=2` opens the second step (Família); anything else, the first. */
+/** `?step=3` opens the third step (Família); anything else, the first. */
 function initialStep(param: string | string[] | undefined): number {
   const step = Number(Array.isArray(param) ? param[0] : param)
   return Number.isInteger(step) && step >= 1 && step <= STEP_COUNT
@@ -48,21 +46,32 @@ function initialStep(param: string | string[] | undefined): number {
     : 0
 }
 
-function Shell({ children }: { children: React.ReactNode }) {
-  return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      className="flex-1 bg-background"
-    >
-      <ScrollView
-        className="flex-1"
-        contentContainerClassName="gap-5 px-6 py-12"
-        keyboardShouldPersistTaps="handled"
-      >
-        {children}
-      </ScrollView>
-    </KeyboardAvoidingView>
-  )
+/** "10.350,00" for a saved R$ 10.350,00, so the field shows what was typed. */
+function incomeText(cents: number | null): string {
+  return cents === null ? '' : formatBRL(cents).replace(/^R\$\s*/, '')
+}
+
+function stepUpdate(
+  index: number,
+  answers: OnboardingAnswers,
+  incomeCents: number | null,
+): ProfileAnswersUpdate {
+  switch (ONBOARDING_STEPS[index].key) {
+    case 'INCOME':
+      return {
+        monthlyIncomeCents: incomeCents,
+        incomeRange: answers.incomeRange,
+      }
+    case 'ACTIVITIES':
+      return { activities: answers.activities }
+    case 'FAMILY':
+      return {
+        household: answers.household,
+        dependentsCount: answers.dependentsCount ?? 0,
+      }
+    case 'PRIORITY':
+      return { mainPriority: answers.mainPriority, complete: true }
+  }
 }
 
 export function OnboardingScreen() {
@@ -73,39 +82,37 @@ export function OnboardingScreen() {
 
   if (profile.isPending) {
     return (
-      <Shell>
+      <View className="flex-1 items-center justify-center bg-background">
         <ActivityIndicator accessibilityLabel="Carregando" />
-      </Shell>
+      </View>
     )
   }
   if (profile.isError) {
     return (
-      <Shell>
+      <View className="flex-1 justify-center gap-4 bg-background px-6">
         <FormError message="Não foi possível carregar suas respostas." />
         <SubmitButton
           label="Tentar novamente"
           onPress={() => void profile.refetch()}
         />
-      </Shell>
+      </View>
     )
   }
   return <OnboardingFlow saved={profile.data} />
 }
 
-/** Mounted once the answers are loaded, so the form starts from them. */
+/** Mounted once the answers are loaded, so the steps start from them. */
 function OnboardingFlow({ saved }: { saved: ProfileAnswersResponse }) {
   const params = useLocalSearchParams<{ step?: string }>()
   const queryClient = useQueryClient()
   const [stepIndex, setStepIndex] = useState(() => initialStep(params.step))
-  const [done, setDone] = useState<ProfileAnswersResponse | null>(null)
+  const [answers, setAnswers] = useState(saved.answers)
+  const [income, setIncome] = useState(() =>
+    incomeText(saved.answers.monthlyIncomeCents),
+  )
+  const [incomeError, setIncomeError] = useState<string | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
-  const [initialForm] = useState(() => toProfileForm(saved.answers))
-
-  const { watch, trigger, getValues, control, formState } =
-    useForm<ProfileForm>({
-      resolver: zodResolver(profileFormSchema),
-      defaultValues: initialForm,
-    })
+  const [done, setDone] = useState<ProfileAnswersResponse | null>(null)
 
   const save = useMutation({
     mutationFn: (update: ProfileAnswersUpdate) => updateProfileAnswers(update),
@@ -116,103 +123,108 @@ function OnboardingFlow({ saved }: { saved: ProfileAnswersResponse }) {
     },
   })
 
-  if (done) {
-    return (
-      <Shell>
-        <Diagnosis profile={done} />
-      </Shell>
-    )
+  if (done) return <Diagnosis profile={done} />
+
+  const step = ONBOARDING_STEPS[stepIndex]
+  const isLast = stepIndex === STEP_COUNT - 1
+  const change = (patch: Partial<OnboardingAnswers>) =>
+    setAnswers((current) => ({ ...current, ...patch }))
+
+  function onIncomeChange(text: string) {
+    setIncome(text)
+    setIncomeError(null)
+    const { cents } = parseIncomeInput(text)
+    if (cents !== null) change({ incomeRange: incomeRangeFor(cents) })
   }
 
-  const step = onboardingSteps(toProfileAnswers(watch()))[stepIndex]
-  const isLast = stepIndex === STEP_COUNT - 1
-  async function persist(update: ProfileAnswersUpdate) {
+  function onRangeChange(incomeRange: IncomeRange) {
+    // A range that contradicts the typed amount wins: the amount goes, so the
+    // saved income never disagrees with its range.
+    const { cents } = parseIncomeInput(income)
+    if (cents !== null && incomeRangeFor(cents) !== incomeRange) {
+      setIncome('')
+      setIncomeError(null)
+    }
+    change({ incomeRange })
+  }
+
+  async function onContinue() {
+    const parsed = parseIncomeInput(income)
+    if (step.key === 'INCOME' && parsed.error) {
+      setIncomeError(parsed.error)
+      return
+    }
     setSaveError(null)
     try {
-      const saved = await save.mutateAsync(
-        isLast ? { ...update, complete: true } : update,
+      const next = await save.mutateAsync(
+        stepUpdate(stepIndex, answers, parsed.cents),
       )
-      if (isLast) setDone(saved)
+      if (isLast) setDone(next)
       else setStepIndex((i) => i + 1)
     } catch (error) {
       setSaveError(await getApiErrorMessage(error, SAVE_FAILED))
     }
   }
 
-  async function onContinue() {
-    const current = getValues()
-    if (!(await trigger(stepFormFields(current, step.key)))) return
-    await persist(toStepUpdate(current, step.key))
-  }
-
-  async function onSkip() {
-    if (isLast) await persist({})
-    else setStepIndex((i) => i + 1)
+  function onBack() {
+    if (stepIndex === 0) router.replace('/')
+    else setStepIndex((i) => i - 1)
   }
 
   return (
-    <Shell>
-      <View className="gap-2">
-        <View className="flex-row items-center justify-between">
-          <Text className="font-label-strong text-sm uppercase text-primary">
-            {`Etapa ${stepIndex + 1} de ${STEP_COUNT}`}
-          </Text>
-          <Text className="font-label text-sm text-muted-foreground">
-            {step.title}
-          </Text>
-        </View>
-        <View
-          accessibilityRole="progressbar"
-          accessibilityLabel="Progresso das perguntas"
-          accessibilityValue={{ min: 1, max: STEP_COUNT, now: stepIndex + 1 }}
-          className="h-2 overflow-hidden rounded-full bg-muted"
-        >
-          <View
-            className="h-full rounded-full bg-primary"
-            style={{ width: `${((stepIndex + 1) / STEP_COUNT) * 100}%` }}
+    <StepShell
+      stepNumber={stepIndex + 1}
+      stepCount={STEP_COUNT}
+      title={step.title}
+      onBack={onBack}
+      footer={
+        <>
+          {saveError ? <FormError message={saveError} /> : null}
+          {step.key === 'INCOME' ? (
+            <Text className="font-label text-xs text-muted-foreground">
+              {GEMINI_NOTICE}
+            </Text>
+          ) : null}
+          <SubmitButton
+            label={isLast ? 'Ver meu diagnóstico' : 'Continuar'}
+            loading={save.isPending}
+            disabled={!isStepAnswered(step.key, answers)}
+            onPress={() => void onContinue()}
           />
-        </View>
-      </View>
-
-      <View className="gap-1 rounded-xl bg-muted p-4">
-        <Text className="font-label-strong text-sm text-primary">
-          Consultor FINORA
-        </Text>
-        <Text
-          accessibilityRole="header"
-          className="font-display text-lg text-foreground"
-        >
-          {step.prompt}
-        </Text>
-      </View>
-
-      <OnboardingStepFields
-        step={step}
-        control={control}
-        watch={watch}
-        errors={formState.errors}
-      />
-
-      {saveError ? <FormError message={saveError} /> : null}
-      <View className="gap-2">
-        <SubmitButton
-          label={isLast ? 'Concluir' : 'Continuar'}
-          loading={save.isPending}
-          onPress={() => void onContinue()}
+        </>
+      }
+    >
+      {step.key === 'INCOME' ? (
+        <IncomeFields
+          text={income}
+          error={incomeError}
+          range={answers.incomeRange}
+          onTextChange={onIncomeChange}
+          onRangeChange={onRangeChange}
         />
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Pular por enquanto"
-          accessibilityState={{ disabled: save.isPending }}
-          disabled={save.isPending}
-          onPress={() => void onSkip()}
-          className="min-h-11 items-center justify-center"
-        >
-          <Text className="font-label-strong text-sm text-muted-foreground">
-            Pular por enquanto
-          </Text>
-        </Pressable>
-      </View>
-    </Shell>
+      ) : null}
+      {step.key === 'ACTIVITIES' ? (
+        <ActivitiesFields
+          activities={answers.activities}
+          onToggle={(picked) =>
+            change({ activities: toggleActivity(answers.activities, picked) })
+          }
+        />
+      ) : null}
+      {step.key === 'FAMILY' ? (
+        <FamilyFields
+          household={answers.household}
+          dependents={answers.dependentsCount ?? 0}
+          onHouseholdChange={(household) => change({ household })}
+          onDependentsChange={(dependentsCount) => change({ dependentsCount })}
+        />
+      ) : null}
+      {step.key === 'PRIORITY' ? (
+        <PriorityFields
+          priority={answers.mainPriority}
+          onChange={(mainPriority) => change({ mainPriority })}
+        />
+      ) : null}
+    </StepShell>
   )
 }

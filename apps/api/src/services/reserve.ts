@@ -1,10 +1,13 @@
+import { estimatedIncomeCents } from '@myfinances/core/onboarding'
 import { annualAnalysis } from '@/lib/finance/annual-analysis'
 import { closedMonths } from '@/lib/finance/category-limits'
-import { type ReserveReason, reserveTargetMonths } from '@/lib/finance/reserve-target'
+
+import { type ReserveReason, reserveAmount, reserveTargetMonths } from '@/lib/finance/reserve-target'
 import { prisma } from '@/lib/prisma'
 import type { IsoDate } from '@/lib/today'
 
 import { loadAnalysisInput } from './load-analysis'
+import { answersOf } from './user-profile'
 
 /** Meses fechados usados na mediana do gasto essencial. */
 const ESSENTIAL_MONTHS = 6
@@ -15,6 +18,9 @@ export type Reserve = {
   essentialMedianCents: number
   targetMonths: number
   reasons: ReserveReason[]
+  /** Meses × gasto essencial, ou × renda informada quando não há gasto (`estimated`). */
+  targetCents: number | null
+  estimated: boolean
 }
 
 function median(values: number[]): number {
@@ -34,15 +40,7 @@ export async function loadSavedCents(userId: string): Promise<number> {
 }
 
 export async function loadReserveTarget(userId: string): Promise<{ months: number; reasons: ReserveReason[] }> {
-  const [profile, dependents] = await Promise.all([
-    prisma.userProfile.findUnique({ where: { userId }, select: { incomeType: true, incomeVaries: true } }),
-    prisma.dependent.count({ where: { userId } }),
-  ])
-  return reserveTargetMonths({
-    incomeType: profile?.incomeType ?? null,
-    incomeVaries: profile?.incomeVaries ?? null,
-    dependents,
-  })
+  return reserveTargetMonths(answersOf(await prisma.userProfile.findUnique({ where: { userId } })))
 }
 
 /** Mediana do essencial dos últimos 6 meses fechados. */
@@ -56,15 +54,19 @@ export function essentialMedian(
 }
 
 export async function loadReserve(userId: string, today: IsoDate): Promise<Reserve> {
-  const [input, savedCents, target] = await Promise.all([
+  const [input, savedCents, row] = await Promise.all([
     loadAnalysisInput(userId, today),
     loadSavedCents(userId),
-    loadReserveTarget(userId),
+    prisma.userProfile.findUnique({ where: { userId } }),
   ])
+  const answers = answersOf(row)
+  const target = reserveTargetMonths(answers)
+  const essentialMedianCents = essentialMedian(input, today)
   return {
     savedCents,
-    essentialMedianCents: essentialMedian(input, today),
+    essentialMedianCents,
     targetMonths: target.months,
     reasons: target.reasons,
+    ...reserveAmount({ months: target.months, essentialMedianCents, estimatedIncomeCents: estimatedIncomeCents(answers) }),
   }
 }

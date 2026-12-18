@@ -1,144 +1,145 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  ageFrom,
-  clearHiddenAnswers,
-  EMPTY_PROFILE_ANSWERS,
-  type IncomeType,
-  onboardingSteps,
-  type ProfileAnswers,
-  type StepKey,
+  EMPTY_ONBOARDING_ANSWERS,
+  estimatedIncomeCents,
+  type IncomeRange,
+  incomeRangeFor,
+  isStepAnswered,
+  ONBOARDING_STEPS,
+  OPTION_LABEL,
+  toggleActivity,
 } from './onboarding'
 
-const questionsOf = (answers: ProfileAnswers, step: StepKey) =>
-  onboardingSteps(answers).find((s) => s.key === step)?.questions
-
-describe('onboardingSteps', () => {
-  it('always has the five steps in order, with only the income type first', () => {
-    const steps = onboardingSteps(EMPTY_PROFILE_ANSWERS)
-    expect(steps.map((s) => s.key)).toEqual([
-      'INCOME',
-      'FAMILY',
-      'SUPPORT',
-      'DREAMS',
-      'GUIDANCE',
+describe('ONBOARDING_STEPS', () => {
+  it('has the four design steps in order', () => {
+    expect(ONBOARDING_STEPS).toEqual([
+      { key: 'INCOME', title: 'Quanto você ganha por mês?' },
+      {
+        key: 'ACTIVITIES',
+        title: 'Você faz mais alguma atividade financeira?',
+      },
+      { key: 'FAMILY', title: 'Como é sua família hoje?' },
+      { key: 'PRIORITY', title: 'Qual é a sua maior prioridade agora?' },
     ])
-    expect(steps[0].questions).toEqual(['incomeType'])
-    expect(steps.every((s) => s.title && s.prompt)).toBe(true)
+  })
+})
+
+describe('incomeRangeFor', () => {
+  it.each<[number, IncomeRange]>([
+    [1, 'UP_TO_3500'],
+    [350000, 'UP_TO_3500'],
+    [350001, 'FROM_3500_TO_7500'],
+    [750000, 'FROM_3500_TO_7500'],
+    [750001, 'FROM_7500_TO_15000'],
+    [1500000, 'FROM_7500_TO_15000'],
+    [1500001, 'ABOVE_15000'],
+  ])('incomeRangeFor(%i) is %s', (cents, range) => {
+    expect(incomeRangeFor(cents)).toBe(range)
+  })
+})
+
+describe('estimatedIncomeCents', () => {
+  it('uses the typed value first', () => {
+    expect(
+      estimatedIncomeCents({
+        ...EMPTY_ONBOARDING_ANSWERS,
+        monthlyIncomeCents: 1035000,
+        incomeRange: 'FROM_7500_TO_15000',
+      }),
+    ).toBe(1035000)
   })
 
-  it.each<[IncomeType, boolean]>([
-    ['CLT', false],
-    ['PUBLIC_SERVANT', false],
-    ['RETIRED', false],
-    ['SELF_EMPLOYED', true],
-    ['BUSINESS_OWNER', true],
-    ['OTHER', true],
-  ])('asks whether income varies for %s: %s', (incomeType, asked) => {
-    const questions = questionsOf(
-      { ...EMPTY_PROFILE_ANSWERS, incomeType },
-      'INCOME',
+  it.each<[IncomeRange, number]>([
+    ['UP_TO_3500', 175000],
+    ['FROM_3500_TO_7500', 550000],
+    ['FROM_7500_TO_15000', 1125000],
+    ['ABOVE_15000', 1500000],
+  ])('uses the midpoint of %s', (incomeRange, cents) => {
+    expect(
+      estimatedIncomeCents({ ...EMPTY_ONBOARDING_ANSWERS, incomeRange }),
+    ).toBe(cents)
+  })
+
+  it('is null without income', () => {
+    expect(estimatedIncomeCents(EMPTY_ONBOARDING_ANSWERS)).toBeNull()
+  })
+})
+
+describe('toggleActivity', () => {
+  it('NONE clears the activities', () => {
+    expect(toggleActivity(['FREELANCE', 'RENTALS'], 'NONE')).toEqual([])
+  })
+
+  it('adds an activity, also after NONE', () => {
+    expect(toggleActivity([], 'RENTALS')).toEqual(['RENTALS'])
+    expect(toggleActivity(null, 'FREELANCE')).toEqual(['FREELANCE'])
+  })
+
+  it('removes an activity picked again', () => {
+    expect(toggleActivity(['RENTALS', 'FREELANCE'], 'RENTALS')).toEqual([
+      'FREELANCE',
+    ])
+  })
+})
+
+describe('isStepAnswered', () => {
+  it('income needs a range', () => {
+    expect(isStepAnswered('INCOME', EMPTY_ONBOARDING_ANSWERS)).toBe(false)
+    expect(
+      isStepAnswered('INCOME', {
+        ...EMPTY_ONBOARDING_ANSWERS,
+        incomeRange: 'UP_TO_3500',
+      }),
+    ).toBe(true)
+  })
+
+  it('activities are answered with an empty list', () => {
+    expect(isStepAnswered('ACTIVITIES', EMPTY_ONBOARDING_ANSWERS)).toBe(false)
+    expect(
+      isStepAnswered('ACTIVITIES', {
+        ...EMPTY_ONBOARDING_ANSWERS,
+        activities: [],
+      }),
+    ).toBe(true)
+  })
+
+  it('family needs a household, not only dependents', () => {
+    expect(
+      isStepAnswered('FAMILY', {
+        ...EMPTY_ONBOARDING_ANSWERS,
+        dependentsCount: 2,
+      }),
+    ).toBe(false)
+    expect(
+      isStepAnswered('FAMILY', {
+        ...EMPTY_ONBOARDING_ANSWERS,
+        household: 'ALONE',
+      }),
+    ).toBe(true)
+  })
+
+  it('priority needs a priority', () => {
+    expect(
+      isStepAnswered('PRIORITY', {
+        ...EMPTY_ONBOARDING_ANSWERS,
+        mainPriority: 'INVEST',
+      }),
+    ).toBe(true)
+  })
+})
+
+describe('OPTION_LABEL', () => {
+  it('uses the design copy', () => {
+    expect(OPTION_LABEL.incomeRange.FROM_7500_TO_15000).toBe(
+      'De R$ 7.500 a R$ 15.000',
     )
-    expect(questions?.includes('incomeVaries')).toBe(asked)
-  })
-
-  it('asks how bills are split only for partnered people', () => {
-    expect(
-      questionsOf(
-        { ...EMPTY_PROFILE_ANSWERS, maritalStatus: 'PARTNERED' },
-        'FAMILY',
-      ),
-    ).toEqual(['maritalStatus', 'billSplit', 'dependents'])
-    expect(
-      questionsOf(
-        { ...EMPTY_PROFILE_ANSWERS, maritalStatus: 'DATING' },
-        'FAMILY',
-      ),
-    ).toEqual(['maritalStatus', 'dependents'])
-  })
-
-  it('asks the support details only when the person helps someone', () => {
-    expect(
-      questionsOf(
-        { ...EMPTY_PROFILE_ANSWERS, supportsSomeone: true },
-        'SUPPORT',
-      ),
-    ).toEqual([
-      'supportsSomeone',
-      'supportWho',
-      'supportMonthlyCents',
-      'supportPayment',
-    ])
-    expect(
-      questionsOf(
-        { ...EMPTY_PROFILE_ANSWERS, supportsSomeone: false },
-        'SUPPORT',
-      ),
-    ).toEqual(['supportsSomeone'])
-  })
-})
-
-describe('clearHiddenAnswers', () => {
-  it('drops the bill split when the person is no longer partnered', () => {
-    const answers = clearHiddenAnswers({
-      ...EMPTY_PROFILE_ANSWERS,
-      maritalStatus: 'SINGLE',
-      billSplit: 'EQUAL',
-    })
-    expect(answers.billSplit).toBeNull()
-    expect(answers.maritalStatus).toBe('SINGLE')
-  })
-
-  it('drops income variation for salaried people', () => {
-    expect(
-      clearHiddenAnswers({
-        ...EMPTY_PROFILE_ANSWERS,
-        incomeType: 'CLT',
-        incomeVaries: true,
-      }).incomeVaries,
-    ).toBeNull()
-  })
-
-  it('drops the support details when the person helps nobody', () => {
-    const answers = clearHiddenAnswers({
-      ...EMPTY_PROFILE_ANSWERS,
-      supportsSomeone: false,
-      supportWho: 'mãe',
-      supportMonthlyCents: 60_000,
-      supportPayment: 'CASH',
-    })
-    expect(answers).toMatchObject({
-      supportsSomeone: false,
-      supportWho: null,
-      supportMonthlyCents: null,
-      supportPayment: null,
-    })
-  })
-
-  it('keeps visible answers and the dependents untouched', () => {
-    const answers: ProfileAnswers = {
-      ...EMPTY_PROFILE_ANSWERS,
-      incomeType: 'SELF_EMPLOYED',
-      incomeVaries: true,
-      maritalStatus: 'PARTNERED',
-      billSplit: 'PROPORTIONAL',
-      dependents: [
-        {
-          name: 'Mateus',
-          kind: 'CHILD',
-          birthYear: 2022,
-          monthlyCostCents: 185_000,
-        },
-      ],
-      mainGoal: 'Quitar o carro',
-      adviceStyle: 'DIRECT',
-    }
-    expect(clearHiddenAnswers(answers)).toEqual(answers)
-  })
-})
-
-describe('ageFrom', () => {
-  it('counts the years since the birth year', () => {
-    expect(ageFrom(2022, '2026-12-17')).toBe(4)
+    expect(OPTION_LABEL.activity.OWN_BUSINESS).toBe('Negócio próprio ou vendas')
+    expect(OPTION_LABEL.household.SUPPORTS_FAMILY).toBe(
+      'Ajudo pais ou familiares',
+    )
+    expect(OPTION_LABEL.mainPriority.EMERGENCY_RESERVE).toBe(
+      'Montar reserva de emergência',
+    )
   })
 })

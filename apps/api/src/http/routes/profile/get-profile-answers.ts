@@ -19,6 +19,8 @@ export async function profileResponse(userId: string, profile: StoredProfile) {
       reasons: reserve.reasons,
       savedCents: reserve.savedCents,
       essentialMedianCents: reserve.essentialMedianCents,
+      targetCents: reserve.targetCents,
+      estimated: reserve.estimated,
     },
   }
 }

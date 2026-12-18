@@ -48,39 +48,48 @@ describe('perfil (Postgres real)', () => {
     expect((await app.inject({ method: 'PATCH', url: '/profile/answers', payload: {} })).statusCode).toBe(401)
   })
 
-  it('saves the answers step by step and reads them back', async () => {
-    await patch({ incomeType: 'SELF_EMPLOYED', incomeVaries: true })
-    await patch({
-      maritalStatus: 'PARTNERED',
-      billSplit: 'PROPORTIONAL',
-      dependents: [{ name: 'Mateus', kind: 'CHILD', birthYear: 2022, monthlyCostCents: 185_000 }],
-    })
-    await patch({
-      dependents: [{ name: 'Mateus', kind: 'CHILD', birthYear: 2022, monthlyCostCents: 185_000 }],
-      complete: true,
-    })
+  it('saves the four steps and reads them back', async () => {
+    await patch({ monthlyIncomeCents: 1_035_000, incomeRange: 'FROM_7500_TO_15000' })
+    await patch({ activities: ['FREELANCE', 'INVESTMENTS'] })
+    await patch({ household: 'PARTNER_SHARED_BILLS', dependentsCount: 1 })
+    await patch({ mainPriority: 'EMERGENCY_RESERVE', complete: true })
 
     const body = (await get()).json()
 
-    expect(body.answers).toMatchObject({
-      incomeType: 'SELF_EMPLOYED',
-      incomeVaries: true,
-      maritalStatus: 'PARTNERED',
-      billSplit: 'PROPORTIONAL',
-      dependents: [{ name: 'Mateus', kind: 'CHILD', birthYear: 2022, monthlyCostCents: 185_000 }],
+    expect(body.answers).toEqual({
+      monthlyIncomeCents: 1_035_000,
+      incomeRange: 'FROM_7500_TO_15000',
+      activities: ['FREELANCE', 'INVESTMENTS'],
+      household: 'PARTNER_SHARED_BILLS',
+      dependentsCount: 1,
+      mainPriority: 'EMERGENCY_RESERVE',
+      adviceStyle: null,
     })
     expect(body.completedAt).not.toBeNull()
-    expect(body.reserve.targetMonths).toBe(12)
+  })
+
+  it('tells "only my main income" ([]) from not answered (null)', async () => {
+    expect((await get()).json().answers.activities).toBeNull()
+    await patch({ activities: [] })
+    expect((await get()).json().answers.activities).toEqual([])
+  })
+
+  it('keeps adviceStyle and old columns when a step is saved', async () => {
+    await prisma.userProfile.create({ data: { userId, adviceStyle: 'EDUCATIONAL', incomeType: 'CLT', mainGoal: 'Quitar o carro' } })
+    await prisma.dependent.create({ data: { userId, kind: 'CHILD', position: 0 } })
+
+    await patch({ household: 'ALONE', dependentsCount: 0 })
+
+    const row = await prisma.userProfile.findUniqueOrThrow({ where: { userId } })
+    expect(row).toMatchObject({ adviceStyle: 'EDUCATIONAL', incomeType: 'CLT', mainGoal: 'Quitar o carro', household: 'ALONE' })
+    expect(await prisma.dependent.count({ where: { userId } })).toBe(1)
   })
 
   it('keeps each user apart', async () => {
-    await patch({ mainGoal: 'Quitar o carro', dependents: [{ name: null, kind: 'OTHER', birthYear: null, monthlyCostCents: null }] })
-    await patch({ incomeType: 'CLT' }, otherHeaders)
+    await patch({ mainPriority: 'INVEST' })
+    await patch({ household: 'ALONE' }, otherHeaders)
 
-    const other = (await get(otherHeaders)).json()
-
-    expect(other.answers).toMatchObject({ incomeType: 'CLT', mainGoal: null, dependents: [] })
-    expect((await get()).json().answers).toMatchObject({ incomeType: null, mainGoal: 'Quitar o carro' })
-    expect(await prisma.dependent.count({ where: { userId } })).toBe(1)
+    expect((await get(otherHeaders)).json().answers).toMatchObject({ household: 'ALONE', mainPriority: null })
+    expect((await get()).json().answers).toMatchObject({ household: null, mainPriority: 'INVEST' })
   })
 })

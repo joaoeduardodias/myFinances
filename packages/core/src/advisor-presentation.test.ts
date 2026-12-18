@@ -51,12 +51,19 @@ describe('advisor presentation', () => {
   })
 
   it.each([
-    [null, 'Família: não informada'],
-    [0, 'Família (sem dependentes)'],
-    [1, 'Família (1 dependente)'],
-    [2, 'Família (2 dependentes)'],
-  ])('familyLabel(%s)', (dependents, text) => {
-    expect(familyLabel(dependents)).toBe(text)
+    [{ household: null, dependentsCount: null }, 'Família: não informada'],
+    [{ household: 'ALONE', dependentsCount: 0 }, 'Mora sozinho(a)'],
+    [{ household: 'ALONE', dependentsCount: null }, 'Mora sozinho(a)'],
+    [
+      { household: 'PARTNER_SHARED_BILLS', dependentsCount: 1 },
+      'Casado(a), 1 dependente',
+    ],
+    [
+      { household: 'SUPPORTS_FAMILY', dependentsCount: 2 },
+      'Ajuda a família, 2 dependentes',
+    ],
+  ] as const)('familyLabel(%o)', (profile, text) => {
+    expect(familyLabel(profile)).toBe(text)
   })
 
   it.each([

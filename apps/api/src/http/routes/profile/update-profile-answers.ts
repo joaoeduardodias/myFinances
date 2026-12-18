@@ -16,7 +16,7 @@ export async function updateProfileAnswersRoute(app: FastifyInstance) {
       {
         schema: {
           tags: ['Profile'],
-          summary: 'Saves the answers of one onboarding step; hidden answers are cleared.',
+          summary: 'Saves the answers of one onboarding step; answers not sent are kept.',
           operationId: 'updateProfileAnswers',
           security: [{ bearerAuth: [] }],
           body: profileUpdateSchema,

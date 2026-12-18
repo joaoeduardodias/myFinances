@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { RotateCcw } from 'lucide-react'
 import { useRef } from 'react'
+import { AdviceStyleChoice } from '@/components/advisor/advice-style-choice'
 import { ProfileChips } from '@/components/advisor/profile-chips'
 import {
   PurchaseSimulator,
@@ -55,6 +56,8 @@ export function AdvisorPage() {
           Posso comprar…?
         </Button>
       </header>
+
+      {data && <AdviceStyleChoice saved={data.profile.adviceStyle} />}
 
       <PurchaseSimulator ref={purchaseInput} />
 

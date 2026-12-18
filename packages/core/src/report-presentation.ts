@@ -51,6 +51,7 @@ const RESERVE_REASON_TEXT: Record<
   SALARIED: 'salário CLT',
   VARIABLE_INCOME: 'renda variável',
   DEFAULT: 'padrão',
+  SUPPORTS_FAMILY: 'ajuda à família',
 }
 
 /** "12 meses: renda variável e 2 dependentes". */
@@ -64,7 +65,11 @@ export function reserveReasonText(
       ? `${dependents} ${dependents === 1 ? 'dependente' : 'dependentes'}`
       : RESERVE_REASON_TEXT[reason],
   )
-  return `${months} meses: ${parts.join(' e ')}`
+  const list =
+    parts.length > 1
+      ? `${parts.slice(0, -1).join(', ')} e ${parts[parts.length - 1]}`
+      : parts.join('')
+  return `${months} meses: ${list}`
 }
 
 export function missingText(missing: ScoreMissing): string {

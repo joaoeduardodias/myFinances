@@ -19,6 +19,7 @@ import {
   type PurchaseSimulation,
   setSimulationAlert,
 } from '@/http/advisor'
+import { updateProfileAnswers } from '@/http/profile'
 import { listAccounts } from '@/http/transactions'
 
 import { AdvisorPage } from './advisor'
@@ -37,13 +38,22 @@ vi.mock('@/http/advisor', () => ({
   getAdvisorSuggestions: vi.fn(),
 }))
 vi.mock('@/http/transactions', () => ({ listAccounts: vi.fn() }))
+vi.mock('@/http/profile', () => ({
+  updateProfileAnswers: vi.fn(),
+  profileAnswersQueryKey: ['profile-answers'],
+  queriesUsingProfile: [['advisor'], ['category-limits'], ['reports']],
+}))
 
 const advisor: Advisor = {
   summary: null,
   questionsAvailable: true,
   messages: [],
   goals: [],
-  profile: { dependents: 1, adviceStyle: 'DIRECT' },
+  profile: {
+    household: 'PARTNER_SHARED_BILLS',
+    dependentsCount: 1,
+    adviceStyle: 'DIRECT',
+  },
 }
 
 function simulation(
@@ -330,10 +340,75 @@ describe('AdvisorPage: simulação', () => {
 })
 
 describe('AdvisorPage: perfil e sugestões', () => {
+  it('shows the saved advice style checked', async () => {
+    setup()
+    const group = await screen.findByRole('group', {
+      name: 'Como prefere os conselhos?',
+    })
+    expect(
+      within(group).getByRole('radio', { name: /Direto e estratégico/ }),
+    ).toBeChecked()
+    expect(
+      within(group).getByRole('radio', { name: /Educativo e cauteloso/ }),
+    ).not.toBeChecked()
+  })
+
+  it('saves the other style and confirms it', async () => {
+    const user = userEvent.setup()
+    vi.mocked(updateProfileAnswers).mockResolvedValue({} as never)
+    setup()
+    // The server returns the saved style on the refetch that follows.
+    vi.mocked(getAdvisor).mockResolvedValue({
+      ...advisor,
+      profile: { ...advisor.profile, adviceStyle: 'EDUCATIONAL' },
+    })
+    await user.click(
+      await screen.findByRole('radio', { name: /Educativo e cauteloso/ }),
+    )
+    expect(updateProfileAnswers).toHaveBeenCalledWith({
+      adviceStyle: 'EDUCATIONAL',
+    })
+    expect(
+      await screen.findByText('Estilo de conselho salvo.'),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('radio', { name: /Educativo e cauteloso/ }),
+    ).toBeChecked()
+  })
+
+  it('restores the previous style when saving fails', async () => {
+    const user = userEvent.setup()
+    vi.mocked(updateProfileAnswers).mockRejectedValue(new Error('down'))
+    setup()
+    await user.click(
+      await screen.findByRole('radio', { name: /Educativo e cauteloso/ }),
+    )
+    expect(
+      await screen.findByText(
+        'Não foi possível salvar o estilo. Tente novamente.',
+      ),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('radio', { name: /Direto e estratégico/ }),
+    ).toBeChecked()
+  })
+
+  it('disables the choice while saving', async () => {
+    const user = userEvent.setup()
+    vi.mocked(updateProfileAnswers).mockReturnValue(new Promise(() => {}))
+    setup()
+    await user.click(
+      await screen.findByRole('radio', { name: /Educativo e cauteloso/ }),
+    )
+    expect(
+      screen.getByRole('radio', { name: /Direto e estratégico/ }),
+    ).toBeDisabled()
+  })
+
   it('shows the family and the advice style from the onboarding', async () => {
     setup()
     expect(
-      await screen.findByText('Família (1 dependente)'),
+      await screen.findByText('Casado(a), 1 dependente'),
     ).toBeInTheDocument()
     expect(screen.getByText('Estilo: direto')).toBeInTheDocument()
   })
@@ -342,7 +417,7 @@ describe('AdvisorPage: perfil e sugestões', () => {
     setup()
     expect(
       await screen.findByRole('link', { name: 'Ajustar' }),
-    ).toHaveAttribute('href', '/boas-vindas?etapa=2')
+    ).toHaveAttribute('href', '/boas-vindas?etapa=3')
   })
 
   it('a suggestion sends the question to the chat', async () => {

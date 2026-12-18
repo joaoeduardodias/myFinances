@@ -1,6 +1,10 @@
-import { EMPTY_PROFILE_ANSWERS, type ProfileAnswers } from '@myfinances/core'
+import {
+  EMPTY_ONBOARDING_ANSWERS,
+  GEMINI_NOTICE,
+  type OnboardingAnswers,
+} from '@myfinances/core'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -21,11 +25,11 @@ vi.mock('@/http/profile', () => ({
 }))
 
 function response(
-  answers: Partial<ProfileAnswers> = {},
+  answers: Partial<OnboardingAnswers> = {},
   reserve: Partial<ProfileAnswersResponse['reserve']> = {},
 ): ProfileAnswersResponse {
   return {
-    answers: { ...EMPTY_PROFILE_ANSWERS, ...answers },
+    answers: { ...EMPTY_ONBOARDING_ANSWERS, ...answers },
     completedAt: null,
     dismissedAt: null,
     reserve: {
@@ -33,6 +37,8 @@ function response(
       reasons: ['DEFAULT'],
       savedCents: 0,
       essentialMedianCents: 0,
+      targetCents: null,
+      estimated: false,
       ...reserve,
     },
   }
@@ -47,7 +53,7 @@ function renderPage(entry = '/boas-vindas') {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   })
-  const view = render(
+  render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[entry]}>
         <Routes>
@@ -57,265 +63,256 @@ function renderPage(entry = '/boas-vindas') {
       </MemoryRouter>
     </QueryClientProvider>,
   )
-  return { ...view, client }
 }
+
+const continueButton = () => screen.getByRole('button', { name: /Continuar/ })
 
 beforeEach(() => {
   vi.mocked(getProfileAnswers).mockReset().mockResolvedValue(response())
   vi.mocked(updateProfileAnswers)
     .mockReset()
     .mockImplementation(async (update) =>
-      response(update as Partial<ProfileAnswers>),
+      response(update as Partial<OnboardingAnswers>),
     )
 })
 
 describe('OnboardingPage', () => {
-  it('asks whether income varies only for variable income', async () => {
-    const user = userEvent.setup()
+  it('starts at "1 de 4" with Continuar disabled and the Gemini notice', async () => {
     renderPage()
-    await user.click(await screen.findByRole('radio', { name: 'CLT' }))
     expect(
-      screen.queryByText('Sua renda muda muito de um mês para o outro?'),
-    ).not.toBeInTheDocument()
-    await user.click(
-      screen.getByRole('radio', { name: 'Autônomo ou freelancer' }),
-    )
-    expect(
-      screen.getByText('Sua renda muda muito de um mês para o outro?'),
+      await screen.findByRole('heading', {
+        name: 'Quanto você ganha por mês?',
+      }),
     ).toBeInTheDocument()
+    expect(screen.getByText('1 de 4')).toBeInTheDocument()
+    expect(continueButton()).toBeDisabled()
+    expect(screen.getByText(GEMINI_NOTICE)).toBeInTheDocument()
+    expect(screen.getByAltText('Fino, mascote do FINORA')).toBeInTheDocument()
   })
 
-  it('saves only the questions of the step and moves on', async () => {
+  it('typing 10.350,00 selects "De R$ 7.500 a R$ 15.000" and saves both', async () => {
     const user = userEvent.setup()
     renderPage()
-    expect(await screen.findByText('Etapa 1 de 5')).toBeInTheDocument()
-    await user.click(screen.getByRole('radio', { name: 'CLT' }))
-    await user.click(screen.getByRole('button', { name: 'Continuar' }))
-
-    await waitFor(() =>
-      expect(updateProfileAnswers).toHaveBeenCalledWith({ incomeType: 'CLT' }),
+    await user.type(
+      await screen.findByLabelText('Renda mensal em reais'),
+      '10.350,00',
     )
-    expect(await screen.findByText('Etapa 2 de 5')).toBeInTheDocument()
+    expect(
+      screen.getByRole('radio', { name: 'De R$ 7.500 a R$ 15.000' }),
+    ).toBeChecked()
+
+    await user.click(continueButton())
+
+    expect(updateProfileAnswers).toHaveBeenCalledWith({
+      monthlyIncomeCents: 1035000,
+      incomeRange: 'FROM_7500_TO_15000',
+    })
+    expect(await screen.findByText('2 de 4')).toBeInTheDocument()
   })
 
-  it('skips a step without saving', async () => {
+  it('accepts a range without a typed value', async () => {
     const user = userEvent.setup()
     renderPage()
-    await user.click(
-      await screen.findByRole('button', { name: 'Pular por enquanto' }),
-    )
-    expect(await screen.findByText('Etapa 2 de 5')).toBeInTheDocument()
+    await user.click(await screen.findByRole('radio', { name: 'Até R$ 3.500' }))
+    await user.click(continueButton())
+    expect(updateProfileAnswers).toHaveBeenCalledWith({
+      monthlyIncomeCents: null,
+      incomeRange: 'UP_TO_3500',
+    })
+  })
+
+  it('picking a range that does not fit the typed income clears the typed value', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    const field = await screen.findByLabelText('Renda mensal em reais')
+    await user.type(field, '10.350,00')
+    await user.click(screen.getByRole('radio', { name: 'Até R$ 3.500' }))
+    expect(field).toHaveValue('')
+    await user.click(continueButton())
+    expect(updateProfileAnswers).toHaveBeenCalledWith({
+      monthlyIncomeCents: null,
+      incomeRange: 'UP_TO_3500',
+    })
+  })
+
+  it('shows an error for an invalid income and stays on the step', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(await screen.findByRole('radio', { name: 'Até R$ 3.500' }))
+    await user.type(screen.getByLabelText('Renda mensal em reais'), 'abc')
+    await user.click(continueButton())
+    expect(
+      screen.getByText('Informe um valor válido, como 4.500,00.'),
+    ).toBeInTheDocument()
     expect(updateProfileAnswers).not.toHaveBeenCalled()
+    expect(screen.getByText('1 de 4')).toBeInTheDocument()
   })
 
-  it('asks how bills are split for partnered people and adds dependents', async () => {
+  it('saves only the activities and "none" unchecks the others', async () => {
     const user = userEvent.setup()
     renderPage('/boas-vindas?etapa=2')
-    await user.click(
-      await screen.findByRole('radio', { name: 'Casado(a) ou união estável' }),
-    )
-    expect(
-      screen.getByText('Como vocês dividem as contas da casa?'),
-    ).toBeInTheDocument()
+    const freelance = await screen.findByRole('checkbox', {
+      name: 'Freelance ou serviços extras',
+    })
+    await user.click(freelance)
+    const none = screen.getByRole('checkbox', {
+      name: 'Não, apenas minha renda principal',
+    })
+    await user.click(none)
+    expect(freelance).not.toBeChecked()
+    expect(none).toBeChecked()
+    await user.click(freelance)
+    expect(none).not.toBeChecked()
 
-    await user.click(
-      screen.getByRole('button', { name: 'Adicionar dependente' }),
-    )
-    await user.click(
-      screen.getByRole('button', { name: 'Adicionar dependente' }),
-    )
-    expect(
-      screen.getAllByRole('group', { name: /^Dependente \d$/ }),
-    ).toHaveLength(2)
-    await user.type(
-      within(
-        screen.getByRole('group', { name: 'Dependente 1' }),
-      ).getByLabelText('Nome'),
-      'Mateus',
-    )
-    await user.click(screen.getByRole('radio', { name: 'Meio a meio' }))
-    await user.click(screen.getByRole('button', { name: 'Continuar' }))
-
-    await waitFor(() =>
-      expect(updateProfileAnswers).toHaveBeenCalledWith({
-        maritalStatus: 'PARTNERED',
-        billSplit: 'EQUAL',
-        dependents: [
-          {
-            name: 'Mateus',
-            kind: 'CHILD',
-            birthYear: null,
-            monthlyCostCents: null,
-          },
-          {
-            name: null,
-            kind: 'CHILD',
-            birthYear: null,
-            monthlyCostCents: null,
-          },
-        ],
-      }),
-    )
+    await user.click(continueButton())
+    expect(updateProfileAnswers).toHaveBeenCalledWith({
+      activities: ['FREELANCE'],
+    })
   })
 
-  it('shows field errors and keeps the step', async () => {
+  it('limits the dependents counter to 0..20', async () => {
+    const user = userEvent.setup()
+    vi.mocked(getProfileAnswers).mockResolvedValue(
+      response({ household: 'ALONE', dependentsCount: 19 }),
+    )
+    renderPage('/boas-vindas?etapa=3')
+    const more = await screen.findByRole('button', {
+      name: 'Aumentar dependentes',
+    })
+    await user.click(more)
+    expect(screen.getByText('20')).toBeInTheDocument()
+    expect(more).toBeDisabled()
+
+    vi.mocked(getProfileAnswers).mockResolvedValue(response())
+  })
+
+  it('starts the counter at 0 with minus disabled and saves the family', async () => {
     const user = userEvent.setup()
     renderPage('/boas-vindas?etapa=3')
-    await user.click(await screen.findByRole('radio', { name: 'Sim' }))
-    await user.type(screen.getByLabelText('Quanto por mês?'), 'abc')
-    await user.click(screen.getByRole('button', { name: 'Continuar' }))
-
-    expect(await screen.findByText('Valor inválido.')).toBeInTheDocument()
-    expect(screen.getByText('Etapa 3 de 5')).toBeInTheDocument()
-    expect(updateProfileAnswers).not.toHaveBeenCalled()
+    expect(
+      await screen.findByRole('button', { name: 'Diminuir dependentes' }),
+    ).toBeDisabled()
+    await user.click(
+      screen.getByRole('radio', { name: 'Casado(a) e divido contas' }),
+    )
+    await user.click(
+      screen.getByRole('button', { name: 'Aumentar dependentes' }),
+    )
+    await user.click(continueButton())
+    expect(updateProfileAnswers).toHaveBeenCalledWith({
+      household: 'PARTNER_SHARED_BILLS',
+      dependentsCount: 1,
+    })
   })
 
-  it('shows the API error and stays on the step', async () => {
-    vi.mocked(updateProfileAnswers).mockRejectedValue(new Error('boom'))
+  it('back arrow goes to the previous step, and on step 1 leaves to "/"', async () => {
     const user = userEvent.setup()
-    renderPage()
-    await user.click(await screen.findByRole('radio', { name: 'CLT' }))
-    await user.click(screen.getByRole('button', { name: 'Continuar' }))
-
-    expect(await screen.findByRole('alert')).toBeInTheDocument()
-    expect(screen.getByText('Etapa 1 de 5')).toBeInTheDocument()
+    renderPage('/boas-vindas?etapa=2')
+    await user.click(await screen.findByRole('button', { name: 'Voltar' }))
+    expect(screen.getByText('1 de 4')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Voltar' }))
+    expect(screen.getByTestId('where')).toHaveTextContent('/')
   })
 
-  it('comes back with the saved answers filled in', async () => {
+  it('keeps the saved answers when the step opens again', async () => {
     vi.mocked(getProfileAnswers).mockResolvedValue(
-      response({ mainGoal: 'Quitar o carro', mainGoalDeadline: '2027-12' }),
+      response({ mainPriority: 'INVEST' }),
     )
     renderPage('/boas-vindas?etapa=4')
     expect(
-      await screen.findByDisplayValue('Quitar o carro'),
-    ).toBeInTheDocument()
-    expect(screen.getByDisplayValue('2027-12')).toBeInTheDocument()
+      await screen.findByRole('radio', {
+        name: 'Investir e multiplicar patrimônio',
+      }),
+    ).toBeChecked()
   })
 
-  it('keeps what is being typed when the answers are refetched', async () => {
+  it('shows the save error and stays on the step', async () => {
     const user = userEvent.setup()
-    vi.mocked(getProfileAnswers).mockResolvedValue(
-      response({ mainGoal: 'Quitar o carro' }),
-    )
-    const { client } = renderPage('/boas-vindas?etapa=4')
-    const goal = await screen.findByDisplayValue('Quitar o carro')
-    await user.clear(goal)
-    await user.type(goal, 'Comprar a casa')
-
-    vi.mocked(getProfileAnswers).mockResolvedValue(
-      response({ mainGoal: 'Quitar o carro' }, { savedCents: 50_000 }),
-    )
-    await act(() => client.refetchQueries({ queryKey: ['profile-answers'] }))
-    // The cache notifies observers on a later tick.
-    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
-
-    expect(screen.getByDisplayValue('Comprar a casa')).toBeInTheDocument()
-  })
-
-  it('refreshes the advisor, limits and reports after saving a step', async () => {
-    const user = userEvent.setup()
-    const { client } = renderPage()
-    for (const key of [
-      ['advisor'],
-      ['category-limits'],
-      ['reports', '2026-12'],
-    ])
-      client.setQueryData(key, {})
-    await user.click(await screen.findByRole('radio', { name: 'CLT' }))
-    await user.click(screen.getByRole('button', { name: 'Continuar' }))
-
-    expect(await screen.findByText('Etapa 2 de 5')).toBeInTheDocument()
-    for (const key of [
-      ['advisor'],
-      ['category-limits'],
-      ['reports', '2026-12'],
-    ])
-      expect(client.getQueryState(key)?.isInvalidated).toBe(true)
-  })
-
-  it('warns that free text goes to Gemini', async () => {
+    vi.mocked(updateProfileAnswers).mockRejectedValue(new Error('down'))
     renderPage('/boas-vindas?etapa=4')
+    await user.click(
+      await screen.findByRole('radio', { name: 'Sair das dívidas e respirar' }),
+    )
+    await user.click(
+      screen.getByRole('button', { name: /Ver meu diagnóstico/ }),
+    )
     expect(
-      await screen.findByText(/Esta resposta vai para o Gemini \(Google\)/),
+      await screen.findByText(
+        'Não foi possível salvar suas respostas. Tente de novo.',
+      ),
     ).toBeInTheDocument()
+    expect(screen.getByText('4 de 4')).toBeInTheDocument()
   })
+})
 
-  it('ends with the diagnosis and offers the goal', async () => {
+describe('Diagnosis', () => {
+  async function finish(reserve: Partial<ProfileAnswersResponse['reserve']>) {
+    const user = userEvent.setup()
     vi.mocked(getProfileAnswers).mockResolvedValue(
-      response({ mainGoal: 'Quitar o carro', mainGoalDeadline: '2027-12' }),
+      response({
+        monthlyIncomeCents: 1035000,
+        incomeRange: 'FROM_7500_TO_15000',
+      }),
     )
     vi.mocked(updateProfileAnswers).mockResolvedValue(
       response(
         {
-          incomeType: 'CLT',
-          mainGoal: 'Quitar o carro',
-          mainGoalDeadline: '2027-12',
-          dependents: [
-            {
-              name: 'Ana',
-              kind: 'CHILD',
-              birthYear: 2020,
-              monthlyCostCents: 100_000,
-            },
-            {
-              name: null,
-              kind: 'PARENT',
-              birthYear: null,
-              monthlyCostCents: 50_000,
-            },
-          ],
+          monthlyIncomeCents: 1035000,
+          incomeRange: 'FROM_7500_TO_15000',
+          mainPriority: 'EMERGENCY_RESERVE',
         },
-        {
-          targetMonths: 8,
-          reasons: ['SALARIED', 'DEPENDENTS'],
-          savedCents: 1_000_000,
-          essentialMedianCents: 200_000,
-        },
+        reserve,
       ),
     )
-    const user = userEvent.setup()
-    renderPage('/boas-vindas?etapa=5')
+    renderPage('/boas-vindas?etapa=4')
     await user.click(
-      await screen.findByRole('radio', { name: /Direto e estratégico/ }),
-    )
-    await user.click(screen.getByRole('button', { name: 'Concluir' }))
-
-    await waitFor(() =>
-      expect(updateProfileAnswers).toHaveBeenCalledWith({
-        adviceStyle: 'DIRECT',
-        worry: null,
-        complete: true,
+      await screen.findByRole('radio', {
+        name: 'Montar reserva de emergência',
       }),
     )
-    expect(
-      await screen.findByText('8 meses: salário CLT e 2 dependentes'),
-    ).toBeInTheDocument()
-    expect(
-      screen.getByText('Guardado hoje: R$ 10.000,00 de R$ 16.000,00'),
-    ).toBeInTheDocument()
-    expect(
-      screen.getByText('Custo dos dependentes: R$ 1.500,00 por mês'),
-    ).toBeInTheDocument()
-
     await user.click(
-      screen.getByRole('link', { name: 'Criar meta com seu objetivo' }),
+      screen.getByRole('button', { name: /Ver meu diagnóstico/ }),
     )
-    expect(screen.getByTestId('where')).toHaveTextContent(
-      '/metas/nova?nome=Quitar+o+carro&prazo=2027-12',
+    await screen.findByText('Perfil Concluído')
+    return user
+  }
+
+  it('completes with the last step and shows income, ideal reserve and focus', async () => {
+    await finish({ targetCents: 6210000, estimated: false })
+    expect(updateProfileAnswers).toHaveBeenCalledWith({
+      mainPriority: 'EMERGENCY_RESERVE',
+      complete: true,
+    })
+    expect(screen.getByText('R$ 10.350,00')).toBeInTheDocument()
+    expect(screen.getByText('R$ 62.100,00')).toBeInTheDocument()
+    expect(screen.getByText('Reserva')).toBeInTheDocument()
+    expect(screen.queryByText(/estimativa/)).not.toBeInTheDocument()
+  })
+
+  it('labels an estimated reserve', async () => {
+    await finish({ targetCents: 6210000, estimated: true })
+    expect(screen.getByText(/estimativa/)).toBeInTheDocument()
+  })
+
+  it('"Conectar banco agora" goes to /conexoes?conectar=1', async () => {
+    const user = await finish({ targetCents: null })
+    await user.click(
+      screen.getByRole('button', { name: /Conectar banco agora/ }),
+    )
+    await waitFor(() =>
+      expect(screen.getByTestId('where')).toHaveTextContent(
+        '/conexoes?conectar=1',
+      ),
     )
   })
 
-  it('completes the onboarding when the last step is skipped', async () => {
-    const user = userEvent.setup()
-    renderPage('/boas-vindas?etapa=5')
+  it('"Ir para o painel e conectar depois" goes to /', async () => {
+    const user = await finish({ targetCents: null })
     await user.click(
-      await screen.findByRole('button', { name: 'Pular por enquanto' }),
+      screen.getByRole('button', {
+        name: 'Ir para o painel e conectar depois',
+      }),
     )
-    await waitFor(() =>
-      expect(updateProfileAnswers).toHaveBeenCalledWith({ complete: true }),
-    )
-    expect(
-      await screen.findByText('O consultor passa a considerar suas respostas.'),
-    ).toBeInTheDocument()
+    expect(screen.getByTestId('where')).toHaveTextContent('/')
   })
 })

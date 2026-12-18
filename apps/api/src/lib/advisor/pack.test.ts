@@ -1,4 +1,4 @@
-import { EMPTY_PROFILE_ANSWERS, type ProfileAnswers } from '@myfinances/core/onboarding'
+import { EMPTY_ONBOARDING_ANSWERS, type OnboardingAnswers } from '@myfinances/core/onboarding'
 import { describe, expect, it } from 'vitest'
 
 import type { AnalysisMonth } from '@/lib/finance/annual-analysis'
@@ -138,56 +138,52 @@ describe('buildAdvisorPack', () => {
     })
   })
 
-  it.each([undefined, null, EMPTY_PROFILE_ANSWERS])('prompt has no profile block for %s', (profile) => {
+  it.each([undefined, null, EMPTY_ONBOARDING_ANSWERS])('prompt has no profile block for %s', (profile) => {
     const text = packPrompt(buildAdvisorPack({ today, projection, months, spend, limits, profile }))
     expect(text).not.toContain('Perfil')
     expect(text).not.toContain('Família')
   })
 
-  it('prompt carries every answered profile question, free text in quotes', () => {
-    const profile: ProfileAnswers = {
-      incomeType: 'SELF_EMPLOYED',
-      incomeVaries: true,
-      maritalStatus: 'PARTNERED',
-      billSplit: 'PROPORTIONAL',
-      dependents: [
-        { name: 'Mateus', kind: 'CHILD', birthYear: 2022, monthlyCostCents: 185_000 },
-        { name: null, kind: 'OTHER', birthYear: null, monthlyCostCents: null },
-      ],
-      supportsSomeone: true,
-      supportWho: 'mãe',
-      supportMonthlyCents: 60_000,
-      supportPayment: 'CASH',
-      mainGoal: 'Quitar o carro',
-      mainGoalDeadline: '2027-12',
+  it('prompt carries every answered onboarding question', () => {
+    const profile: OnboardingAnswers = {
+      monthlyIncomeCents: 1_035_000,
+      incomeRange: 'FROM_7500_TO_15000',
+      activities: ['FREELANCE', 'INVESTMENTS'],
+      household: 'PARTNER_SHARED_BILLS',
+      dependentsCount: 1,
+      mainPriority: 'EMERGENCY_RESERVE',
       adviceStyle: 'DIRECT',
-      worry: 'dívida do cartão',
     }
     const lines = packPrompt(buildAdvisorPack({ today, projection, months, spend, limits, profile })).split('\n')
-    const block = lines.slice(lines.indexOf('Perfil:') + 1, lines.indexOf('Perfil:') + 9)
+    const block = lines.slice(lines.indexOf('Perfil:') + 1, lines.indexOf('Perfil:') + 6)
     expect(block).toEqual([
-      '- Renda: Autônomo ou freelancer, varia muito',
-      '- Estado civil: Casado(a) ou união estável; contas: Proporcional à renda',
-      '- Dependente: Mateus, Filho(a), 4 anos, R$ 1.850,00/mês',
-      '- Dependente: Outro',
-      '- Ajuda fora de casa: "mãe", R$ 600,00/mês, em dinheiro',
-      '- Objetivo: "Quitar o carro" até 12/2027',
-      '- Preocupação: "dívida do cartão"',
+      '- Renda: R$ 10.350,00 por mês (De R$ 7.500 a R$ 15.000)',
+      '- Outras fontes: Freelance ou serviços extras, Investimentos e dividendos',
+      '- Família: Casado(a) e divido contas; 1 dependente',
+      '- Prioridade: Montar reserva de emergência',
       '- Estilo pedido: Direto e estratégico',
     ])
   })
 
-  it('prompt tells that nobody depends on the person once the family step is answered', () => {
-    const profile: ProfileAnswers = { ...EMPTY_PROFILE_ANSWERS, incomeType: 'CLT', maritalStatus: 'SINGLE' }
+  it('prompt tells the range alone, "nenhuma" for no other income and no dependents', () => {
+    const profile: OnboardingAnswers = {
+      ...EMPTY_ONBOARDING_ANSWERS,
+      incomeRange: 'UP_TO_3500',
+      activities: [],
+      household: 'ALONE',
+      dependentsCount: 0,
+    }
     const text = packPrompt(buildAdvisorPack({ today, projection, months, spend, limits, profile }))
-    expect(text).toContain('- Renda: CLT')
-    expect(text).toContain('- Dependentes: nenhum')
+    expect(text).toContain('- Renda: Até R$ 3.500')
+    expect(text).toContain('- Outras fontes: nenhuma')
+    expect(text).toContain('- Família: Moro sozinho(a); sem dependentes')
   })
 
-  it('prompt says nothing about dependents when the family step was skipped', () => {
-    const profile: ProfileAnswers = { ...EMPTY_PROFILE_ANSWERS, incomeType: 'CLT' }
+  it('prompt says nothing about the family when that step was not answered', () => {
+    const profile: OnboardingAnswers = { ...EMPTY_ONBOARDING_ANSWERS, incomeRange: 'UP_TO_3500' }
     const text = packPrompt(buildAdvisorPack({ today, projection, months, spend, limits, profile }))
-    expect(text).not.toContain('Dependente')
+    expect(text).not.toContain('Família')
+    expect(text).not.toContain('Outras fontes')
   })
 
   it('prompt só tem totais', () => {

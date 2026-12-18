@@ -28,8 +28,15 @@ const storedRow = {
   supportPayment: null,
   mainGoal: null,
   mainGoalDeadline: null,
-  adviceStyle: null,
   worry: null,
+  monthlyIncomeCents: null,
+  incomeRange: null,
+  activities: [],
+  activitiesAnswered: false,
+  household: null,
+  dependentsCount: null,
+  mainPriority: null,
+  adviceStyle: null,
   completedAt: null,
   dismissedAt: null,
   updatedAt: new Date('2026-12-17T12:00:00Z'),
@@ -59,71 +66,70 @@ describe('GET /profile', () => {
 
     expect(res.statusCode).toBe(200)
     expect(res.json()).toMatchObject({
-      answers: { incomeType: null, dependents: [], mainGoal: null },
+      answers: {
+        monthlyIncomeCents: null,
+        incomeRange: null,
+        activities: null,
+        household: null,
+        dependentsCount: null,
+        mainPriority: null,
+        adviceStyle: null,
+      },
       completedAt: null,
       dismissedAt: null,
       reserve: { targetMonths: 6, reasons: ['DEFAULT'], savedCents: 500_000, essentialMedianCents: 0 },
     })
-    expect(prismaMock.dependent.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { userId: userA }, orderBy: { position: 'asc' } }),
-    )
+    expect(res.json().answers).not.toHaveProperty('dependents')
   })
 
-  it('returns the stored dependents for an old user without a profile', async () => {
-    prismaMock.dependent.findMany.mockResolvedValue([
-      { name: null, kind: 'OTHER', birthYear: null, monthlyCostCents: null },
-      { name: null, kind: 'OTHER', birthYear: null, monthlyCostCents: null },
-    ])
-    prismaMock.dependent.count.mockResolvedValue(2)
-
-    const res = await call('GET')
-
-    expect(res.json().answers.dependents).toHaveLength(2)
-    expect(res.json().reserve.targetMonths).toBe(8)
+  it('reads activities as null until the step is answered, and [] after "none"', async () => {
+    prismaMock.userProfile.findUnique.mockResolvedValue({ ...storedRow, activities: [], activitiesAnswered: true })
+    expect((await call('GET')).json().answers.activities).toEqual([])
   })
+})
+
+describe('reserve in reais', () => {
+  it('estimates from the typed income without spending data', async () => {
+    prismaMock.userProfile.findUnique.mockResolvedValue({ ...storedRow, monthlyIncomeCents: 1_035_000, incomeRange: 'FROM_7500_TO_15000' })
+
+    const { reserve } = (await call('GET')).json()
+
+    expect(reserve).toMatchObject({ targetMonths: 6, essentialMedianCents: 0, targetCents: 6_210_000, estimated: true })
+  })
+
+  it('estimates from the range midpoint when only the range came', async () => {
+    prismaMock.userProfile.findUnique.mockResolvedValue({ ...storedRow, incomeRange: 'UP_TO_3500' })
+
+    expect((await call('GET')).json().reserve).toMatchObject({ targetCents: 1_050_000, estimated: true })
+  })
+
+  it('has no amount without spending data nor income', async () => {
+    expect((await call('GET')).json().reserve).toMatchObject({ targetCents: null, estimated: false })
+  })
+
 })
 
 describe('PATCH /profile', () => {
   it('saves only the answers that came', async () => {
-    const res = await call('PATCH', { incomeType: 'CLT' })
+    const res = await call('PATCH', { household: 'ALONE', dependentsCount: 0 })
 
     expect(res.statusCode).toBe(200)
-    expect(prismaMock.userProfile.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { userId: userA },
-        create: expect.objectContaining({ userId: userA, incomeType: 'CLT', maritalStatus: null }),
-        update: expect.objectContaining({ incomeType: 'CLT' }),
-      }),
-    )
+    const { create, update } = prismaMock.userProfile.upsert.mock.calls[0][0]
+    expect(create).toEqual({ userId: userA, household: 'ALONE', dependentsCount: 0 })
+    expect(update).toEqual({ household: 'ALONE', dependentsCount: 0 })
     expect(prismaMock.dependent.deleteMany).not.toHaveBeenCalled()
   })
 
-  it('clears hidden answers on PATCH', async () => {
-    prismaMock.userProfile.findUnique.mockResolvedValue({ ...storedRow, maritalStatus: 'PARTNERED', billSplit: 'EQUAL' })
-
-    await call('PATCH', { maritalStatus: 'SINGLE', billSplit: 'EQUAL' })
-
-    expect(prismaMock.userProfile.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({ update: expect.objectContaining({ maritalStatus: 'SINGLE', billSplit: null }) }),
-    )
+  it('marks the activities step as answered, also with an empty list', async () => {
+    await call('PATCH', { activities: [] })
+    const { update } = prismaMock.userProfile.upsert.mock.calls[0][0]
+    expect(update).toEqual({ activities: [], activitiesAnswered: true })
   })
 
-  it('replaces the whole dependents list inside the transaction', async () => {
-    await call('PATCH', {
-      dependents: [
-        { name: 'Mateus', kind: 'CHILD', birthYear: 2022, monthlyCostCents: 185_000 },
-        { name: null, kind: 'PARENT', birthYear: null, monthlyCostCents: null },
-      ],
-    })
-
-    expect(prismaMock.$transaction).toHaveBeenCalled()
-    expect(prismaMock.dependent.deleteMany).toHaveBeenCalledWith({ where: { userId: userA } })
-    expect(prismaMock.dependent.createMany).toHaveBeenCalledWith({
-      data: [
-        { userId: userA, name: 'Mateus', kind: 'CHILD', birthYear: 2022, monthlyCostCents: 185_000, position: 0 },
-        { userId: userA, name: null, kind: 'PARENT', birthYear: null, monthlyCostCents: null, position: 1 },
-      ],
-    })
+  it('saves the advice style alone', async () => {
+    await call('PATCH', { adviceStyle: 'EDUCATIONAL' })
+    const { update } = prismaMock.userProfile.upsert.mock.calls[0][0]
+    expect(update).toEqual({ adviceStyle: 'EDUCATIONAL' })
   })
 
   it('marks the onboarding as completed', async () => {
@@ -138,20 +144,15 @@ describe('PATCH /profile', () => {
     expect(update.dismissedAt).toBeInstanceOf(Date)
   })
 
-  it('turns blank free text into null', async () => {
-    await call('PATCH', { mainGoal: '   ', worry: ' dívida do cartão ' })
-    expect(prismaMock.userProfile.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({ update: expect.objectContaining({ mainGoal: null, worry: 'dívida do cartão' }) }),
-    )
-  })
-
   it.each([
-    ['21 dependents', { dependents: Array(21).fill({ name: null, kind: 'OTHER', birthYear: null, monthlyCostCents: null }) }, 'Informe de 0 a 20 dependentes.'],
-    ['a 281-character goal', { mainGoal: 'a'.repeat(281) }, 'Use até 280 caracteres.'],
-    ['an invalid deadline', { mainGoalDeadline: '2026-13' }, 'Mês inválido.'],
-    ['a birth year before 1900', { dependents: [{ name: null, kind: 'CHILD', birthYear: 1899, monthlyCostCents: null }] }, 'Ano de nascimento inválido.'],
-    ['a zero cost', { dependents: [{ name: null, kind: 'CHILD', birthYear: null, monthlyCostCents: 0 }] }, 'Informe um valor entre R$ 0,01 e R$ 1.000.000,00.'],
-    ['an unknown income type', { incomeType: 'LOTTERY' }, null],
+    ['21 dependents', { dependentsCount: 21 }, 'Informe de 0 a 20 dependentes.'],
+    ['negative dependents', { dependentsCount: -1 }, 'Informe de 0 a 20 dependentes.'],
+    ['a zero income', { monthlyIncomeCents: 0 }, 'Informe um valor entre R$ 0,01 e R$ 1.000.000,00.'],
+    ['a too high income', { monthlyIncomeCents: 100_000_001 }, 'Informe um valor entre R$ 0,01 e R$ 1.000.000,00.'],
+    ['a repeated activity', { activities: ['FREELANCE', 'FREELANCE'] }, 'Marque cada atividade uma vez.'],
+    ['an unknown range', { incomeRange: 'LOTTERY' }, null],
+    ['an unknown household', { household: 'CASTLE' }, null],
+    ['an unknown priority', { mainPriority: 'NOTHING' }, null],
   ])('rejects %s', async (_, payload, message) => {
     const res = await call('PATCH', payload)
     expect(res.statusCode).toBe(400)

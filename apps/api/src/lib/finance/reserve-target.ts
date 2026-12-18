@@ -1,32 +1,52 @@
-import type { IncomeType } from '@myfinances/core/onboarding'
+import type { Activity, Household } from '@myfinances/core/onboarding'
 
-export type ReserveReason = 'STABLE_INCOME' | 'SALARIED' | 'VARIABLE_INCOME' | 'DEFAULT' | 'DEPENDENTS'
+/** STABLE_INCOME e SALARIED vinham do onboarding antigo; ficam no tipo para relatórios já gerados. */
+export type ReserveReason =
+  | 'STABLE_INCOME'
+  | 'SALARIED'
+  | 'VARIABLE_INCOME'
+  | 'DEFAULT'
+  | 'DEPENDENTS'
+  | 'SUPPORTS_FAMILY'
 
 const MAX_MONTHS = 12
-
-const BASE: Record<IncomeType, { months: number; reason: ReserveReason }> = {
-  PUBLIC_SERVANT: { months: 3, reason: 'STABLE_INCOME' },
-  RETIRED: { months: 3, reason: 'STABLE_INCOME' },
-  CLT: { months: 6, reason: 'SALARIED' },
-  SELF_EMPLOYED: { months: 12, reason: 'VARIABLE_INCOME' },
-  BUSINESS_OWNER: { months: 12, reason: 'VARIABLE_INCOME' },
-  OTHER: { months: 6, reason: 'DEFAULT' },
-}
+const DEFAULT_MONTHS = 6
+const VARIABLE_INCOME: readonly Activity[] = ['FREELANCE', 'OWN_BUSINESS']
 
 /**
- * Reserva de emergência em meses de gasto essencial: pela forma de renda,
- * mais um mês por dependente, até 12. Sem resposta, 6 (o alvo de antes do perfil).
+ * Reserva de emergência em meses de gasto essencial, pelas respostas do
+ * onboarding: 6, ou 12 com renda variável (freelance ou negócio próprio);
+ * mais um mês por dependente e um por ajudar a família; até 12.
  */
 export function reserveTargetMonths(input: {
-  incomeType: IncomeType | null
-  incomeVaries: boolean | null
-  dependents: number
+  activities: Activity[] | null
+  household: Household | null
+  dependentsCount: number | null
 }): { months: number; reasons: ReserveReason[] } {
-  const base = input.incomeType ? BASE[input.incomeType] : { months: 6, reason: 'DEFAULT' as const }
-  // Só "Outro" pode subir por renda variável: autônomo e empresário já valem 12, e CLT nem vê a pergunta.
-  const varies = input.incomeType === 'OTHER' && input.incomeVaries === true
-  const start = varies ? { months: MAX_MONTHS, reason: 'VARIABLE_INCOME' as const } : base
-  const reasons: ReserveReason[] = [start.reason]
-  if (input.dependents > 0) reasons.push('DEPENDENTS')
-  return { months: Math.min(MAX_MONTHS, start.months + input.dependents), reasons }
+  const variable = input.activities?.some((a) => VARIABLE_INCOME.includes(a)) ?? false
+  const reasons: ReserveReason[] = [variable ? 'VARIABLE_INCOME' : 'DEFAULT']
+  let months = variable ? MAX_MONTHS : DEFAULT_MONTHS
+  const dependents = input.dependentsCount ?? 0
+  if (dependents > 0) {
+    months += dependents
+    reasons.push('DEPENDENTS')
+  }
+  if (input.household === 'SUPPORTS_FAMILY') {
+    months += 1
+    reasons.push('SUPPORTS_FAMILY')
+  }
+  return { months: Math.min(MAX_MONTHS, months), reasons }
+}
+
+/** Alvo em reais: meses × gasto essencial; sem gasto, meses × renda informada (estimativa). */
+export function reserveAmount(input: {
+  months: number
+  essentialMedianCents: number
+  estimatedIncomeCents: number | null
+}): { targetCents: number | null; estimated: boolean } {
+  if (input.essentialMedianCents > 0) {
+    return { targetCents: input.months * input.essentialMedianCents, estimated: false }
+  }
+  if (input.estimatedIncomeCents === null) return { targetCents: null, estimated: false }
+  return { targetCents: input.months * input.estimatedIncomeCents, estimated: true }
 }

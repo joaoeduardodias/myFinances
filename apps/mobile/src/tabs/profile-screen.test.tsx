@@ -1,4 +1,4 @@
-import { EMPTY_PROFILE_ANSWERS } from '@myfinances/core'
+import { EMPTY_ONBOARDING_ANSWERS } from '@myfinances/core'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { fireEvent, screen } from 'expo-router/testing-library'
 import { REFRESH_TOKEN_KEY } from '@/auth/session'
@@ -26,7 +26,7 @@ function handle(path: string) {
   }
   if (path.endsWith('/profile/answers')) {
     return jsonResponse(200, {
-      answers: EMPTY_PROFILE_ANSWERS,
+      answers: EMPTY_ONBOARDING_ANSWERS,
       completedAt: '2026-10-01T12:00:00.000Z',
       dismissedAt: null,
       reserve: {
@@ -34,6 +34,8 @@ function handle(path: string) {
         reasons: ['DEFAULT'],
         savedCents: 0,
         essentialMedianCents: 0,
+        targetCents: null,
+        estimated: false,
       },
     })
   }
@@ -120,7 +122,7 @@ describe('Profile tab', () => {
     expect(screen).toHavePathname('/report')
   })
 
-  it('signs out and returns to login', async () => {
+  it('signs out and returns to the welcome screen', async () => {
     const stub = withFetch(handle)
     const { store, values } = createMemoryStore({
       [REFRESH_TOKEN_KEY]: 'refresh-1',
@@ -129,7 +131,7 @@ describe('Profile tab', () => {
 
     await fireEvent.press(await screen.findByRole('button', { name: 'Sair' }))
 
-    expect(await screen.findByLabelText('E-mail')).toBeOnTheScreen()
+    expect(await screen.findByText('Começar agora')).toBeOnTheScreen()
     expect(values.has(REFRESH_TOKEN_KEY)).toBe(false)
     expect(
       stub.calls.some((c) => c.path.endsWith('/mobile/sessions/logout')),
@@ -147,7 +149,7 @@ describe('Profile tab', () => {
     await fireEvent.press(screen.getByRole('button', { name: /^Perfil/ }))
     await fireEvent.press(await screen.findByRole('button', { name: 'Sair' }))
 
-    expect(await screen.findByLabelText('E-mail')).toBeOnTheScreen()
+    expect(await screen.findByText('Começar agora')).toBeOnTheScreen()
     expect(app.queryClient.getQueryCache().getAll()).toEqual([])
   })
 })

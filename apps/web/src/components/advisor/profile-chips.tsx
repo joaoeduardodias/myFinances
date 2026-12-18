@@ -9,14 +9,14 @@ import type { AdvisorProfile } from '@/http/advisor'
 export function ProfileChips({ profile }: { profile: AdvisorProfile }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Badge variant="secondary">{familyLabel(profile.dependents)}</Badge>
+      <Badge variant="secondary">{familyLabel(profile)}</Badge>
       {profile.adviceStyle && (
         <Badge variant="secondary">
           {adviceStyleLabel(profile.adviceStyle)}
         </Badge>
       )}
       <Button asChild variant="ghost" size="sm">
-        <Link to="/boas-vindas?etapa=2">Ajustar</Link>
+        <Link to="/boas-vindas?etapa=3">Ajustar</Link>
       </Button>
     </div>
   )

@@ -1,4 +1,4 @@
-import { EMPTY_PROFILE_ANSWERS } from '@myfinances/core/onboarding'
+import { EMPTY_ONBOARDING_ANSWERS } from '@myfinances/core/onboarding'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { AdvisorPack } from '../advisor/pack'
@@ -183,7 +183,7 @@ describe('advice style', () => {
     'Estilo pedido pela pessoa: educativo e cauteloso. Explique as opções sem termos de mercado e sem pressa.'
   const withStyle = (adviceStyle: 'DIRECT' | 'EDUCATIONAL' | null): AdvisorPack => ({
     ...PACK,
-    profile: { ...EMPTY_PROFILE_ANSWERS, adviceStyle },
+    profile: { ...EMPTY_ONBOARDING_ANSWERS, adviceStyle },
   })
   const system = (sent: () => { system_instruction: { parts: { text: string }[] } }) =>
     sent().system_instruction.parts[0].text

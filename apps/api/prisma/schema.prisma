@@ -691,6 +691,33 @@ enum AdviceStyle {
   EDUCATIONAL
 }
 
+enum IncomeRange {
+  UP_TO_3500
+  FROM_3500_TO_7500
+  FROM_7500_TO_15000
+  ABOVE_15000
+}
+
+enum Activity {
+  FREELANCE
+  INVESTMENTS
+  RENTALS
+  OWN_BUSINESS
+}
+
+enum Household {
+  ALONE
+  PARTNER_SHARED_BILLS
+  SUPPORTS_FAMILY
+}
+
+enum MainPriority {
+  GET_OUT_OF_DEBT
+  EMERGENCY_RESERVE
+  INVEST
+  DREAM_OR_TRIP
+}
+
 /// Respostas do onboarding; nulo = não respondido.
 model UserProfile {
   userId              String          @id @map("user_id")
@@ -708,6 +735,16 @@ model UserProfile {
   mainGoalDeadline    String?         @map("main_goal_deadline")
   adviceStyle         AdviceStyle?    @map("advice_style")
   worry               String?
+  // Onboarding FINORA (2026-12): the columns above, except adviceStyle, are
+  // no longer read nor written; they stay so no answer is lost.
+  monthlyIncomeCents  Int?            @map("monthly_income_cents")
+  incomeRange         IncomeRange?    @map("income_range")
+  activities          Activity[]
+  /// `activities` can't be null in Postgres arrays via Prisma: false = not answered.
+  activitiesAnswered  Boolean         @default(false) @map("activities_answered")
+  household           Household?
+  dependentsCount     Int?            @map("dependents_count")
+  mainPriority        MainPriority?   @map("main_priority")
   completedAt         DateTime?       @map("completed_at")
   dismissedAt         DateTime?       @map("dismissed_at")
   updatedAt           DateTime        @updatedAt @map("updated_at")

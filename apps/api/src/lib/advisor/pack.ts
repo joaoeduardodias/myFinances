@@ -1,4 +1,4 @@
-import { ageFrom, type DependentAnswer, OPTION_LABEL, type ProfileAnswers } from '@myfinances/core/onboarding'
+import { type OnboardingAnswers, OPTION_LABEL } from '@myfinances/core/onboarding'
 import type { AnalysisMonth } from '@/lib/finance/annual-analysis'
 import { LIMIT_CATEGORIES } from '@/lib/finance/category-limits'
 
@@ -52,7 +52,7 @@ export type AdvisorPack = {
   /** Metas ativas com o andamento desde o mês em que foram aceitas. */
   goals: { target: GoalTarget; startMonth: string; months: GoalMonth[] }[]
   /** Respostas do onboarding; null sem perfil. */
-  profile: ProfileAnswers | null
+  profile: OnboardingAnswers | null
 }
 
 /** Estorno deixa o gasto negativo; no pacote vale zero. */
@@ -77,7 +77,7 @@ export function buildAdvisorPack(input: {
   historyStartMonth?: string | null
   /** Salário por mês; sem ele, toda entrada conta como renda. */
   salaryByMonth?: Map<string, number>
-  profile?: ProfileAnswers | null
+  profile?: OnboardingAnswers | null
 }): AdvisorPack {
   const { today, projection, spend, limits } = input
   // Meses antes do primeiro dado leriam como gasto zero para o Gemini.
@@ -217,62 +217,42 @@ function shortDate(date: IsoDate): string {
   return `${date.slice(8, 10)}/${date.slice(5, 7)}`
 }
 
-function quoted(text: string): string {
-  return `"${text}"`
-}
-
-function dependentLine(d: DependentAnswer, today: IsoDate): string {
-  const parts = [
-    d.name,
-    OPTION_LABEL.dependentKind[d.kind],
-    d.birthYear === null ? null : `${ageFrom(d.birthYear, today)} anos`,
-    d.monthlyCostCents === null ? null : `${money(d.monthlyCostCents)}/mês`,
-  ].filter((part): part is string => part !== null)
-  return `- Dependente: ${parts.join(', ')}`
+function dependentsText(count: number | null): string {
+  if (!count) return 'sem dependentes'
+  return `${count} ${count === 1 ? 'dependente' : 'dependentes'}`
 }
 
 /** Bloco "Perfil:" só com o que foi respondido; vazio quando nada foi. */
-export function profileLines(profile: ProfileAnswers, today: IsoDate): string[] {
+export function profileLines(profile: OnboardingAnswers): string[] {
   const lines: string[] = []
-  if (profile.incomeType) {
-    const varies = profile.incomeVaries === null ? '' : profile.incomeVaries ? ', varia muito' : ', estável'
-    lines.push(`- Renda: ${OPTION_LABEL.incomeType[profile.incomeType]}${varies}`)
+  if (profile.incomeRange) {
+    const range = OPTION_LABEL.incomeRange[profile.incomeRange]
+    lines.push(
+      profile.monthlyIncomeCents === null
+        ? `- Renda: ${range}`
+        : `- Renda: ${money(profile.monthlyIncomeCents)} por mês (${range})`,
+    )
   }
-  if (profile.maritalStatus) {
-    const split = profile.billSplit ? `; contas: ${OPTION_LABEL.billSplit[profile.billSplit]}` : ''
-    lines.push(`- Estado civil: ${OPTION_LABEL.maritalStatus[profile.maritalStatus]}${split}`)
-    // Sem a etapa Família respondida, lista vazia não quer dizer "ninguém depende".
-    if (profile.dependents.length === 0) lines.push('- Dependentes: nenhum')
+  if (profile.activities) {
+    const list = profile.activities.map((a) => OPTION_LABEL.activity[a]).join(', ')
+    lines.push(`- Outras fontes: ${list || 'nenhuma'}`)
   }
-  for (const d of profile.dependents) lines.push(dependentLine(d, today))
-  if (profile.supportsSomeone === false) lines.push('- Ajuda fora de casa: não')
-  if (profile.supportsSomeone) {
-    const parts = [
-      profile.supportWho ? quoted(profile.supportWho) : null,
-      profile.supportMonthlyCents === null ? null : `${money(profile.supportMonthlyCents)}/mês`,
-      profile.supportPayment === 'CASH' ? 'em dinheiro' : profile.supportPayment === 'BANK' ? 'pelo banco' : null,
-    ].filter((part): part is string => part !== null)
-    lines.push(`- Ajuda fora de casa: ${parts.join(', ') || 'sim'}`)
+  if (profile.household) {
+    lines.push(`- Família: ${OPTION_LABEL.household[profile.household]}; ${dependentsText(profile.dependentsCount)}`)
   }
-  if (profile.mainGoal) {
-    const deadline = profile.mainGoalDeadline
-      ? ` até ${profile.mainGoalDeadline.slice(5, 7)}/${profile.mainGoalDeadline.slice(0, 4)}`
-      : ''
-    lines.push(`- Objetivo: ${quoted(profile.mainGoal)}${deadline}`)
-  }
-  if (profile.worry) lines.push(`- Preocupação: ${quoted(profile.worry)}`)
+  if (profile.mainPriority) lines.push(`- Prioridade: ${OPTION_LABEL.mainPriority[profile.mainPriority]}`)
   if (profile.adviceStyle) lines.push(`- Estilo pedido: ${OPTION_LABEL.adviceStyle[profile.adviceStyle]}`)
   return lines
 }
 
 /**
  * Texto que vai ao Gemini: valores em "R$ 1.234,56", datas DD/MM. Do usuário,
- * só as respostas do perfil, com os textos livres entre aspas (decisão do João).
+ * só as respostas do onboarding (decisão do João).
  */
 export function packPrompt(pack: AdvisorPack): string {
   const { spendable } = pack
   const lines: string[] = [`Hoje: ${shortDate(pack.today)}`]
-  const profile = pack.profile ? profileLines(pack.profile, pack.today) : []
+  const profile = pack.profile ? profileLines(pack.profile) : []
   if (profile.length > 0) lines.push('Perfil:', ...profile)
 
   const totals = `${money(spendable.availableCents)} no total, ${money(spendable.perDayCents)} por dia`

@@ -25,7 +25,11 @@ const advisor = {
   questionsAvailable: true,
   messages: [] as unknown[],
   goals: [],
-  profile: { dependents: 1, adviceStyle: 'DIRECT' },
+  profile: {
+    household: 'PARTNER_SHARED_BILLS',
+    dependentsCount: 1,
+    adviceStyle: 'DIRECT',
+  },
 }
 
 function simulation(extra: Record<string, unknown> = {}) {
@@ -57,7 +61,7 @@ function simulation(extra: Record<string, unknown> = {}) {
   }
 }
 
-type Routes = Record<string, () => Response>
+type Routes = Record<string, () => Response | Promise<Response>>
 
 function stub(
   routes: Routes = {},
@@ -285,12 +289,84 @@ describe('AdvisorScreen: simulação', () => {
   })
 })
 
+describe('AdvisorScreen: estilo de conselho', () => {
+  it('shows the saved advice style checked', async () => {
+    stub()
+    await renderWithApi(<AdvisorScreen />)
+    expect(
+      await screen.findByText('Como prefere os conselhos?'),
+    ).toBeOnTheScreen()
+    expect(
+      screen.getByRole('radio', { name: 'Direto e estratégico' }),
+    ).toBeChecked()
+    expect(
+      screen.getByRole('radio', { name: 'Educativo e cauteloso' }),
+    ).not.toBeChecked()
+  })
+
+  it('saves the other style and confirms it', async () => {
+    let current = advisor
+    const stubbed = stub({
+      'GET /advisor': () => jsonResponse(200, current),
+      'PATCH /profile/answers': () => {
+        current = {
+          ...advisor,
+          profile: { ...advisor.profile, adviceStyle: 'EDUCATIONAL' },
+        }
+        return jsonResponse(200, {})
+      },
+    })
+    await renderWithApi(<AdvisorScreen />)
+    await fireEvent.press(
+      await screen.findByRole('radio', { name: 'Educativo e cauteloso' }),
+    )
+    expect(
+      await screen.findByText('Estilo de conselho salvo.'),
+    ).toBeOnTheScreen()
+    expect(sent(stubbed, '/profile/answers').map((c) => c.body)).toEqual([
+      { adviceStyle: 'EDUCATIONAL' },
+    ])
+    expect(
+      screen.getByRole('radio', { name: 'Educativo e cauteloso' }),
+    ).toBeChecked()
+  })
+
+  it('restores the previous style when saving fails', async () => {
+    stub({ 'PATCH /profile/answers': () => jsonResponse(500, {}) })
+    await renderWithApi(<AdvisorScreen />)
+    await fireEvent.press(
+      await screen.findByRole('radio', { name: 'Educativo e cauteloso' }),
+    )
+    expect(
+      await screen.findByText(
+        'Não foi possível salvar o estilo. Tente novamente.',
+      ),
+    ).toBeOnTheScreen()
+    expect(
+      screen.getByRole('radio', { name: 'Direto e estratégico' }),
+    ).toBeChecked()
+  })
+
+  it('disables the choice while saving', async () => {
+    stub({ 'PATCH /profile/answers': () => new Promise<Response>(() => {}) })
+    await renderWithApi(<AdvisorScreen />)
+    await fireEvent.press(
+      await screen.findByRole('radio', { name: 'Educativo e cauteloso' }),
+    )
+    await waitFor(() =>
+      expect(
+        screen.getByRole('radio', { name: 'Direto e estratégico' }),
+      ).toBeDisabled(),
+    )
+  })
+})
+
 describe('AdvisorScreen: perfil, sugestões e chat', () => {
   it('shows the family and the advice style from the onboarding', async () => {
     stub({})
     await renderWithApi(<AdvisorScreen />)
 
-    expect(await screen.findByText('Família (1 dependente)')).toBeOnTheScreen()
+    expect(await screen.findByText('Casado(a), 1 dependente')).toBeOnTheScreen()
     expect(screen.getByText('Estilo: direto')).toBeOnTheScreen()
   })
 
@@ -301,7 +377,7 @@ describe('AdvisorScreen: perfil, sugestões e chat', () => {
     await fireEvent.press(
       await screen.findByRole('button', { name: 'Ajustar' }),
     )
-    expect(router.push).toHaveBeenCalledWith('/onboarding?step=2')
+    expect(router.push).toHaveBeenCalledWith('/onboarding?step=3')
   })
 
   it('a suggestion sends the question to the chat', async () => {
@@ -378,7 +454,7 @@ describe('AdvisorScreen: perfil, sugestões e chat', () => {
   it('pull to refresh refetches the advisor and the simulations', async () => {
     const stubbed = stub()
     await renderWithApi(<AdvisorScreen />)
-    await screen.findByText('Família (1 dependente)')
+    await screen.findByText('Casado(a), 1 dependente')
     const before = stubbed.calls.length
 
     const scroll = screen.getByTestId('advisor-scroll')
@@ -392,6 +468,8 @@ describe('AdvisorScreen: perfil, sugestões e chat', () => {
         '/advisor/suggestions',
       ]),
     )
-    expect(within(scroll).getByText('Família (1 dependente)')).toBeOnTheScreen()
+    expect(
+      within(scroll).getByText('Casado(a), 1 dependente'),
+    ).toBeOnTheScreen()
   })
 })

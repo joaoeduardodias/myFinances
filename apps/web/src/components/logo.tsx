@@ -15,7 +15,7 @@ export function Logo({ className, nameClassName }: LogoProps) {
         aria-hidden="true"
         className="size-7 shrink-0"
       />
-      <span className={nameClassName}>myFinances</span>
+      <span className={nameClassName}>FINORA</span>
     </span>
   )
 }

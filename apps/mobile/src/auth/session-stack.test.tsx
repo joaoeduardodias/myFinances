@@ -11,13 +11,13 @@ import { REFRESH_TOKEN_KEY } from './session'
 afterEach(restoreFetch)
 
 describe('SessionStack', () => {
-  it('opens the login without a stored session', async () => {
+  it('opens the welcome screen without a stored session', async () => {
     withFetch(() => jsonResponse(500, {}))
     const { store } = createMemoryStore()
     const app = await renderAuthApp(store, '/')
 
-    expect(await screen.findByLabelText('E-mail')).toBeOnTheScreen()
-    expect(app.getPathname()).toBe('/login')
+    expect(await screen.findByText('Começar agora')).toBeOnTheScreen()
+    expect(app.getPathname()).toBe('/welcome')
   })
 
   it('restores the stored session and opens the app', async () => {
@@ -34,14 +34,14 @@ describe('SessionStack', () => {
     expect(values.get(REFRESH_TOKEN_KEY)).toBe('refresh-2')
   })
 
-  it('opens the login when the stored session was refused', async () => {
+  it('opens the welcome screen when the stored session was refused', async () => {
     withFetch(() => jsonResponse(401, {}))
     const { store, values } = createMemoryStore({
       [REFRESH_TOKEN_KEY]: 'revoked',
     })
     await renderAuthApp(store, '/')
 
-    expect(await screen.findByLabelText('E-mail')).toBeOnTheScreen()
+    expect(await screen.findByText('Começar agora')).toBeOnTheScreen()
     expect(values.has(REFRESH_TOKEN_KEY)).toBe(false)
   })
 
@@ -72,7 +72,7 @@ describe('SessionStack', () => {
     warn.mockRestore()
   })
 
-  it('returns to the login when the API ends the session mid-use', async () => {
+  it('returns to the welcome screen when the API ends the session mid-use', async () => {
     withFetch(() =>
       jsonResponse(201, { token: 'access-2', refreshToken: 'refresh-2' }),
     )
@@ -84,7 +84,7 @@ describe('SessionStack', () => {
 
     app.session.onSessionEnded()
 
-    expect(await screen.findByLabelText('E-mail')).toBeOnTheScreen()
+    expect(await screen.findByText('Começar agora')).toBeOnTheScreen()
     expect(values.has(REFRESH_TOKEN_KEY)).toBe(false)
   })
 })
