@@ -1,69 +1,86 @@
-import { formatBRL, reserveReasonText } from '@myfinances/core'
-import { Link } from 'react-router-dom'
+import { formatBRL, OPTION_LABEL, PRIORITY_FOCUS_LABEL } from '@myfinances/core'
+import { BadgeCheckIcon, LandmarkIcon, ShieldCheckIcon } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import type { ProfileAnswersResponse } from '@/http/profile'
 
-/** What the app now takes into account, by rule (no AI). */
-export function Diagnosis({ profile }: { profile: ProfileAnswersResponse }) {
+import { FinoAvatar } from './fino-avatar'
+
+interface DiagnosisProps {
+  profile: ProfileAnswersResponse
+  onConnect: () => void
+  onLater: () => void
+}
+
+/** Last screen of the onboarding: the base the app calculated, and the Open Finance invite. */
+export function Diagnosis({ profile, onConnect, onLater }: DiagnosisProps) {
   const { answers, reserve } = profile
-  const targetCents = reserve.targetMonths * reserve.essentialMedianCents
-  const dependentsCost = answers.dependents.reduce(
-    (sum, d) => sum + (d.monthlyCostCents ?? 0),
-    0,
-  )
-  const goalLink = answers.mainGoal
-    ? `/metas/nova?${new URLSearchParams({
-        nome: answers.mainGoal,
-        ...(answers.mainGoalDeadline
-          ? { prazo: answers.mainGoalDeadline }
-          : {}),
-      })}`
-    : null
+  const income =
+    answers.monthlyIncomeCents !== null
+      ? formatBRL(answers.monthlyIncomeCents)
+      : answers.incomeRange
+        ? OPTION_LABEL.incomeRange[answers.incomeRange]
+        : '—'
+  const reserveText =
+    reserve.targetCents === null ? '—' : formatBRL(reserve.targetCents)
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>
-          <h2>Pronto! Isto é o que o app passou a considerar</h2>
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        <div className="flex flex-col gap-1">
-          <p className="text-muted-foreground text-sm">Reserva de emergência</p>
-          <p className="font-medium">
-            {reserveReasonText(
-              reserve.targetMonths,
-              reserve.reasons,
-              answers.dependents.length,
-            )}
-          </p>
-          <p className="text-sm">
-            {reserve.essentialMedianCents > 0
-              ? `Guardado hoje: ${formatBRL(reserve.savedCents)} de ${formatBRL(targetCents)}`
-              : 'Sem gasto essencial nos últimos 6 meses para calcular o alvo em reais.'}
+    <main className="mx-auto flex min-h-svh w-full max-w-md flex-col justify-between gap-6 px-4 py-6">
+      <div className="flex flex-col gap-6">
+        <div className="flex items-center justify-between">
+          <span className="text-primary flex items-center gap-2 font-semibold">
+            <BadgeCheckIcon className="size-5" aria-hidden />
+            Perfil Concluído
+          </span>
+          <span className="text-muted-foreground text-sm font-medium">
+            100%
+          </span>
+        </div>
+        <div className="flex items-start gap-4">
+          <FinoAvatar />
+          <p className="bg-muted rounded-xl rounded-tl-none p-4">
+            Tudo pronto! Já calculei sua base financeira. Conecte seu banco pelo
+            Open Finance para eu acompanhar seus gastos automaticamente.
           </p>
         </div>
-        {dependentsCost > 0 && (
-          <p className="text-sm">
-            Custo dos dependentes: {formatBRL(dependentsCost)} por mês
-          </p>
-        )}
-        <p className="text-sm">
-          O consultor passa a considerar suas respostas.
+        <dl className="bg-card divide-border flex flex-col divide-y rounded-xl border-2 border-b-4 border-border">
+          <Row label="Renda mensal mapeada" value={income} />
+          <Row
+            label={`Reserva ideal (família)${reserve.estimated ? ' · estimativa' : ''}`}
+            value={reserveText}
+          />
+          <Row
+            label="Foco principal"
+            value={
+              answers.mainPriority
+                ? PRIORITY_FOCUS_LABEL[answers.mainPriority]
+                : '—'
+            }
+          />
+        </dl>
+      </div>
+      <footer className="flex flex-col gap-3">
+        <p className="text-muted-foreground flex items-center justify-center gap-2 text-sm">
+          <ShieldCheckIcon className="size-4" aria-hidden />
+          Pluggy Open Finance • Padrão BACEN
         </p>
-        <div className="flex flex-wrap gap-2">
-          {goalLink && (
-            <Button asChild variant="outline">
-              <Link to={goalLink}>Criar meta com seu objetivo</Link>
-            </Button>
-          )}
-          <Button asChild>
-            <Link to="/">Ir para o Início</Link>
-          </Button>
-        </div>
-      </CardContent>
-    </Card>
+        <Button size="lg" className="w-full" onClick={onConnect}>
+          <LandmarkIcon aria-hidden />
+          Conectar banco agora
+        </Button>
+        <Button size="lg" variant="ghost" className="w-full" onClick={onLater}>
+          Ir para o painel e conectar depois
+        </Button>
+      </footer>
+    </main>
+  )
+}
+
+function Row({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-center justify-between gap-3 p-4">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="text-lg font-semibold tabular-nums">{value}</dd>
+    </div>
   )
 }

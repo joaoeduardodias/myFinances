@@ -1,7 +1,8 @@
 import { getApiErrorMessage, getErrorStatus } from '@myfinances/core'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { PluggyConnect } from 'react-pluggy-connect'
+import { useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 
 import { AddConnectionCard } from '@/components/connections/add-connection-card'
@@ -131,6 +132,19 @@ export function Connections() {
     setDone(null)
     openWidget.mutate(null)
   }
+
+  // Coming from the onboarding diagnosis: open Meu Pluggy once and drop the
+  // param, so a reload or going back does not open it again.
+  const [searchParams, setSearchParams] = useSearchParams()
+  const connectRequested = searchParams.get('conectar') === '1'
+  const opened = useRef(false)
+  useEffect(() => {
+    if (!connectRequested || opened.current) return
+    opened.current = true
+    setSearchParams({}, { replace: true })
+    setAddError(null)
+    openWidget.mutate(null)
+  }, [connectRequested, setSearchParams, openWidget])
 
   // Ao renovar, a conexão já existe: só sincroniza o mesmo item.
   function onWidgetSuccess(itemId: string) {

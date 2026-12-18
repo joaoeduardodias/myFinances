@@ -43,7 +43,11 @@ const advisor: Advisor = {
   questionsAvailable: true,
   messages: [],
   goals: [],
-  profile: { dependents: 1, adviceStyle: 'DIRECT' },
+  profile: {
+    household: 'PARTNER_SHARED_BILLS',
+    dependentsCount: 1,
+    adviceStyle: 'DIRECT',
+  },
 }
 
 function simulation(
@@ -333,7 +337,7 @@ describe('AdvisorPage: perfil e sugestões', () => {
   it('shows the family and the advice style from the onboarding', async () => {
     setup()
     expect(
-      await screen.findByText('Família (1 dependente)'),
+      await screen.findByText('Casado(a), 1 dependente'),
     ).toBeInTheDocument()
     expect(screen.getByText('Estilo: direto')).toBeInTheDocument()
   })
@@ -342,7 +346,7 @@ describe('AdvisorPage: perfil e sugestões', () => {
     setup()
     expect(
       await screen.findByRole('link', { name: 'Ajustar' }),
-    ).toHaveAttribute('href', '/boas-vindas?etapa=2')
+    ).toHaveAttribute('href', '/boas-vindas?etapa=3')
   })
 
   it('a suggestion sends the question to the chat', async () => {

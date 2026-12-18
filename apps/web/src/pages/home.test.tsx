@@ -1,4 +1,4 @@
-import { EMPTY_PROFILE_ANSWERS } from '@myfinances/core'
+import { EMPTY_ONBOARDING_ANSWERS } from '@myfinances/core'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -164,7 +164,7 @@ function profileAnswers(
   over: Partial<ProfileAnswersResponse> = {},
 ): ProfileAnswersResponse {
   return {
-    answers: EMPTY_PROFILE_ANSWERS,
+    answers: EMPTY_ONBOARDING_ANSWERS,
     completedAt: null,
     dismissedAt: null,
     reserve: {
@@ -172,6 +172,8 @@ function profileAnswers(
       reasons: ['DEFAULT'],
       savedCents: 0,
       essentialMedianCents: 0,
+      targetCents: null,
+      estimated: false,
     },
     ...over,
   }
@@ -425,7 +427,7 @@ describe('Home', () => {
           ],
         },
       ],
-      profile: { dependents: null, adviceStyle: null },
+      profile: { household: null, dependentsCount: null, adviceStyle: null },
       goals: [
         {
           id: 'g1',
@@ -612,7 +614,7 @@ describe('Home', () => {
       questionsAvailable: true,
       messages: [],
       goals: [],
-      profile: { dependents: null, adviceStyle: null },
+      profile: { household: null, dependentsCount: null, adviceStyle: null },
     })
     renderHome()
     await waitFor(() => expect(getAdvisor).toHaveBeenCalledTimes(1))

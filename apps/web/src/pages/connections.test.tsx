@@ -115,14 +115,14 @@ const importedPage: TransactionsPage = {
   days: [],
 }
 
-function renderPage(connections: Connection[] = [conn]) {
+function renderPage(connections: Connection[] = [conn], entry = '/conexoes') {
   vi.mocked(listConnections).mockResolvedValue(connections)
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[entry]}>
         <Connections />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -195,6 +195,22 @@ describe('Connections', () => {
     await user.click(screen.getByRole('button', { name: 'widget ok' }))
     await waitFor(() => expect(createConnection).toHaveBeenCalledWith(UUID))
     expect(screen.queryByTestId('pluggy-connect')).not.toBeInTheDocument()
+  })
+
+  it('opens Meu Pluggy once when coming from the onboarding (?conectar=1)', async () => {
+    vi.mocked(createConnectToken).mockResolvedValue({
+      accessToken: 'tok',
+      connectorId: 200,
+    })
+    renderPage([conn], '/conexoes?conectar=1')
+    expect(await screen.findByTestId('pluggy-connect')).toBeInTheDocument()
+    expect(createConnectToken).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not open Meu Pluggy by itself without ?conectar=1', async () => {
+    renderPage()
+    await screen.findByText('Nubank')
+    expect(createConnectToken).not.toHaveBeenCalled()
   })
 
   it('closing Meu Pluggy creates nothing', async () => {
