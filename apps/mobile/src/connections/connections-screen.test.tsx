@@ -5,7 +5,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react-native'
-import { router } from 'expo-router'
+import { router, useLocalSearchParams } from 'expo-router'
 
 import { jsonResponse, restoreFetch, withFetch } from '@/test-utils/auth-app'
 import { renderWithApi } from '@/test-utils/render-with-api'
@@ -13,7 +13,8 @@ import { renderWithApi } from '@/test-utils/render-with-api'
 import { ConnectionsScreen } from './connections-screen'
 
 jest.mock('expo-router', () => ({
-  router: { push: jest.fn(), back: jest.fn() },
+  router: { push: jest.fn(), back: jest.fn(), setParams: jest.fn() },
+  useLocalSearchParams: jest.fn(() => ({})),
 }))
 
 // Pluggy's native widget is an external boundary: the mock exposes its callbacks.
@@ -191,6 +192,26 @@ describe('ConnectionsScreen', () => {
     expect(await screen.findByText('Autorização renovada')).toBeOnTheScreen()
     expect(called(calls, 'POST', '/connections/c1/sync')).toBe(true)
     expect(called(calls, 'POST', '/connections')).toBe(false)
+  })
+
+  it('opens Meu Pluggy once when coming from the onboarding (?connect=1)', async () => {
+    jest.mocked(useLocalSearchParams).mockReturnValue({ connect: '1' })
+    const { calls } = stub()
+    await renderWithApi(<ConnectionsScreen />)
+
+    expect(await screen.findByTestId('pluggy-connect')).toBeOnTheScreen()
+    expect(
+      calls.filter((c) => c.path === '/connections/connect-token'),
+    ).toHaveLength(1)
+    jest.mocked(useLocalSearchParams).mockReturnValue({})
+  })
+
+  it('does not open Meu Pluggy by itself without ?connect=1', async () => {
+    const { calls } = stub()
+    await renderWithApi(<ConnectionsScreen />)
+
+    await screen.findByText('Conta Corrente Nubank')
+    expect(called(calls, 'POST', '/connections/connect-token')).toBe(false)
   })
 
   it('closing the widget calls nothing', async () => {

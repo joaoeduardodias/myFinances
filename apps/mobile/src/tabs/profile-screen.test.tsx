@@ -1,4 +1,4 @@
-import { EMPTY_PROFILE_ANSWERS } from '@myfinances/core'
+import { EMPTY_ONBOARDING_ANSWERS } from '@myfinances/core'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { fireEvent, screen } from 'expo-router/testing-library'
 import { REFRESH_TOKEN_KEY } from '@/auth/session'
@@ -26,7 +26,7 @@ function handle(path: string) {
   }
   if (path.endsWith('/profile/answers')) {
     return jsonResponse(200, {
-      answers: EMPTY_PROFILE_ANSWERS,
+      answers: EMPTY_ONBOARDING_ANSWERS,
       completedAt: '2026-10-01T12:00:00.000Z',
       dismissedAt: null,
       reserve: {
@@ -34,6 +34,8 @@ function handle(path: string) {
         reasons: ['DEFAULT'],
         savedCents: 0,
         essentialMedianCents: 0,
+        targetCents: null,
+        estimated: false,
       },
     })
   }

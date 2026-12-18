@@ -8,8 +8,8 @@ import {
   syncConnection,
 } from '@myfinances/core/http/connections'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { router } from 'expo-router'
-import { useState } from 'react'
+import { router, useLocalSearchParams } from 'expo-router'
+import { useEffect, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   Modal,
@@ -115,6 +115,17 @@ export function ConnectionsScreen() {
     setDone(null)
     openWidget.mutate(null)
   }
+
+  // Coming from the onboarding diagnosis: open Meu Pluggy once and drop the
+  // param, so coming back to this screen does not open it again.
+  const { connect } = useLocalSearchParams<{ connect?: string }>()
+  const opened = useRef(false)
+  useEffect(() => {
+    if (connect !== '1' || opened.current) return
+    opened.current = true
+    router.setParams({ connect: undefined })
+    openWidget.mutate(null)
+  }, [connect, openWidget])
 
   // Ao renovar, a conexão já existe: só sincroniza o mesmo item.
   function onWidgetSuccess(itemId: string) {

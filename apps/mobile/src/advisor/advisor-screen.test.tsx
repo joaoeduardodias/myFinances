@@ -25,7 +25,11 @@ const advisor = {
   questionsAvailable: true,
   messages: [] as unknown[],
   goals: [],
-  profile: { dependents: 1, adviceStyle: 'DIRECT' },
+  profile: {
+    household: 'PARTNER_SHARED_BILLS',
+    dependentsCount: 1,
+    adviceStyle: 'DIRECT',
+  },
 }
 
 function simulation(extra: Record<string, unknown> = {}) {
@@ -290,7 +294,7 @@ describe('AdvisorScreen: perfil, sugestões e chat', () => {
     stub({})
     await renderWithApi(<AdvisorScreen />)
 
-    expect(await screen.findByText('Família (1 dependente)')).toBeOnTheScreen()
+    expect(await screen.findByText('Casado(a), 1 dependente')).toBeOnTheScreen()
     expect(screen.getByText('Estilo: direto')).toBeOnTheScreen()
   })
 
@@ -301,7 +305,7 @@ describe('AdvisorScreen: perfil, sugestões e chat', () => {
     await fireEvent.press(
       await screen.findByRole('button', { name: 'Ajustar' }),
     )
-    expect(router.push).toHaveBeenCalledWith('/onboarding?step=2')
+    expect(router.push).toHaveBeenCalledWith('/onboarding?step=3')
   })
 
   it('a suggestion sends the question to the chat', async () => {
@@ -378,7 +382,7 @@ describe('AdvisorScreen: perfil, sugestões e chat', () => {
   it('pull to refresh refetches the advisor and the simulations', async () => {
     const stubbed = stub()
     await renderWithApi(<AdvisorScreen />)
-    await screen.findByText('Família (1 dependente)')
+    await screen.findByText('Casado(a), 1 dependente')
     const before = stubbed.calls.length
 
     const scroll = screen.getByTestId('advisor-scroll')
@@ -392,6 +396,8 @@ describe('AdvisorScreen: perfil, sugestões e chat', () => {
         '/advisor/suggestions',
       ]),
     )
-    expect(within(scroll).getByText('Família (1 dependente)')).toBeOnTheScreen()
+    expect(
+      within(scroll).getByText('Casado(a), 1 dependente'),
+    ).toBeOnTheScreen()
   })
 })
