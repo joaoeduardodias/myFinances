@@ -1,6 +1,6 @@
 # Onboarding FINORA (Stitch) and rename to FINORA
 
-Date: 2026-12-18. Status: awaiting João's approval of the written doc (questions, approach 1, reserve option "b" and no skip already decided).
+Date: 2026-12-18. Status: approved by João on 2026-12-18. After approval, the "Filhos ou dependentes" counter of screen 3 was added (missed in the first read of the screens).
 
 ## Intent
 
@@ -81,6 +81,7 @@ New nullable columns in `user_profiles` (additive migration, generated with
 | 1 Renda | `incomeRange` | enum | `UP_TO_3500`, `FROM_3500_TO_7500`, `FROM_7500_TO_15000`, `ABOVE_15000` |
 | 2 Atividades | `activities` | enum[] | `FREELANCE`, `INVESTMENTS`, `RENTALS`, `OWN_BUSINESS`; "Não, apenas minha renda principal" = empty list, exclusive with the others |
 | 3 Família | `household` | enum | `ALONE`, `PARTNER_SHARED_BILLS`, `SUPPORTS_FAMILY` |
+| 3 Família | `dependentsCount` | int 0–20 | "Filhos ou dependentes" counter (− n +), starts at 0 |
 | 4 Prioridade | `mainPriority` | enum | `GET_OUT_OF_DEBT`, `EMERGENCY_RESERVE`, `INVEST`, `DREAM_OR_TRIP` |
 
 - Typing the income selects the matching range; picking a range alone is
@@ -91,9 +92,10 @@ New nullable columns in `user_profiles` (additive migration, generated with
 - Old columns (`incomeType`, `maritalStatus`, `billSplit`, support fields,
   `mainGoal`, `mainGoalDeadline`, `worry`) and the `dependents` table are kept
   but no longer read or written by the onboarding.
-- **Save path:** `clearHiddenAnswers` must only touch the new onboarding
-  fields. `adviceStyle` and the old columns are never nulled by an onboarding
-  save. Regression test required.
+- **Save path:** the new steps have no branching, so `clearHiddenAnswers`
+  goes away. A save writes only the fields it receives (new onboarding fields
+  and `adviceStyle`); `adviceStyle` and the old columns are never nulled by an
+  onboarding save. Regression test required.
 
 ## Reserve target (rule, no AI)
 
@@ -101,12 +103,13 @@ Months, from the new answers only:
 
 - Base 6 (`DEFAULT`).
 - 12 (`VARIABLE_INCOME`) when activities include `FREELANCE` or `OWN_BUSINESS`.
-- +1 (`DEPENDENTS` reason, text adjusted to "ajuda a família") when household
-  is `SUPPORTS_FAMILY`.
+- +1 per dependent in `dependentsCount` (`DEPENDENTS`), as today.
+- +1 (`SUPPORTS_FAMILY`, new reason) when household is `SUPPORTS_FAMILY`.
 - Cap 12. Unanswered → 6.
 
 The public-servant/retired 3 months disappear, because the design doesn't ask
-for the job type. The `dependents` table no longer counts.
+for the job type. The old `dependents` table no longer counts; the counter
+replaces it.
 
 Reserve in reais (João's choice "b"): months × median essential spending of
 the last 6 closed months when there is data. Without it: months × typed income
@@ -152,11 +155,11 @@ launcher label, today "mobile").
 
 ## Tests
 
-- Core: steps, `clearHiddenAnswers` (keeps `adviceStyle` and old columns),
+- Core: steps, form mapping (income typed ↔ range),
   labels, the "none" activity being exclusive.
 - API: reserve target rule (each branch), reserve in reais with and without
   essential data, profile save/load with the new fields (integration, real
-  Postgres), Gemini profile lines.
+  Postgres; a step save keeps `adviceStyle` and old columns), Gemini profile lines.
 - Web and app: each step renders and saves, Continuar disabled until answered,
   diagnosis figures, Conectar banco navigation, advice style on Consultor,
   Welcome buttons.
