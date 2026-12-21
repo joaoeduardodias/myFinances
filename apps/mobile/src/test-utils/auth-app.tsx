@@ -22,6 +22,8 @@ import GoalsRoute from '../../app/(tabs)/goals'
 import HomeRoute from '../../app/(tabs)/index'
 import ProfileRoute from '../../app/(tabs)/profile'
 import StatementRoute from '../../app/(tabs)/statement'
+import CardDetailRoute from '../../app/card/[id]'
+import CardsRoute from '../../app/cards'
 import ConnectionsRoute from '../../app/connections'
 import GoalDetailRoute from '../../app/goal/[id]'
 import GoalNewRoute from '../../app/goal-new'
@@ -129,6 +131,8 @@ const tabRoutes = {
   '(tabs)/goals': GoalsRoute,
   '(tabs)/profile': ProfileRoute,
   connections: ConnectionsRoute,
+  cards: CardsRoute,
+  'card/[id]': CardDetailRoute,
   holdings: HoldingsRoute,
   planning: PlanningRoute,
   report: ReportRoute,

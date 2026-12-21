@@ -91,6 +91,18 @@ describe('Profile tab', () => {
     expect(screen).toHavePathname('/connections')
   })
 
+  it('opens the cards screen', async () => {
+    withFetch(handle)
+    const { store } = createMemoryStore({ [REFRESH_TOKEN_KEY]: 'refresh-1' })
+    await renderTabsApp(store, '/profile')
+
+    await fireEvent.press(
+      await screen.findByRole('button', { name: 'Cartões' }),
+    )
+
+    expect(screen).toHavePathname('/cards')
+  })
+
   it('opens the holdings screen', async () => {
     withFetch(handle)
     const { store } = createMemoryStore({ [REFRESH_TOKEN_KEY]: 'refresh-1' })

@@ -4,7 +4,7 @@ import {
   CARD_BRANDS,
   cardGradientFor,
   FALLBACK_CARD_GRADIENT,
-} from './credit-card-face'
+} from './card-brands'
 
 describe('card face gradients', () => {
   it.each(

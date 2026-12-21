@@ -7,6 +7,12 @@ export {
   purchaseWaitText,
   sameGoal,
 } from './advisor-presentation'
+export type { CardGradient } from './card-brands'
+export {
+  CARD_BRANDS,
+  cardGradientFor,
+  FALLBACK_CARD_GRADIENT,
+} from './card-brands'
 export type { CardCycleFormValues } from './card-cycle-form'
 export { cardCycleFormSchema, cardCycleToInput } from './card-cycle-form'
 export type { ConsentTone } from './connections'

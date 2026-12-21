@@ -83,6 +83,19 @@ export function ProfileScreen() {
       </Pressable>
       <Pressable
         accessibilityRole="button"
+        accessibilityLabel="Cartões"
+        onPress={() => router.push('/cards')}
+        className="min-h-12 justify-center rounded-lg border border-border bg-card px-4"
+      >
+        <Text className="font-label-strong text-base text-foreground">
+          Cartões
+        </Text>
+        <Text className="font-label text-sm text-muted-foreground">
+          Faturas, compras parceladas e dias de fechamento
+        </Text>
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
         accessibilityLabel="Patrimônio e dívidas"
         onPress={() => router.push('/holdings')}
         className="min-h-12 justify-center rounded-lg border border-border bg-card px-4"
