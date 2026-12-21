@@ -12,6 +12,7 @@ import { Pressable, Text, View } from 'react-native'
 
 import { HideValuesToggle } from '@/components/hide-values'
 import { useTheme } from '@/theme/theme-provider'
+import { NotificationsBell } from './notifications-bell'
 
 function latestSync(connections: Connection[]): string | null {
   const times = connections.flatMap((c) =>
@@ -90,6 +91,7 @@ export function HomeHeader({
       </View>
       <View className="flex-row items-center">
         <HideValuesToggle />
+        <NotificationsBell />
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Sincronizar"

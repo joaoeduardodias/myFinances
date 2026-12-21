@@ -1,7 +1,11 @@
-import { formatDateTimeToDate } from '@myfinances/core'
+import {
+  NOTIFICATIONS_QUERY_KEY,
+  notificationTimeLabel,
+} from '@myfinances/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { BellIcon, BellRingIcon } from 'lucide-react'
+import { BellIcon, BellRingIcon, CheckCheckIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import {
@@ -14,17 +18,20 @@ import { getNotifications, markNotificationsRead } from '@/http/notifications'
 import { enablePush, isPushSupported, resyncPush } from '@/lib/push'
 import { cn } from '@/lib/utils'
 
+const RECENT_LIMIT = 5
+
 export function NotificationsBell() {
   const queryClient = useQueryClient()
   const { data } = useQuery({
-    queryKey: ['notifications'],
+    queryKey: NOTIFICATIONS_QUERY_KEY,
     queryFn: getNotifications,
     refetchInterval: 60_000,
   })
   const markRead = useMutation({
     mutationFn: markNotificationsRead,
     onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: ['notifications'] }),
+      queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_QUERY_KEY }),
+    onError: () => toast.error('Não foi possível marcar os avisos como lidos.'),
   })
 
   // null = ainda não sabe; o botão de ativar só aparece com `false`.
@@ -38,7 +45,7 @@ export function NotificationsBell() {
       .catch(() => setPushActive(false))
     // O service worker avisa quando chega push com a aba aberta.
     const onMessage = () =>
-      queryClient.invalidateQueries({ queryKey: ['notifications'] })
+      queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_QUERY_KEY })
     const { serviceWorker } = navigator
     serviceWorker.addEventListener('message', onMessage)
     return () => serviceWorker.removeEventListener('message', onMessage)
@@ -61,14 +68,11 @@ export function NotificationsBell() {
   }
 
   const unreadCount = data?.unreadCount ?? 0
-  const notifications = data?.notifications ?? []
-
-  function handleOpenChange(open: boolean) {
-    if (open && unreadCount > 0) markRead.mutate()
-  }
+  const notifications = (data?.notifications ?? []).slice(0, RECENT_LIMIT)
+  const now = new Date()
 
   return (
-    <DropdownMenu onOpenChange={handleOpenChange}>
+    <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
           variant="ghost"
@@ -105,12 +109,28 @@ export function NotificationsBell() {
                 <p className={cn(!n.read && 'font-semibold')}>{n.title}</p>
                 <p className="text-muted-foreground">{n.body}</p>
                 <p className="text-muted-foreground text-xs">
-                  {formatDateTimeToDate(n.createdAt)}
+                  {notificationTimeLabel(n.createdAt, now)}
                 </p>
               </li>
             ))}
           </ul>
         )}
+        {unreadCount > 0 && (
+          <DropdownMenuItem
+            className="rounded-none border-t p-3"
+            disabled={markRead.isPending}
+            onSelect={(event) => {
+              event.preventDefault()
+              markRead.mutate()
+            }}
+          >
+            <CheckCheckIcon />
+            Marcar lidas
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuItem asChild className="rounded-none border-t p-3">
+          <Link to="/avisos">Ver todos</Link>
+        </DropdownMenuItem>
         {pushActive === false && (
           <DropdownMenuItem
             className="rounded-none border-t p-3"

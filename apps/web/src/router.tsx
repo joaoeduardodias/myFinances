@@ -13,6 +13,7 @@ import { GoalsPage } from '@/pages/goals'
 import { HoldingsPage } from '@/pages/holdings'
 import { Home } from '@/pages/home'
 import { Login } from '@/pages/login'
+import { NotificationsPage } from '@/pages/notifications'
 import { OnboardingPage } from '@/pages/onboarding'
 import { PayslipDetail } from '@/pages/payslip-detail'
 import { Payslips } from '@/pages/payslips'
@@ -42,6 +43,7 @@ export const router = createBrowserRouter([
           { path: '/metas', element: <GoalsPage /> },
           { path: '/metas/nova', element: <GoalNewPage /> },
           { path: '/metas/:id', element: <GoalDetailPage /> },
+          { path: '/avisos', element: <NotificationsPage /> },
           { path: '/perfil', element: <Profile /> },
           { path: '/relatorio', element: <ReportPage /> },
           { path: '/analise', element: <RedirectWithSearch to="/relatorio" /> },
