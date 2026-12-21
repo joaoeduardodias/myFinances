@@ -18,8 +18,6 @@ import {
   updateRecurrence,
 } from '@myfinances/core/http/recurrences'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-// The form route arrives with a later task; the cast goes away once
-// expo-router's typed routes know it.
 import { router } from 'expo-router'
 import { useState } from 'react'
 import {
