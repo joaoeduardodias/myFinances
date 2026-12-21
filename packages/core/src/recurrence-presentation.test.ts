@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { Recurrence } from './http/recurrences'
 import {
+  linkedMessage,
   recurrenceRuleText,
   recurrenceSourceText,
   recurrenceStatusText,
@@ -97,5 +98,25 @@ describe('recurrenceStatusText', () => {
         'IN',
       ),
     ).toBe('não recebido há 3 dias')
+  })
+})
+
+describe('linkedMessage', () => {
+  it('counts only the chosen ones when no similar came along', () => {
+    expect(linkedMessage({ linked: 1, similar: 0 })).toBe(
+      '1 transação vinculada.',
+    )
+    expect(linkedMessage({ linked: 3, similar: 0 })).toBe(
+      '3 transações vinculadas.',
+    )
+  })
+
+  it('adds the similar ones to the total and says how many', () => {
+    expect(linkedMessage({ linked: 1, similar: 1 })).toBe(
+      '2 transações vinculadas (1 parecida).',
+    )
+    expect(linkedMessage({ linked: 2, similar: 3 })).toBe(
+      '5 transações vinculadas (3 parecidas).',
+    )
   })
 })

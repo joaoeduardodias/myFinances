@@ -18,8 +18,8 @@ import {
   updateRecurrence,
 } from '@myfinances/core/http/recurrences'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-// The detail and form routes arrive with the next tasks; the cast goes away once
-// expo-router's typed routes know them.
+// The form route arrives with a later task; the cast goes away once
+// expo-router's typed routes know it.
 import { type Href, router } from 'expo-router'
 import { useState } from 'react'
 import {
@@ -215,7 +215,7 @@ function GroupSection({
           >
             <RecurrenceItem
               recurrence={r}
-              onPress={() => router.push(`/recurrence/${r.id}` as Href)}
+              onPress={() => router.push(`/recurrence/${r.id}`)}
             />
           </View>
         ))}

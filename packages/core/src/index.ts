@@ -189,6 +189,7 @@ export {
   recurrenceToFormValues,
 } from './recurrence-form'
 export {
+  linkedMessage,
   recurrenceRuleText,
   recurrenceSourceText,
   recurrenceStatusText,

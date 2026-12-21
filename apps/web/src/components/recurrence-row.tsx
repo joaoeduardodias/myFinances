@@ -3,6 +3,7 @@ import {
   formatBRL,
   formatDate,
   getApiErrorMessage,
+  linkedMessage,
   recurrenceRuleText,
   recurrenceSourceText,
   recurrenceStatusText,
@@ -11,10 +12,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, ChevronRight, type LucideIcon, X } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
-import {
-  linkedMessage,
-  RecurrenceLinkDialog,
-} from '@/components/recurrence-link-dialog'
+import { RecurrenceLinkDialog } from '@/components/recurrence-link-dialog'
 import {
   AlertDialog,
   AlertDialogAction,

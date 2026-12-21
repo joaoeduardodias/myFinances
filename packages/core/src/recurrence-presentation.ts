@@ -1,5 +1,6 @@
 import { formatDate } from './format'
 import type {
+  LinkResult,
   MonthStatus,
   Recurrence,
   RecurrenceDirection,
@@ -66,4 +67,12 @@ export function recurrenceStatusText(
   if (status.days === 0) return `${verb} hoje`
   if (status.days === 1) return `${verb} amanhã`
   return `${verb} em ${status.days} dias`
+}
+
+/** How many were linked, counting the similar ones that came along. */
+export function linkedMessage({ linked, similar }: LinkResult): string {
+  const total = linked + similar
+  const head = plural(total, 'transação vinculada', 'transações vinculadas')
+  if (similar === 0) return `${head}.`
+  return `${head} (${plural(similar, 'parecida', 'parecidas')}).`
 }

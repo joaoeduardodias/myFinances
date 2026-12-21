@@ -30,6 +30,7 @@ import GoalNewRoute from '../../app/goal-new'
 import HoldingsRoute from '../../app/holdings'
 import OnboardingRoute from '../../app/onboarding'
 import PlanningRoute from '../../app/planning'
+import RecurrenceDetailRoute from '../../app/recurrence/[id]'
 import RecurringRoute from '../../app/recurring'
 import ReportRoute from '../../app/report'
 
@@ -135,6 +136,7 @@ const tabRoutes = {
   cards: CardsRoute,
   'card/[id]': CardDetailRoute,
   recurring: RecurringRoute,
+  'recurrence/[id]': RecurrenceDetailRoute,
   holdings: HoldingsRoute,
   planning: PlanningRoute,
   report: ReportRoute,

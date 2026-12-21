@@ -1,4 +1,9 @@
-import { formatBRL, formatDate, getApiErrorMessage } from '@myfinances/core'
+import {
+  formatBRL,
+  formatDate,
+  getApiErrorMessage,
+  linkedMessage,
+} from '@myfinances/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
@@ -15,7 +20,6 @@ import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
   type LinkCandidate,
-  type LinkResult,
   linkTransactions,
   listLinkCandidates,
   type Recurrence,
@@ -23,15 +27,6 @@ import {
 } from '@/http/recurrences'
 
 const SEARCH_DEBOUNCE_MS = 300
-
-/** Quantas entraram, contando as parecidas que vieram junto. */
-export function linkedMessage({ linked, similar }: LinkResult): string {
-  const total = linked + similar
-  const head =
-    total === 1 ? '1 transação vinculada' : `${total} transações vinculadas`
-  if (similar === 0) return `${head}.`
-  return `${head} (${similar === 1 ? '1 parecida' : `${similar} parecidas`}).`
-}
 
 function useDebounced(value: string, delay: number) {
   const [debounced, setDebounced] = useState(value)
