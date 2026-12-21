@@ -129,32 +129,13 @@ function Summary({ recurrences }: { recurrences: Recurrence[] }) {
 }
 
 function Suggestions({ suggestions }: { suggestions: Recurrence[] }) {
-  const confirm = useRecurrenceAction(
-    (id) => updateRecurrence(id, { status: 'CONFIRMED' }),
-    'Não foi possível confirmar. Tente novamente.',
-  )
   const dismiss = useRecurrenceAction(
     (id) => dismissRecurrence(id),
     'Não foi possível descartar. Tente novamente.',
   )
   if (suggestions.length === 0) return null
 
-  function askToDismiss(r: Recurrence) {
-    Alert.alert(
-      'Descartar sugestão?',
-      `"${r.description}" não será sugerido de novo.`,
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        {
-          text: 'Descartar',
-          style: 'destructive',
-          onPress: () => dismiss.mutate(r.id),
-        },
-      ],
-    )
-  }
-
-  const busy = confirm.isPending || dismiss.isPending
+  const busy = dismiss.isPending
   return (
     <View className="gap-3 rounded-lg border border-sky-500/30 bg-sky-500/10 p-3">
       <Text
@@ -180,14 +161,18 @@ function Suggestions({ suggestions }: { suggestions: Recurrence[] }) {
             <ActionButton
               label="Confirmar"
               accessibilityLabel={`Confirmar ${r.description}`}
-              disabled={busy}
-              onPress={() => confirm.mutate(r.id)}
+              onPress={() =>
+                router.push({
+                  pathname: '/recurrence-form',
+                  params: { id: r.id },
+                } as unknown as Href)
+              }
             />
             <ActionButton
               label="Descartar"
               accessibilityLabel={`Descartar ${r.description}`}
               disabled={busy}
-              onPress={() => askToDismiss(r)}
+              onPress={() => dismiss.mutate(r.id)}
             />
           </View>
         </View>

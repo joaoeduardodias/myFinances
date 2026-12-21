@@ -160,7 +160,7 @@ describe('RecurringScreen', () => {
     expect(router.push).toHaveBeenCalledWith('/recurrence-form')
   })
 
-  it('confirms a suggestion with the same request as the web', async () => {
+  it('opens the recurrence form for a suggestion to confirm it', async () => {
     const stub = serve()
     await renderWithApi(<RecurringScreen />)
 
@@ -169,15 +169,14 @@ describe('RecurringScreen', () => {
       screen.getByRole('button', { name: 'Confirmar Academia' }),
     )
 
-    await waitFor(() =>
-      expect(stub.calls).toContainEqual({
-        path: '/recurrences/sug',
-        body: { status: 'CONFIRMED' },
-      }),
-    )
+    expect(router.push).toHaveBeenCalledWith({
+      pathname: '/recurrence-form',
+      params: { id: 'sug' },
+    })
+    expect(stub.calls.map((c) => c.path)).not.toContain('/recurrences/sug')
   })
 
-  it('asks before dismissing a suggestion and only then dismisses it', async () => {
+  it('dismisses a suggestion directly, without a confirmation dialog', async () => {
     const stub = serve()
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
     await renderWithApi(<RecurringScreen />)
@@ -185,34 +184,13 @@ describe('RecurringScreen', () => {
     await fireEvent.press(
       await screen.findByRole('button', { name: 'Descartar Academia' }),
     )
-    expect(alert).toHaveBeenCalledTimes(1)
-    expect(stub.calls.map((c) => c.path)).not.toContain(
-      '/recurrences/sug/dismiss',
-    )
-
-    const buttons = alert.mock.calls[0]?.[2]
-    buttons?.find((b) => b.text === 'Descartar')?.onPress?.()
 
     await waitFor(() =>
       expect(stub.calls.map((c) => c.path)).toContain(
         '/recurrences/sug/dismiss',
       ),
     )
-  })
-
-  it('does not dismiss when the confirmation is cancelled', async () => {
-    const stub = serve()
-    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
-    await renderWithApi(<RecurringScreen />)
-
-    await fireEvent.press(
-      await screen.findByRole('button', { name: 'Descartar Academia' }),
-    )
-    alert.mock.calls[0]?.[2]?.find((b) => b.text === 'Cancelar')?.onPress?.()
-
-    expect(stub.calls.map((c) => c.path)).not.toContain(
-      '/recurrences/sug/dismiss',
-    )
+    expect(alert).not.toHaveBeenCalled()
   })
 
   it('filters by the paid off and dismissed tabs with their counts', async () => {
