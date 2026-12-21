@@ -17,8 +17,7 @@ import {
   updateRecurrence,
 } from '@myfinances/core/http/recurrences'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-// The form route arrives with the next task; the cast goes away once typed routes know it.
-import { type Href, router, useLocalSearchParams } from 'expo-router'
+import { router, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
 import {
   ActivityIndicator,
@@ -339,7 +338,7 @@ export function RecurrenceDetailScreen() {
                 router.push({
                   pathname: '/recurrence-form',
                   params: { id },
-                } as unknown as Href)
+                })
               }
             />
             {recurrence.kind === 'LOAN' && !recurrence.paidOff ? (

@@ -20,7 +20,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 // The form route arrives with a later task; the cast goes away once
 // expo-router's typed routes know it.
-import { type Href, router } from 'expo-router'
+import { router } from 'expo-router'
 import { useState } from 'react'
 import {
   ActivityIndicator,
@@ -165,7 +165,7 @@ function Suggestions({ suggestions }: { suggestions: Recurrence[] }) {
                 router.push({
                   pathname: '/recurrence-form',
                   params: { id: r.id },
-                } as unknown as Href)
+                })
               }
             />
             <ActionButton
@@ -341,7 +341,7 @@ export function RecurringScreen() {
       <View className="flex-row">
         <ActionButton
           label="Novo recorrente"
-          onPress={() => router.push('/recurrence-form' as Href)}
+          onPress={() => router.push('/recurrence-form')}
         />
       </View>
 
