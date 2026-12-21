@@ -281,6 +281,20 @@ describe('Home', () => {
     expect(within(left).getByText('R$ 1.510,00')).toBeInTheDocument()
   })
 
+  it('shows a negative leftover as an alert', async () => {
+    renderHome({ monthLeft: { ...base.monthLeft, totalCents: -50000 } })
+    const left = await screen.findByRole('region', { name: 'Sobra do mês' })
+    expect(within(left).getByText('-R$ 500,00')).toHaveClass('text-destructive')
+  })
+
+  it('does not colour a positive leftover as an alert', async () => {
+    renderHome()
+    const left = await screen.findByRole('region', { name: 'Sobra do mês' })
+    expect(within(left).getByText('R$ 3.200,00')).not.toHaveClass(
+      'text-destructive',
+    )
+  })
+
   it('no longer shows how much can be spent', async () => {
     renderHome()
     await screen.findByRole('region', { name: 'Sobra do mês' })

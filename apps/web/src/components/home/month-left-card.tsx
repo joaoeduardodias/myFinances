@@ -26,7 +26,11 @@ export function MonthLeftCard({ data }: { data: Dashboard }) {
       <h2 id="month-left-title" className={label}>
         Sobra do mês
       </h2>
-      <p className="text-4xl font-semibold tabular-nums">
+      <p
+        className={`text-4xl font-semibold tabular-nums${
+          left.totalCents < 0 ? ' text-destructive' : ''
+        }`}
+      >
         {money(left.totalCents)}
       </p>
       <div className="grid gap-3 sm:grid-cols-2">

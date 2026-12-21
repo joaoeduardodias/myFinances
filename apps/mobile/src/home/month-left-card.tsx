@@ -20,17 +20,29 @@ export function MonthLeftCard({ data }: { data: Dashboard }) {
   return (
     <SectionCard testID="month-left-card">
       <SectionTitle>Sobra do mês</SectionTitle>
-      <Text className="font-display text-4xl text-foreground">
+      <Text
+        className={`font-display text-4xl ${
+          left.totalCents < 0 ? 'text-destructive' : 'text-foreground'
+        }`}
+      >
         {money(left.totalCents)}
       </Text>
       <View className="gap-3">
         <View className="gap-2 rounded-lg bg-muted px-4 py-3">
-          <Text className="font-label text-xs text-muted-foreground">Tem</Text>
+          <Text
+            accessibilityRole="header"
+            className="font-label text-xs text-muted-foreground"
+          >
+            Tem
+          </Text>
           <Row name="Contas e Carteira" value={money(left.cashCents)} />
           <Row name="Investimentos" value={money(left.investmentsCents)} />
         </View>
         <View className="gap-2 rounded-lg bg-muted px-4 py-3">
-          <Text className="font-label text-xs text-muted-foreground">
+          <Text
+            accessibilityRole="header"
+            className="font-label text-xs text-muted-foreground"
+          >
             Falta
           </Text>
           <Row name="Faturas" value={money(left.cardBillsCents)} />
