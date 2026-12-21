@@ -33,9 +33,17 @@ export function payslipFileLabel(fileName: string): string {
   return /\.(png|jpe?g)$/i.test(fileName) ? 'Baixar imagem' : 'Baixar PDF'
 }
 
+/** Error shown when the signed file url cannot be fetched; follows the file kind. */
+export function payslipDownloadError(fileName: string): string {
+  const noun =
+    payslipFileLabel(fileName) === 'Baixar imagem' ? 'a imagem' : 'o PDF'
+  return `Não foi possível baixar ${noun}. Tente novamente.`
+}
+
 export const PAYSLIP_REPROCESS_CONFIRM = {
   title: 'Ler o holerite de novo?',
-  message: 'Os valores lançados à mão serão trocados pelos que estão no PDF.',
+  message:
+    'Os valores lançados à mão serão trocados pelos que estão no arquivo.',
   action: 'Ler de novo',
 }
 

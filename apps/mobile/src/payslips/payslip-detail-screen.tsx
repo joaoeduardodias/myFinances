@@ -5,6 +5,7 @@ import {
   PAYSLIP_DELETE_CONFIRM,
   PAYSLIP_REPROCESS_CONFIRM,
   PAYSLIP_STATUS_LABELS,
+  payslipDownloadError,
   payslipFileLabel,
   payslipReconciliationLabel,
 } from '@myfinances/core'
@@ -121,7 +122,7 @@ export function PayslipDetailScreen() {
         'Holerites',
         await getApiErrorMessage(
           error,
-          'Não foi possível baixar o PDF. Tente novamente.',
+          payslipDownloadError(data?.payslip.fileName ?? ''),
         ),
       )
     },

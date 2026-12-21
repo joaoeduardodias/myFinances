@@ -4,6 +4,7 @@ import {
   getApiErrorMessage,
   PAYSLIP_DELETE_CONFIRM,
   PAYSLIP_REPROCESS_CONFIRM,
+  payslipDownloadError,
   payslipFileLabel,
   payslipReconciliationLabel,
   type Sort,
@@ -140,7 +141,7 @@ export function PayslipDetail() {
       toast.error(
         await getApiErrorMessage(
           error,
-          'Não foi possível baixar o PDF. Tente novamente.',
+          payslipDownloadError(data?.payslip.fileName ?? ''),
         ),
       )
     },

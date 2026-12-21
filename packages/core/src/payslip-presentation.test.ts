@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   formatCompetence,
   PAYSLIP_STATUS_LABELS,
+  payslipDownloadError,
   payslipFileLabel,
   payslipReconciliationLabel,
 } from './payslip-presentation'
@@ -67,5 +68,22 @@ describe('payslipFileLabel', () => {
 
   it('offers the PDF otherwise', () => {
     expect(payslipFileLabel('holerite.pdf')).toBe('Baixar PDF')
+  })
+})
+
+describe('payslipDownloadError', () => {
+  it('names the image when the file is a photo or png', () => {
+    expect(payslipDownloadError('foto.jpg')).toBe(
+      'Não foi possível baixar a imagem. Tente novamente.',
+    )
+    expect(payslipDownloadError('print.PNG')).toBe(
+      'Não foi possível baixar a imagem. Tente novamente.',
+    )
+  })
+
+  it('names the PDF otherwise', () => {
+    expect(payslipDownloadError('holerite.pdf')).toBe(
+      'Não foi possível baixar o PDF. Tente novamente.',
+    )
   })
 })

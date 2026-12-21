@@ -111,6 +111,25 @@ async function saved() {
 }
 
 describe('RecurrenceFormScreen', () => {
+  it('offers to retry when the recurrences fail to load', async () => {
+    const stub = withFetch(() => jsonResponse(500, { message: 'boom' }))
+    await renderWithApi(<RecurrenceFormScreen />)
+
+    expect(
+      await screen.findByText('Não foi possível carregar os recorrentes.'),
+    ).toBeOnTheScreen()
+    stub.setHandler((path) =>
+      path === '/accounts'
+        ? jsonResponse(200, { accounts })
+        : jsonResponse(200, { recurrences: [salary] }),
+    )
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Tentar novamente' }),
+    )
+
+    expect(await screen.findByLabelText('Descrição')).toBeOnTheScreen()
+  })
+
   it('creates a monthly recurrence with the same body as the web', async () => {
     const stub = serve()
     await renderWithApi(<RecurrenceFormScreen />)

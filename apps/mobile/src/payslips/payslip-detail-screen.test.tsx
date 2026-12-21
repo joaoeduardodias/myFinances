@@ -284,7 +284,7 @@ describe('PayslipDetailScreen', () => {
 
     expect(alert).toHaveBeenCalledWith(
       'Ler o holerite de novo?',
-      'Os valores lançados à mão serão trocados pelos que estão no PDF.',
+      'Os valores lançados à mão serão trocados pelos que estão no arquivo.',
       expect.any(Array),
     )
     expect(stub.calls.map((c) => c.path)).not.toContain(
@@ -333,6 +333,35 @@ describe('PayslipDetailScreen', () => {
       expect(open).toHaveBeenCalledWith('https://files.test/p1.pdf'),
     )
   })
+
+  it.each([
+    [
+      'holerite.pdf',
+      'Baixar PDF',
+      'Não foi possível baixar o PDF. Tente novamente.',
+    ],
+    [
+      'holerite-foto.jpg',
+      'Baixar imagem',
+      'Não foi possível baixar a imagem. Tente novamente.',
+    ],
+  ])(
+    'names the %s download failure after the file kind',
+    async (fileName, button, message) => {
+      serve(makeDetail({ payslip: makePayslip({ fileName }) }), (path) =>
+        path === '/payslips/p1/file' ? jsonResponse(500, {}) : undefined,
+      )
+      jest.spyOn(console, 'warn').mockImplementation(() => {})
+      const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {})
+      await renderWithApi(<PayslipDetailScreen />)
+
+      await fireEvent.press(await screen.findByRole('button', { name: button }))
+
+      await waitFor(() =>
+        expect(alert).toHaveBeenCalledWith('Holerites', message),
+      )
+    },
+  )
 
   it('offers the image when the file is a photo', async () => {
     serve(

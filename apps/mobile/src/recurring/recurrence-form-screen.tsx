@@ -29,6 +29,7 @@ import { useEffect, useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { ActivityIndicator, ScrollView, Switch, Text, View } from 'react-native'
 
+import { ActionButton } from '@/components/action-button'
 import { ChoiceChips } from '@/components/choice-chips'
 import { FormError } from '@/components/form-error'
 import { SubmitButton } from '@/components/submit-button'
@@ -426,7 +427,13 @@ export function RecurrenceFormScreen() {
       {recurrences.isPending ? (
         <ActivityIndicator accessibilityLabel="Carregando" />
       ) : recurrences.isError ? (
-        <FormError message="Não foi possível carregar os recorrentes." />
+        <View className="gap-2">
+          <FormError message="Não foi possível carregar os recorrentes." />
+          <ActionButton
+            label="Tentar novamente"
+            onPress={() => void recurrences.refetch()}
+          />
+        </View>
       ) : id && !recurrence ? (
         <FormError message="Recorrente não encontrado." />
       ) : (

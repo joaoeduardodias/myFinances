@@ -153,6 +153,7 @@ export {
   PAYSLIP_DELETE_CONFIRM,
   PAYSLIP_REPROCESS_CONFIRM,
   PAYSLIP_STATUS_LABELS,
+  payslipDownloadError,
   payslipFileLabel,
   payslipReconciliationLabel,
 } from './payslip-presentation'
