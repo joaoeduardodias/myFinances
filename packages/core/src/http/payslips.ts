@@ -59,10 +59,35 @@ export interface PayslipLinesInput {
   }[]
 }
 
+/** Browser `File`, or the file descriptor React Native puts in a `FormData`. */
+export type PayslipUploadFile =
+  | File
+  | { uri: string; name: string; type: string }
+
 export interface UploadPayslipInput {
   competence: string
   type: PayslipType
-  file: File
+  file: PayslipUploadFile
+  /** Makes the API refuse (400) an image it cannot read instead of storing it. */
+  requireRecognized?: boolean
+}
+
+/** The image could not be read and the caller required a recognized payslip. */
+export class UnreadablePayslipError extends Error {
+  constructor() {
+    super('Não deu para ler o holerite nesta imagem.')
+    this.name = 'UnreadablePayslipError'
+  }
+}
+
+function appendFile(body: FormData, file: PayslipUploadFile) {
+  if (file instanceof Blob) {
+    body.append('file', file)
+    return
+  }
+  // React Native's FormData accepts a { uri, name, type } descriptor, but the
+  // DOM typings only know Blob, so the cast is limited to this line.
+  body.append('file', file as unknown as Blob)
 }
 
 /** O arquivo já foi enviado antes: `payslipId` é o holerite existente. */
@@ -88,13 +113,22 @@ export async function uploadPayslip(input: UploadPayslipInput) {
   const body = new FormData()
   body.append('competence', input.competence)
   body.append('type', input.type)
-  body.append('file', input.file)
+  appendFile(body, input.file)
+  if (input.requireRecognized === true) {
+    body.append('requireRecognized', 'true')
+  }
   try {
     const { payslip } = await getApi()
       .post('payslips', { body })
       .json<{ payslip: Payslip }>()
     return payslip
   } catch (error) {
+    if (error instanceof HTTPError && error.response.status === 400) {
+      const data = await error.response
+        .json<{ code?: string }>()
+        .catch(() => ({}) as { code?: string })
+      if (data.code === 'PAYSLIP_UNREADABLE') throw new UnreadablePayslipError()
+    }
     if (error instanceof HTTPError && error.response.status === 409) {
       const data = await error.response
         .json<{ payslipId?: string }>()
