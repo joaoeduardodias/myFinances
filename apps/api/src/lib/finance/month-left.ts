@@ -1,7 +1,7 @@
 import type { IsoDate } from '@/lib/today'
 
 import type { OverviewAccount } from './accounts-overview'
-import { affectsCash, type ProjectionRecurrence, type ProjectionTx } from './projection'
+import { type AccountType, affectsCash, type ProjectionRecurrence, type ProjectionTx } from './projection'
 import { monthStatus } from './recurrence-progress'
 
 export type MonthLeft = {
@@ -16,7 +16,7 @@ export type MonthLeft = {
   billsCount: number
 }
 
-function sumBalances(accounts: Pick<OverviewAccount, 'type' | 'balanceCents'>[], types: string[]): number {
+function sumBalances(accounts: Pick<OverviewAccount, 'type' | 'balanceCents'>[], types: AccountType[]): number {
   return accounts.filter((a) => types.includes(a.type)).reduce((sum, a) => sum + a.balanceCents, 0)
 }
 

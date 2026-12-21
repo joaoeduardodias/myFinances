@@ -110,4 +110,20 @@ describe('monthLeft', () => {
     // Unpaid, the day-1 bill is a late October bill; November's is never counted.
     expect(monthLeftWith([bill({ dayValue: 1 })], [], '2026-10-31').billsCount).toBe(1)
   })
+
+  it('counts the new month occurrence on the first day, whatever happened last month', () => {
+    const paidLastMonth: ProjectionTx = {
+      accountId: 'bank',
+      date: '2026-10-30',
+      amountCents: -150000,
+      descriptionKey: 'rent',
+      isTransfer: false,
+      recurrenceId: 'bill',
+    }
+    // Day 30 on Nov 1 is November's occurrence (due Nov 30), not October's.
+    expect(monthLeftWith([bill({ dayValue: 30 })], [], '2026-11-01').billsCount).toBe(1)
+    expect(monthLeftWith([bill({ dayValue: 30 })], [paidLastMonth], '2026-11-01').billsCount).toBe(1)
+    // KEEP: Nov 1 2026 is a Sunday, and ANTICIPATE would move the bill back to Oct 30.
+    expect(monthLeftWith([bill({ dayValue: 1, nonBusinessDayPolicy: 'KEEP' })], [], '2026-11-01').billsCount).toBe(1)
+  })
 })
