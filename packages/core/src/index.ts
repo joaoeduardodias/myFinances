@@ -188,6 +188,28 @@ export {
   recurrenceRuleInput,
   recurrenceToFormValues,
 } from './recurrence-form'
+export {
+  recurrenceRuleText,
+  recurrenceSourceText,
+  recurrenceStatusText,
+  shortMonth,
+} from './recurrence-presentation'
+export type {
+  RecurrenceGroup,
+  RecurrenceTab,
+  RecurringSummary,
+} from './recurring-summary'
+export {
+  groupDetail,
+  groupItems,
+  RECURRENCE_GROUPS,
+  recurrencesInTab,
+  recurrenceTab,
+  recurringSummary,
+  sortByNextDate,
+  sumExpectedCents,
+  tabCounts,
+} from './recurring-summary'
 export type {
   ScoreLabel,
   SplitBand,

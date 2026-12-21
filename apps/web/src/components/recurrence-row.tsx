@@ -1,4 +1,12 @@
-import { formatBRL, formatDate, getApiErrorMessage } from '@myfinances/core'
+import {
+  shortMonth as coreShortMonth,
+  formatBRL,
+  formatDate,
+  getApiErrorMessage,
+  recurrenceRuleText,
+  recurrenceSourceText,
+  recurrenceStatusText,
+} from '@myfinances/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, ChevronRight, type LucideIcon, X } from 'lucide-react'
 import { useState } from 'react'
@@ -27,67 +35,14 @@ import {
   linkTransactions,
   type MonthStatus,
   type Recurrence,
-  type RecurrenceDirection,
   type RecurrenceTx,
   unlinkTransaction,
   updateRecurrence,
 } from '@/http/recurrences'
 
-const MONTH_NAMES = [
-  'jan',
-  'fev',
-  'mar',
-  'abr',
-  'mai',
-  'jun',
-  'jul',
-  'ago',
-  'set',
-  'out',
-  'nov',
-  'dez',
-]
-
-/** 'YYYY-MM' em 'jun/27'. */
-export function shortMonth(month: string): string {
-  return `${MONTH_NAMES[Number(month.slice(5, 7)) - 1]}/${month.slice(2, 4)}`
-}
-
-/** De onde sai: a conta, qualquer uma, ou o salário (desconto em folha). */
-export function sourceText(r: Recurrence) {
-  if (r.payrollDeduction) {
-    return r.payrollSource
-      ? `Descontado em folha (${r.payrollSource.description})`
-      : 'Descontado em folha'
-  }
-  return r.account?.name ?? 'Qualquer conta'
-}
-
-export function ruleText(r: Recurrence) {
-  return r.dayRule === 'DAY_OF_MONTH'
-    ? `Todo dia ${r.dayValue}`
-    : `${r.dayValue}º dia útil`
-}
-
-function plural(n: number, one: string, many: string) {
-  return `${n} ${n === 1 ? one : many}`
-}
-
-function statusText(status: MonthStatus, direction: RecurrenceDirection) {
-  if (status.state === 'PAID') {
-    return `${direction === 'IN' ? 'recebido' : 'pago'} ${formatDate(status.date).slice(0, 5)}`
-  }
-  if (status.state === 'LATE') {
-    // "Atrasado" é de conta a pagar; entrada que não veio é aviso, não dívida.
-    return direction === 'IN'
-      ? `não recebido há ${plural(status.days, 'dia', 'dias')}`
-      : `atrasado ${plural(status.days, 'dia', 'dias')}`
-  }
-  const verb = direction === 'IN' ? 'previsto' : 'vence'
-  if (status.days === 0) return `${verb} hoje`
-  if (status.days === 1) return `${verb} amanhã`
-  return `${verb} em ${status.days} dias`
-}
+export const shortMonth = coreShortMonth
+export const sourceText = recurrenceSourceText
+export const ruleText = recurrenceRuleText
 
 const STATUS_CLASS: Record<MonthStatus['state'], string> = {
   PAID: 'bg-income/15 text-income',
@@ -106,7 +61,7 @@ export function StatusChip({ recurrence }: { recurrence: Recurrence }) {
           : STATUS_CLASS[status.state]
       }`}
     >
-      {statusText(status, recurrence.direction)}
+      {recurrenceStatusText(status, recurrence.direction)}
     </span>
   )
 }

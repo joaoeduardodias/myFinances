@@ -30,6 +30,7 @@ import GoalNewRoute from '../../app/goal-new'
 import HoldingsRoute from '../../app/holdings'
 import OnboardingRoute from '../../app/onboarding'
 import PlanningRoute from '../../app/planning'
+import RecurringRoute from '../../app/recurring'
 import ReportRoute from '../../app/report'
 
 export const TEST_API_URL = 'http://api.test'
@@ -133,6 +134,7 @@ const tabRoutes = {
   connections: ConnectionsRoute,
   cards: CardsRoute,
   'card/[id]': CardDetailRoute,
+  recurring: RecurringRoute,
   holdings: HoldingsRoute,
   planning: PlanningRoute,
   report: ReportRoute,

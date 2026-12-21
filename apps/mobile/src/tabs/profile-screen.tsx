@@ -96,6 +96,19 @@ export function ProfileScreen() {
       </Pressable>
       <Pressable
         accessibilityRole="button"
+        accessibilityLabel="Recorrentes"
+        onPress={() => router.push('/recurring')}
+        className="min-h-12 justify-center rounded-lg border border-border bg-card px-4"
+      >
+        <Text className="font-label-strong text-base text-foreground">
+          Recorrentes
+        </Text>
+        <Text className="font-label text-sm text-muted-foreground">
+          Contas fixas, recebimentos e empréstimos do mês
+        </Text>
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
         accessibilityLabel="Patrimônio e dívidas"
         onPress={() => router.push('/holdings')}
         className="min-h-12 justify-center rounded-lg border border-border bg-card px-4"
