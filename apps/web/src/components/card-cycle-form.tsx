@@ -1,28 +1,17 @@
-import { getApiErrorMessage } from '@myfinances/core'
+import {
+  type CardCycleFormValues,
+  cardCycleFormSchema,
+  cardCycleToInput,
+  getApiErrorMessage,
+} from '@myfinances/core'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
-import { z } from 'zod'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { updateCardCycle } from '@/http/cards'
 import { zodResolver } from '@/lib/zod-resolver'
-
-const day = (message: string) =>
-  z
-    .string()
-    .trim()
-    .refine((v) => /^\d+$/.test(v) && Number(v) >= 1 && Number(v) <= 31, {
-      message,
-    })
-
-const schema = z.object({
-  closingDay: day('Fechamento: informe um dia de 1 a 31'),
-  dueDay: day('Vencimento: informe um dia de 1 a 31'),
-})
-
-type FormData = z.infer<typeof schema>
 
 export function CardCycleForm({
   accountId,
@@ -38,8 +27,8 @@ export function CardCycleForm({
     register,
     handleSubmit,
     formState: { errors },
-  } = useForm<FormData>({
-    resolver: zodResolver(schema),
+  } = useForm<CardCycleFormValues>({
+    resolver: zodResolver(cardCycleFormSchema),
     defaultValues: {
       closingDay: initial?.closingDay?.toString() ?? '',
       dueDay: initial?.dueDay?.toString() ?? '',
@@ -47,11 +36,8 @@ export function CardCycleForm({
   })
 
   const save = useMutation({
-    mutationFn: (data: FormData) =>
-      updateCardCycle(accountId, {
-        closingDay: Number(data.closingDay),
-        dueDay: Number(data.dueDay),
-      }),
+    mutationFn: (data: CardCycleFormValues) =>
+      updateCardCycle(accountId, cardCycleToInput(data)),
     onSuccess: async () => {
       await Promise.all(
         ['cards', 'dashboard'].map((key) =>

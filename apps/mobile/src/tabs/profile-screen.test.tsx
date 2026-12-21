@@ -91,6 +91,42 @@ describe('Profile tab', () => {
     expect(screen).toHavePathname('/connections')
   })
 
+  it('opens the cards screen', async () => {
+    withFetch(handle)
+    const { store } = createMemoryStore({ [REFRESH_TOKEN_KEY]: 'refresh-1' })
+    await renderTabsApp(store, '/profile')
+
+    await fireEvent.press(
+      await screen.findByRole('button', { name: 'Cartões' }),
+    )
+
+    expect(screen).toHavePathname('/cards')
+  })
+
+  it('opens the recurring screen', async () => {
+    withFetch(handle)
+    const { store } = createMemoryStore({ [REFRESH_TOKEN_KEY]: 'refresh-1' })
+    await renderTabsApp(store, '/profile')
+
+    await fireEvent.press(
+      await screen.findByRole('button', { name: 'Recorrentes' }),
+    )
+
+    expect(screen).toHavePathname('/recurring')
+  })
+
+  it('opens the payslips screen', async () => {
+    withFetch(handle)
+    const { store } = createMemoryStore({ [REFRESH_TOKEN_KEY]: 'refresh-1' })
+    await renderTabsApp(store, '/profile')
+
+    await fireEvent.press(
+      await screen.findByRole('button', { name: 'Holerites' }),
+    )
+
+    expect(screen).toHavePathname('/payslips')
+  })
+
   it('opens the holdings screen', async () => {
     withFetch(handle)
     const { store } = createMemoryStore({ [REFRESH_TOKEN_KEY]: 'refresh-1' })

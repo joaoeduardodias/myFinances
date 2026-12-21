@@ -1,4 +1,8 @@
-import { flowMonthResultCents, HIDDEN_MONEY } from '@myfinances/core'
+import {
+  flowMonthResultCents,
+  formatCompetence,
+  HIDDEN_MONEY,
+} from '@myfinances/core'
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -27,7 +31,6 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import type { FlowMonth } from '@/http/dashboard'
-import { formatCompetence } from '@/lib/payslip'
 
 const SERIES = [
   {

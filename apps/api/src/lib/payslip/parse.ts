@@ -21,12 +21,12 @@ function defaultParseErrorLog(error: unknown) {
 async function readLines(file: Buffer) {
   const type = detectPayslipFileType(file)
   if (type === 'pdf') return readPdfLines(file)
-  if (type === 'png') return readImageLines(file)
-  throw new Error('Holerite não é PDF nem PNG')
+  if (type === 'png' || type === 'jpg') return readImageLines(file)
+  throw new Error('Payslip is not a PDF or an image')
 }
 
 /**
- * Lê os valores de um holerite em PDF ou PNG (print, por OCR). Hoje só o layout
+ * Lê os valores de um holerite em PDF, PNG ou JPEG (print/foto, por OCR). Hoje só o layout
  * da Base Frigosul é conhecido; qualquer outro, ou um arquivo que não abre,
  * devolve `null` e o usuário lança as linhas à mão. O erro de abertura vai
  * para `onError`.

@@ -1,4 +1,17 @@
-import { formatBRL, getApiErrorMessage } from '@myfinances/core'
+import {
+  formatBRL,
+  getApiErrorMessage,
+  groupDetail,
+  groupItems,
+  RECURRENCE_GROUPS,
+  type RecurrenceGroup,
+  type RecurrenceTab,
+  recurrencesInTab,
+  recurringSummary,
+  sortByNextDate,
+  sumExpectedCents,
+  tabCounts,
+} from '@myfinances/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   ArrowDownLeft,
@@ -29,70 +42,20 @@ import {
   updateRecurrence,
 } from '@/http/recurrences'
 
-type Tab = 'ACTIVE' | 'PAID_OFF' | 'DISMISSED'
+type Tab = RecurrenceTab
 
-type Group = {
-  id: string
-  title: string
-  icon: LucideIcon
-  matches: (r: Recurrence) => boolean
+const GROUP_ICONS: Record<RecurrenceGroup['id'], LucideIcon> = {
+  bills: Receipt,
+  incomes: ArrowDownLeft,
+  loans: Landmark,
+  external: ShoppingBasket,
 }
-
-const GROUPS: Group[] = [
-  {
-    id: 'bills',
-    title: 'Contas do mês',
-    icon: Receipt,
-    matches: (r) => r.kind === 'MONTHLY' && r.direction === 'OUT',
-  },
-  {
-    id: 'incomes',
-    title: 'Recebimentos',
-    icon: ArrowDownLeft,
-    matches: (r) => r.kind === 'MONTHLY' && r.direction === 'IN',
-  },
-  {
-    id: 'loans',
-    title: 'Empréstimos',
-    icon: Landmark,
-    matches: (r) => r.kind === 'LOAN',
-  },
-  {
-    id: 'external',
-    title: 'Fora da Pluggy',
-    icon: ShoppingBasket,
-    matches: (r) => r.kind === 'EXTERNAL',
-  },
-]
 
 const MONTH_FORMAT = new Intl.DateTimeFormat('pt-BR', {
   month: 'long',
   year: 'numeric',
   timeZone: 'America/Sao_Paulo',
 })
-
-function isActive(r: Recurrence) {
-  return r.status === 'CONFIRMED' && !r.paidOff
-}
-
-function tabOf(r: Recurrence): Tab | null {
-  if (r.status === 'DISMISSED') return 'DISMISSED'
-  if (r.paidOff) return 'PAID_OFF'
-  return r.status === 'CONFIRMED' ? 'ACTIVE' : null
-}
-
-/** Próximo vencimento primeiro; sem status do mês (fora da Pluggy), pelo dia. */
-function byNextDate(a: Recurrence, b: Recurrence) {
-  const key = (r: Recurrence) =>
-    r.monthStatus?.date.slice(8, 10) ?? String(r.dayValue).padStart(2, '0')
-  return (
-    key(a).localeCompare(key(b)) || a.description.localeCompare(b.description)
-  )
-}
-
-function sum(list: Recurrence[]) {
-  return list.reduce((total, r) => total + r.expectedAmountCents, 0)
-}
 
 function Kpi({
   label,
@@ -118,39 +81,26 @@ function Kpi({
 }
 
 function Summary({ recurrences }: { recurrences: Recurrence[] }) {
-  const active = recurrences.filter(isActive)
-  const out = active.filter(
-    // Em folha já veio abatido do salário que entra: contar aqui dobraria.
-    (r) =>
-      r.direction === 'OUT' && r.kind !== 'EXTERNAL' && !r.payrollDeduction,
-  )
-  const incoming = active.filter((r) => r.direction === 'IN')
-  const external = incoming.filter((r) => r.kind === 'EXTERNAL')
-  const tracked = active.filter((r) => r.monthStatus !== null)
-  const paid = tracked.filter((r) => r.monthStatus?.state === 'PAID').length
-  const loansLeft = active.reduce(
-    (total, r) => total + (r.loan?.remainingCents ?? 0),
-    0,
-  )
-  const percent = tracked.length ? Math.round((paid / tracked.length) * 100) : 0
+  const summary = recurringSummary(recurrences)
+  const { paidCount: paid, trackedCount, paidPercent: percent } = summary
 
   return (
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       <Kpi
         label="Sai por mês"
-        value={formatBRL(sum(out))}
+        value={formatBRL(summary.outCents)}
         hint="contas e empréstimos"
       />
       <Kpi
         label="Entra por mês"
-        value={formatBRL(sum(incoming))}
+        value={formatBRL(summary.incomingCents)}
         hint={
-          external.length
-            ? `${formatBRL(sum(external))} fora da Pluggy`
+          summary.externalIncomingCents
+            ? `${formatBRL(summary.externalIncomingCents)} fora da Pluggy`
             : 'recebimentos'
         }
       />
-      <Kpi label="Pago este mês" value={`${paid} de ${tracked.length}`}>
+      <Kpi label="Pago este mês" value={`${paid} de ${trackedCount}`}>
         <span
           className="bg-muted mt-2 h-1.5 overflow-hidden rounded-full"
           aria-hidden
@@ -163,7 +113,7 @@ function Summary({ recurrences }: { recurrences: Recurrence[] }) {
       </Kpi>
       <Kpi
         label="Empréstimos"
-        value={formatBRL(loansLeft)}
+        value={formatBRL(summary.loansLeftCents)}
         hint="ainda a pagar"
       />
     </div>
@@ -249,19 +199,12 @@ function GroupSection({
   items,
   onEdit,
 }: {
-  group: Group
+  group: RecurrenceGroup
   items: Recurrence[]
   onEdit: (r: Recurrence) => void
 }) {
   const titleId = `group-${group.id}`
-  const tracked = items.filter((r) => r.monthStatus)
-  const paid = tracked.filter((r) => r.monthStatus?.state === 'PAID').length
-  const detail =
-    group.id === 'external'
-      ? 'lançados à mão'
-      : tracked.length
-        ? `${paid} de ${tracked.length} ${group.id === 'incomes' ? 'recebidos' : 'pagos'}`
-        : ''
+  const detail = groupDetail(group, items)
   return (
     <section aria-labelledby={titleId} className="flex flex-col gap-2">
       <h2
@@ -270,7 +213,9 @@ function GroupSection({
       >
         <span>{group.title}</span>
         <span className="text-muted-foreground text-xs font-normal">
-          {[`${formatBRL(sum(items))}/mês`, detail].filter(Boolean).join(' · ')}
+          {[`${formatBRL(sumExpectedCents(items))}/mês`, detail]
+            .filter(Boolean)
+            .join(' · ')}
         </span>
       </h2>
       <Card className="gap-0 overflow-hidden py-0">
@@ -279,7 +224,7 @@ function GroupSection({
             <RecurrenceRow
               key={r.id}
               recurrence={r}
-              icon={group.icon}
+              icon={GROUP_ICONS[group.id]}
               onEdit={onEdit}
             />
           ))}
@@ -360,24 +305,14 @@ export function Recurring() {
     queryFn: listRecurrences,
   })
 
-  const query = search.trim().toLocaleLowerCase('pt-BR')
-  const inTab = (t: Tab) =>
-    (data ?? []).filter(
-      (r) =>
-        tabOf(r) === t &&
-        (!query || r.description.toLocaleLowerCase('pt-BR').includes(query)),
-    )
-  const counts = {
-    ACTIVE: data?.filter((r) => tabOf(r) === 'ACTIVE').length ?? 0,
-    PAID_OFF: data?.filter((r) => tabOf(r) === 'PAID_OFF').length ?? 0,
-    DISMISSED: data?.filter((r) => tabOf(r) === 'DISMISSED').length ?? 0,
-  }
+  const query = search.trim()
+  const counts = tabCounts(data ?? [])
   const tabs: { id: Tab; label: string }[] = [
     { id: 'ACTIVE', label: 'Ativos' },
     { id: 'PAID_OFF', label: 'Quitados' },
     { id: 'DISMISSED', label: 'Descartados' },
   ]
-  const active = inTab('ACTIVE').sort(byNextDate)
+  const active = sortByNextDate(recurrencesInTab(data ?? [], 'ACTIVE', search))
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 p-4 sm:p-6">
@@ -446,8 +381,8 @@ export function Recurring() {
                   : 'Nenhum recorrente ativo.'}
               </p>
             ) : (
-              GROUPS.map((group) => {
-                const items = active.filter(group.matches)
+              RECURRENCE_GROUPS.map((group) => {
+                const items = groupItems(group, active)
                 return items.length === 0 ? null : (
                   <GroupSection
                     key={group.id}
@@ -458,7 +393,12 @@ export function Recurring() {
                 )
               })
             ))}
-          {tab !== 'ACTIVE' && <ArchivedList items={inTab(tab)} tab={tab} />}
+          {tab !== 'ACTIVE' && (
+            <ArchivedList
+              items={recurrencesInTab(data, tab, search)}
+              tab={tab}
+            />
+          )}
         </>
       )}
 

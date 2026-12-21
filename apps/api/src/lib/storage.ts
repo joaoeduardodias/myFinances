@@ -18,7 +18,9 @@ const READ_EXPIRES_SECONDS = 900
 
 /** A extensão da chave foi posta por `payslipKey`; as chaves antigas são todas .pdf. */
 function fileTypeOfKey(key: string): PayslipFileType {
-  return key.endsWith('.png') ? 'png' : 'pdf'
+  if (key.endsWith('.png')) return 'png'
+  if (key.endsWith('.jpg')) return 'jpg'
+  return 'pdf'
 }
 
 const client = new S3Client({

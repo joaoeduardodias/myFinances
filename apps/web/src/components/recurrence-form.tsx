@@ -1,9 +1,20 @@
-import { getApiErrorMessage, parseReaisToCents } from '@myfinances/core'
+import {
+  canBePayroll,
+  changedRecurrenceFields,
+  defaultPayrollSource,
+  getApiErrorMessage,
+  isPayroll,
+  RECURRENCE_KIND_LABELS,
+  type RecurrenceFormValues,
+  recurrenceCreateInput,
+  recurrenceFormSchema,
+  recurrenceRuleInput,
+  recurrenceToFormValues,
+} from '@myfinances/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
-import { z } from 'zod'
 import { NativeSelect } from '@/components/native-select'
 import { Button } from '@/components/ui/button'
 import {
@@ -18,142 +29,14 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
   createRecurrence,
-  type DayRule,
   listRecurrences,
-  type NonBusinessDayPolicy,
   type Recurrence,
   type RecurrenceDirection,
   type RecurrenceKind,
-  type UpdateRecurrenceInput,
   updateRecurrence,
 } from '@/http/recurrences'
 import { listAccounts } from '@/http/transactions'
 import { zodResolver } from '@/lib/zod-resolver'
-
-const MAX_DAY: Record<DayRule, number> = {
-  DAY_OF_MONTH: 31,
-  NTH_BUSINESS_DAY: 23,
-}
-
-const MAX_INSTALLMENTS = 600
-
-export const KIND_LABELS: Record<RecurrenceKind, string> = {
-  MONTHLY: 'Mensal',
-  LOAN: 'Empréstimo',
-  EXTERNAL: 'Fora da Pluggy',
-}
-
-/** Saída que pode vir abatida do salário: empréstimo ou mensal (plano de saúde, sindicato). */
-function canBePayroll(data: {
-  kind: RecurrenceKind
-  direction: RecurrenceDirection
-}) {
-  return data.kind !== 'EXTERNAL' && data.direction === 'OUT'
-}
-
-/** Descontado em folha: sai do salário, sem conta e sempre como saída. */
-function isPayroll(data: {
-  kind: RecurrenceKind
-  direction: RecurrenceDirection
-  payroll: boolean
-}) {
-  return canBePayroll(data) && data.payroll
-}
-
-const schema = z
-  .object({
-    kind: z.enum(['MONTHLY', 'LOAN', 'EXTERNAL']),
-    description: z.string().trim().min(1, { message: 'Descrição obrigatória' }),
-    // Vazio = qualquer conta.
-    accountId: z.string(),
-    direction: z.enum(['IN', 'OUT']),
-    amount: z.string().refine((v) => parseReaisToCents(v) !== null, {
-      message: 'Informe um valor válido',
-    }),
-    dayRule: z.enum(['DAY_OF_MONTH', 'NTH_BUSINESS_DAY']),
-    dayValue: z.string().trim(),
-    policy: z.enum(['ANTICIPATE', 'POSTPONE', 'KEEP']),
-    remaining: z.string().trim(),
-    payroll: z.boolean(),
-    // Vazio = sem recebimento para escolher (o dia é informado à mão).
-    payrollSourceId: z.string(),
-  })
-  .superRefine((data, ctx) => {
-    const max = MAX_DAY[data.dayRule]
-    const n = Number(data.dayValue)
-    const followsSalary = isPayroll(data) && data.payrollSourceId !== ''
-    if (!followsSalary && (!/^\d+$/.test(data.dayValue) || n < 1 || n > max)) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['dayValue'],
-        message: `Informe um dia de 1 a ${max}`,
-      })
-    }
-    const remaining = Number(data.remaining)
-    if (
-      data.kind === 'LOAN' &&
-      data.remaining !== '' &&
-      (!/^\d+$/.test(data.remaining) ||
-        remaining < 1 ||
-        remaining > MAX_INSTALLMENTS)
-    ) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['remaining'],
-        message: `Informe de 1 a ${MAX_INSTALLMENTS} parcelas`,
-      })
-    }
-  })
-
-type FormData = z.infer<typeof schema>
-
-/** Centavos em "1234,56" para o campo de valor (sem separador de milhar). */
-function centsToInput(cents: number): string {
-  const abs = Math.abs(cents)
-  return `${Math.floor(abs / 100)},${String(abs % 100).padStart(2, '0')}`
-}
-
-/**
- * Na edição vão só tipo, conta e parcelas que mudaram: reenviar as parcelas
- * regravaria o dia em que foram informadas e desfaria o desconto dos vínculos.
- */
-/** O salário principal: o de maior valor com "salario" no texto, ou o maior recebimento. */
-function defaultPayrollSource(incomes: Recurrence[]): Recurrence | undefined {
-  const salaries = incomes.filter((i) => /salario|salário/i.test(i.description))
-  const pool = salaries.length > 0 ? salaries : incomes
-  return [...pool].sort(
-    (a, b) => b.expectedAmountCents - a.expectedAmountCents,
-  )[0]
-}
-
-function changedFields(
-  recurrence: Recurrence,
-  data: FormData,
-): UpdateRecurrenceInput {
-  const payroll = isPayroll(data)
-  const accountId =
-    data.kind === 'EXTERNAL' || payroll ? null : data.accountId || null
-  const remaining =
-    data.kind === 'LOAN' && data.remaining !== ''
-      ? Number(data.remaining)
-      : null
-  return {
-    ...(data.kind !== recurrence.kind && { kind: data.kind }),
-    ...(accountId !== recurrence.accountId && { accountId }),
-    ...(payroll !== recurrence.payrollDeduction && {
-      payrollDeduction: payroll,
-    }),
-    ...(payroll &&
-      data.payrollSourceId !== '' &&
-      data.payrollSourceId !== recurrence.payrollSourceId && {
-        payrollSourceId: data.payrollSourceId,
-      }),
-    ...(data.kind === 'LOAN' &&
-      remaining !== recurrence.remainingInstallments && {
-        remainingInstallments: remaining,
-      }),
-  }
-}
 
 function FieldError({ message }: { message?: string }) {
   if (!message) return null
@@ -192,21 +75,9 @@ function RecurrenceFormBody({
     watch,
     setValue,
     formState: { errors },
-  } = useForm<FormData>({
-    resolver: zodResolver(schema),
-    defaultValues: {
-      kind: recurrence?.kind ?? 'MONTHLY',
-      description: recurrence?.description ?? '',
-      accountId: recurrence?.accountId ?? '',
-      direction: recurrence?.direction ?? 'OUT',
-      amount: recurrence ? centsToInput(recurrence.expectedAmountCents) : '',
-      dayRule: recurrence?.dayRule ?? 'DAY_OF_MONTH',
-      dayValue: recurrence?.dayValue.toString() ?? '',
-      policy: recurrence?.nonBusinessDayPolicy ?? 'ANTICIPATE',
-      remaining: recurrence?.remainingInstallments?.toString() ?? '',
-      payroll: recurrence?.payrollDeduction ?? false,
-      payrollSourceId: recurrence?.payrollSourceId ?? '',
-    },
+  } = useForm<RecurrenceFormValues>({
+    resolver: zodResolver(recurrenceFormSchema),
+    defaultValues: recurrenceToFormValues(recurrence),
   })
   const dayRule = watch('dayRule')
   const kind = watch('kind')
@@ -231,44 +102,20 @@ function RecurrenceFormBody({
   }, [payroll, payrollSourceId, fallbackSource, setValue])
 
   const save = useMutation({
-    mutationFn: async (data: FormData) => {
-      const cents = parseReaisToCents(data.amount)
-      if (cents === null) return
+    mutationFn: async (data: RecurrenceFormValues) => {
       // Em folha, o vencimento é o do salário de que é descontado.
       const salary = isPayroll(data)
         ? incomes.find((i) => i.id === data.payrollSourceId)
         : undefined
-      const rule = {
-        description: data.description.trim(),
-        expectedAmountCents: cents,
-        dayRule: salary?.dayRule ?? data.dayRule,
-        dayValue: salary?.dayValue ?? Number(data.dayValue),
-        nonBusinessDayPolicy:
-          salary?.nonBusinessDayPolicy ?? (data.policy as NonBusinessDayPolicy),
-      }
       if (recurrence) {
         // Só sugerida vira confirmada; o sentido não muda.
         await updateRecurrence(recurrence.id, {
-          ...rule,
+          ...recurrenceRuleInput(data, salary),
           ...(recurrence.status === 'SUGGESTED' && { status: 'CONFIRMED' }),
-          ...changedFields(recurrence, data),
+          ...changedRecurrenceFields(recurrence, data),
         })
       } else {
-        const payrollLoan = isPayroll(data)
-        await createRecurrence({
-          kind: data.kind,
-          ...(data.kind !== 'EXTERNAL' &&
-            !payrollLoan &&
-            data.accountId && { accountId: data.accountId }),
-          ...rule,
-          direction: payrollLoan ? 'OUT' : data.direction,
-          ...(data.kind === 'LOAN' &&
-            data.remaining !== '' && {
-              remainingInstallments: Number(data.remaining),
-            }),
-          ...(payrollLoan && { payrollDeduction: true }),
-          ...(salary && { payrollSourceId: salary.id }),
-        })
+        await createRecurrence(recurrenceCreateInput(data, salary))
       }
     },
     onSuccess: async () => {
@@ -307,11 +154,13 @@ function RecurrenceFormBody({
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="rec-kind">Tipo</Label>
           <NativeSelect id="rec-kind" {...register('kind')}>
-            {(Object.keys(KIND_LABELS) as RecurrenceKind[]).map((k) => (
-              <option key={k} value={k}>
-                {KIND_LABELS[k]}
-              </option>
-            ))}
+            {(Object.keys(RECURRENCE_KIND_LABELS) as RecurrenceKind[]).map(
+              (k) => (
+                <option key={k} value={k}>
+                  {RECURRENCE_KIND_LABELS[k]}
+                </option>
+              ),
+            )}
           </NativeSelect>
         </div>
         <div className="flex flex-col gap-1.5">

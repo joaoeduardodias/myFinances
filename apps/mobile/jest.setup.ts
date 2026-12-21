@@ -17,3 +17,12 @@ process.env.EXPO_PUBLIC_API_URL = 'http://api.test'
 // Pluggy's widget runs in a native WebView that Jest cannot load. Screens that
 // open it mock it with their own callbacks; everywhere else it renders nothing.
 jest.mock('react-native-pluggy-connect', () => ({ PluggyConnect: () => null }))
+
+// The camera, gallery and document pickers are native modules; tests set the
+// return value of each call.
+jest.mock('expo-image-picker', () => ({
+  requestCameraPermissionsAsync: jest.fn(),
+  launchCameraAsync: jest.fn(),
+  launchImageLibraryAsync: jest.fn(),
+}))
+jest.mock('expo-document-picker', () => ({ getDocumentAsync: jest.fn() }))

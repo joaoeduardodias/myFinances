@@ -19,6 +19,7 @@
     "zod": "^4.3.6"
   },
   "devDependencies": {
+    "@myfinances/tokens": "workspace:*",
     "@myfinances/ts-config": "workspace:*",
     "typescript": "^5",
     "vitest": "^3.2.6"

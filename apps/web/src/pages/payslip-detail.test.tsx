@@ -189,6 +189,25 @@ describe('PayslipDetail', () => {
     expect(toast.error).toHaveBeenCalled()
   })
 
+  it('names the image in the download error when the file is a photo', async () => {
+    const user = userEvent.setup()
+    const tab = { location: { href: '' }, opener: null, close: vi.fn() }
+    vi.spyOn(window, 'open').mockReturnValue(tab as unknown as Window)
+    vi.mocked(getPayslipFileUrl).mockRejectedValue(new Error('falhou'))
+    renderPage(
+      detail({ payslip: { ...detail().payslip, fileName: 'print.png' } }),
+    )
+    await user.click(
+      await screen.findByRole('button', { name: 'Baixar imagem' }),
+    )
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        'Não foi possível baixar a imagem. Tente novamente.',
+      ),
+    )
+  })
+
   it('sends the lines and net in cents from the editor', async () => {
     const user = userEvent.setup()
     vi.mocked(savePayslipLines).mockResolvedValue({

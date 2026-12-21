@@ -7,6 +7,14 @@ export {
   purchaseWaitText,
   sameGoal,
 } from './advisor-presentation'
+export type { CardGradient } from './card-brands'
+export {
+  CARD_BRANDS,
+  cardGradientFor,
+  FALLBACK_CARD_GRADIENT,
+} from './card-brands'
+export type { CardCycleFormValues } from './card-cycle-form'
+export { cardCycleFormSchema, cardCycleToInput } from './card-cycle-form'
 export type { ConsentTone } from './connections'
 export {
   CONNECTION_QUERY_KEYS,
@@ -101,7 +109,7 @@ export {
   manualTransactionSchema,
   toManualTransactionInput,
 } from './manual-transaction'
-export { parseReaisToCents } from './money'
+export { centsToInput, parseReaisToCents } from './money'
 export type {
   Activity,
   AdviceStyle,
@@ -133,6 +141,22 @@ export {
 } from './onboarding'
 export type { ParsedIncome } from './onboarding-form'
 export { parseIncomeInput } from './onboarding-form'
+export type { PayslipLinesFormValues } from './payslip-form'
+export {
+  PAYSLIP_LINE_KINDS,
+  payslipLinesFormSchema,
+  payslipLinesToInput,
+  payslipToFormValues,
+} from './payslip-form'
+export {
+  formatCompetence,
+  PAYSLIP_DELETE_CONFIRM,
+  PAYSLIP_REPROCESS_CONFIRM,
+  PAYSLIP_STATUS_LABELS,
+  payslipDownloadError,
+  payslipFileLabel,
+  payslipReconciliationLabel,
+} from './payslip-presentation'
 export {
   currentMonthRange,
   dueLabel,
@@ -160,6 +184,42 @@ export {
   transactionReviewQuery,
   transactionsQueryKey,
 } from './queries'
+export type { RecurrenceFormValues } from './recurrence-form'
+export {
+  canBePayroll,
+  changedRecurrenceFields,
+  defaultPayrollSource,
+  isPayroll,
+  MAX_INSTALLMENTS,
+  RECURRENCE_KIND_LABELS,
+  recurrenceCreateInput,
+  recurrenceFormSchema,
+  recurrenceRuleInput,
+  recurrenceToFormValues,
+} from './recurrence-form'
+export {
+  linkedMessage,
+  recurrenceRuleText,
+  recurrenceSourceText,
+  recurrenceStatusText,
+  shortMonth,
+} from './recurrence-presentation'
+export type {
+  RecurrenceGroup,
+  RecurrenceTab,
+  RecurringSummary,
+} from './recurring-summary'
+export {
+  groupDetail,
+  groupItems,
+  RECURRENCE_GROUPS,
+  recurrencesInTab,
+  recurrenceTab,
+  recurringSummary,
+  sortByNextDate,
+  sumExpectedCents,
+  tabCounts,
+} from './recurring-summary'
 export type {
   ScoreLabel,
   SplitBand,

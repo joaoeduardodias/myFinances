@@ -15,9 +15,10 @@ import { BadRequestError } from '../_errors/bad-request-error'
 import { ConflictError } from '../_errors/conflict-error'
 import { competence, payslipSchema, payslipSelect, payslipType, serializePayslip } from './payslip-schema'
 
-const fieldsSchema = z.object({ competence, type: payslipType })
+const fieldsSchema = z.object({ competence, type: payslipType, requireRecognized: z.enum(['true', 'false']).optional() })
 
-const NOT_A_PAYSLIP_FILE = 'Envie um PDF ou PNG'
+const NOT_A_PAYSLIP_FILE = 'Envie um PDF, PNG ou JPEG'
+const UNREADABLE_IMAGE = 'Não deu para ler o holerite nesta imagem.'
 const DUPLICATE = 'Este holerite já foi enviado.'
 const MAX_FILE_NAME_LENGTH = 200
 
@@ -58,7 +59,7 @@ export async function uploadPayslip(app: FastifyInstance) {
       {
         schema: {
           tags: ['Payslips'],
-          summary: 'Upload a payslip PDF or PNG (multipart: file, competence, type).',
+          summary: 'Upload a payslip PDF, PNG or JPEG (multipart: file, competence, type, optional requireRecognized=true to reject unreadable files).',
           operationId: 'uploadPayslip',
           security: [{ bearerAuth: [] }],
           consumes: ['multipart/form-data'],
@@ -69,7 +70,7 @@ export async function uploadPayslip(app: FastifyInstance) {
         const userId = await request.getCurrentUserId()
         const { fields, file } = await readUpload(request)
 
-        const { competence, type } = fieldsSchema.parse(fields)
+        const { competence, type, requireRecognized } = fieldsSchema.parse(fields)
         const fileType = file && detectPayslipFileType(file.buffer)
         if (!file || !fileType) throw new BadRequestError(NOT_A_PAYSLIP_FILE)
         const fileName = file.fileName || `holerite.${fileType}`
@@ -90,6 +91,10 @@ export async function uploadPayslip(app: FastifyInstance) {
             'Holerite não abriu',
           ),
         )
+        // Opt-in for photos: an unreadable image is rejected so the client can retake it.
+        if (!parsed && requireRecognized === 'true') {
+          throw new BadRequestError(UNREADABLE_IMAGE, { code: 'PAYSLIP_UNREADABLE' })
+        }
         const fileKey = payslipKey(userId, fileType)
         await putFile(fileKey, file.buffer, PAYSLIP_CONTENT_TYPES[fileType])
 

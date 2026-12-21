@@ -1,4 +1,8 @@
-import { formatBRL, SPEND_GROUP_LABEL } from '@myfinances/core'
+import {
+  formatBRL,
+  formatCompetence,
+  SPEND_GROUP_LABEL,
+} from '@myfinances/core'
 import {
   Bar,
   BarChart,
@@ -17,7 +21,6 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import type { Analysis } from '@/http/analysis'
-import { formatCompetence } from '@/lib/payslip'
 import { spentCents } from '@/lib/spent'
 
 export const GROUP_META = {

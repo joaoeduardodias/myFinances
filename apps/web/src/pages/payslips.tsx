@@ -1,4 +1,4 @@
-import { formatBRL } from '@myfinances/core'
+import { formatBRL, formatCompetence } from '@myfinances/core'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis } from 'recharts'
@@ -11,7 +11,6 @@ import {
   PAYSLIP_TYPE_LABELS,
   type Payslip,
 } from '@/http/payslips'
-import { formatCompetence } from '@/lib/payslip'
 
 function NetChart({ payslips }: { payslips: Payslip[] }) {
   const data = payslips
