@@ -7,6 +7,8 @@ export {
   purchaseWaitText,
   sameGoal,
 } from './advisor-presentation'
+export type { CardCycleFormValues } from './card-cycle-form'
+export { cardCycleFormSchema, cardCycleToInput } from './card-cycle-form'
 export type { ConsentTone } from './connections'
 export {
   CONNECTION_QUERY_KEYS,
@@ -101,7 +103,7 @@ export {
   manualTransactionSchema,
   toManualTransactionInput,
 } from './manual-transaction'
-export { parseReaisToCents } from './money'
+export { centsToInput, parseReaisToCents } from './money'
 export type {
   Activity,
   AdviceStyle,
@@ -133,6 +135,13 @@ export {
 } from './onboarding'
 export type { ParsedIncome } from './onboarding-form'
 export { parseIncomeInput } from './onboarding-form'
+export type { PayslipLinesFormValues } from './payslip-form'
+export {
+  PAYSLIP_LINE_KINDS,
+  payslipLinesFormSchema,
+  payslipLinesToInput,
+  payslipToFormValues,
+} from './payslip-form'
 export {
   currentMonthRange,
   dueLabel,
@@ -160,6 +169,19 @@ export {
   transactionReviewQuery,
   transactionsQueryKey,
 } from './queries'
+export type { RecurrenceFormValues } from './recurrence-form'
+export {
+  canBePayroll,
+  changedRecurrenceFields,
+  defaultPayrollSource,
+  isPayroll,
+  MAX_INSTALLMENTS,
+  RECURRENCE_KIND_LABELS,
+  recurrenceCreateInput,
+  recurrenceFormSchema,
+  recurrenceRuleInput,
+  recurrenceToFormValues,
+} from './recurrence-form'
 export type {
   ScoreLabel,
   SplitBand,

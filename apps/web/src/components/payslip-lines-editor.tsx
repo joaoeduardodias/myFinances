@@ -1,53 +1,20 @@
-import { getApiErrorMessage, parseReaisToCents } from '@myfinances/core'
+import {
+  getApiErrorMessage,
+  PAYSLIP_LINE_KINDS,
+  type PayslipLinesFormValues,
+  payslipLinesFormSchema,
+  payslipLinesToInput,
+  payslipToFormValues,
+} from '@myfinances/core'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Plus, Trash2 } from 'lucide-react'
 import { useFieldArray, useForm } from 'react-hook-form'
 import { toast } from 'sonner'
-import { z } from 'zod'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import {
-  type PayslipLine,
-  type PayslipLineKind,
-  savePayslipLines,
-} from '@/http/payslips'
+import { type PayslipLine, savePayslipLines } from '@/http/payslips'
 import { zodResolver } from '@/lib/zod-resolver'
-
-const validAmount = (v: string) => parseReaisToCents(v) !== null
-
-const schema = z.object({
-  gross: z.string().refine((v) => v.trim() === '' || validAmount(v), {
-    message: 'Informe um bruto válido',
-  }),
-  net: z.string().refine(validAmount, { message: 'Informe o líquido' }),
-  lines: z.array(
-    z.object({
-      kind: z.enum(['EARNING', 'DEDUCTION']),
-      description: z
-        .string()
-        .trim()
-        .min(1, { message: 'Descrição obrigatória' }),
-      reference: z.string(),
-      amount: z.string().refine(validAmount, {
-        message: 'Informe um valor válido',
-      }),
-    }),
-  ),
-})
-
-type FormData = z.infer<typeof schema>
-
-/** Centavos em "1234,56" — texto que `parseReaisToCents` lê de volta. */
-function centsToInput(cents: number | null) {
-  if (cents === null) return ''
-  return `${Math.floor(cents / 100)},${String(cents % 100).padStart(2, '0')}`
-}
-
-const KINDS: { kind: PayslipLineKind; singular: string; title: string }[] = [
-  { kind: 'EARNING', singular: 'provento', title: 'Proventos' },
-  { kind: 'DEDUCTION', singular: 'desconto', title: 'Descontos' },
-]
 
 export function PayslipLinesEditor({
   payslipId,
@@ -67,18 +34,12 @@ export function PayslipLinesEditor({
     handleSubmit,
     watch,
     formState: { errors },
-  } = useForm<FormData>({
-    resolver: zodResolver(schema),
-    defaultValues: {
-      gross: centsToInput(grossCents),
-      net: centsToInput(netCents),
-      lines: lines.map((l) => ({
-        kind: l.kind,
-        description: l.description,
-        reference: l.reference ?? '',
-        amount: centsToInput(l.amountCents),
-      })),
-    },
+  } = useForm<PayslipLinesFormValues>({
+    resolver: zodResolver(payslipLinesFormSchema),
+    defaultValues: payslipToFormValues({
+      payslip: { grossCents, netCents },
+      lines,
+    }),
   })
   const { fields, append, remove } = useFieldArray({ control, name: 'lines' })
   const watched = watch('lines')
@@ -102,20 +63,8 @@ export function PayslipLinesEditor({
       ),
   })
 
-  function onSubmit(data: FormData) {
-    const net = parseReaisToCents(data.net)
-    if (net === null) return
-    const gross = data.gross.trim() ? parseReaisToCents(data.gross) : null
-    save.mutate({
-      ...(gross !== null && { grossCents: gross }),
-      netCents: net,
-      lines: data.lines.map((l) => ({
-        kind: l.kind,
-        description: l.description.trim(),
-        reference: l.reference.trim() || null,
-        amountCents: parseReaisToCents(l.amount) ?? 0,
-      })),
-    })
+  function onSubmit(data: PayslipLinesFormValues) {
+    save.mutate(payslipLinesToInput(data))
   }
 
   return (
@@ -155,7 +104,7 @@ export function PayslipLinesEditor({
         </div>
       </div>
 
-      {KINDS.map(({ kind, singular, title }) => {
+      {PAYSLIP_LINE_KINDS.map(({ kind, singular, title }) => {
         const rows = fields
           .map((field, index) => ({ field, index }))
           .filter(({ index }) => watched?.[index]?.kind === kind)

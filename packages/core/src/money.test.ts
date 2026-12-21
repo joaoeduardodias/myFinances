@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { parseReaisToCents } from './money'
+import { centsToInput, parseReaisToCents } from './money'
 
 describe('parseReaisToCents', () => {
   it.each([
@@ -21,4 +21,24 @@ describe('parseReaisToCents', () => {
       expect(parseReaisToCents(input)).toBeNull()
     },
   )
+})
+
+describe('centsToInput', () => {
+  it('formats cents with a comma and no thousands separator', () => {
+    expect(centsToInput(123456)).toBe('1234,56')
+    expect(centsToInput(5)).toBe('0,05')
+    expect(centsToInput(160000)).toBe('1600,00')
+  })
+
+  it('returns an empty string for null', () => {
+    expect(centsToInput(null)).toBe('')
+  })
+
+  it('uses the absolute value of negative cents', () => {
+    expect(centsToInput(-12345)).toBe('123,45')
+  })
+
+  it('round-trips through parseReaisToCents', () => {
+    expect(parseReaisToCents(centsToInput(987654))).toBe(987654)
+  })
 })
