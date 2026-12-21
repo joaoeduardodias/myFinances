@@ -2,7 +2,7 @@ import type {
   AppNotification,
   NotificationList,
 } from '@myfinances/core/http/notifications'
-import { fireEvent, screen, waitFor } from '@testing-library/react-native'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native'
 import { router } from 'expo-router'
 import { Alert } from 'react-native'
 
@@ -52,15 +52,27 @@ function serve(unreadCount: number, notifications: AppNotification[]) {
   const list: NotificationList = { unreadCount, notifications }
   return withFetch((path) => {
     if (path === '/notifications') return jsonResponse(200, list)
-    return jsonResponse(204, {})
+    return new Response(null, { status: 204 })
   })
 }
 
 describe('NotificationsScreen', () => {
   it('shows a loading indicator while the list loads', async () => {
-    withFetch(() => new Promise<Response>(() => {}))
+    let finishList: (response: Response) => void = () => {}
+    withFetch(
+      () =>
+        new Promise<Response>((resolve) => {
+          finishList = resolve
+        }),
+    )
     await renderWithApi(<NotificationsScreen />)
     expect(screen.getByLabelText('Carregando')).toBeOnTheScreen()
+
+    // Settles the request so no timer is left open after the test ends.
+    await act(async () =>
+      finishList(jsonResponse(200, { unreadCount: 0, notifications: [] })),
+    )
+    expect(await screen.findByText('Nenhum aviso por aqui.')).toBeOnTheScreen()
   })
 
   it('shows the sections and the critical notification once, featured', async () => {
@@ -159,19 +171,43 @@ describe('NotificationsScreen', () => {
     const button = await screen.findByRole('button', { name: 'Marcar lidas' })
     await waitFor(() => expect(button).toBeEnabled())
     // Keeps the request pending so the second press lands while it runs.
+    let finishRead: (response: Response) => void = () => {}
     stub.setHandler((path) =>
       path === '/notifications/read'
-        ? new Promise<Response>(() => {})
+        ? new Promise<Response>((resolve) => {
+            finishRead = resolve
+          })
         : jsonResponse(200, { unreadCount: 1, notifications: [critical] }),
     )
 
     await fireEvent.press(button)
+    // The pending state reaches the screen on a later tick, so wait for it
+    // before the second press instead of racing it.
+    await waitFor(() => expect(button).toBeDisabled())
     await fireEvent.press(button)
 
-    await waitFor(() => expect(button).toBeDisabled())
     expect(
       stub.calls.filter((call) => call.path === '/notifications/read'),
     ).toHaveLength(1)
+
+    // Settles the request so nothing is left pending after the test ends.
+    await act(async () => finishRead(new Response(null, { status: 204 })))
+    await waitFor(() => expect(button).toBeEnabled())
+  })
+
+  it('pull to refresh fetches the list again', async () => {
+    const stub = serve(1, [critical])
+    await renderWithApi(<NotificationsScreen />)
+    await screen.findByText(critical.title)
+    const listFetches = () =>
+      stub.calls.filter((call) => call.path === '/notifications').length
+    const before = listFetches()
+
+    const refreshControl = screen.getByTestId('notifications-scroll').props
+      .refreshControl
+    await act(async () => refreshControl.props.onRefresh())
+
+    expect(listFetches()).toBe(before + 1)
   })
 
   it('Marcar lidas is disabled without unread notifications', async () => {

@@ -180,6 +180,7 @@ export function NotificationsScreen() {
 
   return (
     <ScrollView
+      testID="notifications-scroll"
       className="flex-1 bg-background"
       contentContainerClassName="gap-5 px-6 py-12"
       refreshControl={

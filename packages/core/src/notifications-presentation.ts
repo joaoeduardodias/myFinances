@@ -98,7 +98,10 @@ export function notificationCenter(
   now: Date,
 ): {
   featured: AppNotification | null
-  sections: { title: string; items: AppNotification[] }[]
+  sections: {
+    title: (typeof SECTION_TITLES)[number]
+    items: AppNotification[]
+  }[]
 } {
   const visible =
     filter === 'all'
@@ -115,7 +118,7 @@ export function notificationCenter(
         ) ?? null)
 
   const sections = SECTION_TITLES.map((title) => ({
-    title: title as string,
+    title,
     items: visible.filter(
       (entry) =>
         entry !== featured && sectionTitle(entry.createdAt, now) === title,

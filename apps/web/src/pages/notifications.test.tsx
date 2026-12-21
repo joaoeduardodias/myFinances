@@ -113,7 +113,12 @@ describe('NotificationsPage', () => {
     ) as HTMLElement
     expect(within(featured).getByText('Crítico')).toBeVisible()
     expect(screen.getByText('Atenção')).toBeVisible()
-    expect(screen.getAllByText('Nova').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Nova')).toHaveLength(1)
+    expect(within(featured).getByText('Nova')).toBeVisible()
+    const readCard = screen
+      .getByText(warning.title)
+      .closest('li') as HTMLElement
+    expect(within(readCard).queryByText('Nova')).toBeNull()
   })
 
   it('Marcar lidas chama a API uma vez mesmo com clique duplo', async () => {
