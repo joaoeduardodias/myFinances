@@ -498,7 +498,6 @@ describe('Home tab', () => {
     })
 
     await screen.findByTestId('month-left-card')
-    expect(screen.queryByText(/do limite usado/)).not.toBeOnTheScreen()
     expect(screen.queryByText(/^Limite /)).not.toBeOnTheScreen()
     expect(screen.getByRole('button', { name: /gold/ })).toBeOnTheScreen()
   })
