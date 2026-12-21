@@ -25,11 +25,7 @@ export {
   isRevoked,
   recentImportFilters,
 } from './connections'
-export {
-  cardLimitShare,
-  flowMonthResultCents,
-  monthResultCents,
-} from './dashboard-figures'
+export { flowMonthResultCents } from './dashboard-figures'
 export { formatBrDate, isRealIsoDate, parseBrDate } from './date-input'
 export {
   formatBRL,
@@ -175,7 +171,6 @@ export {
 export {
   currentMonthRange,
   dueLabel,
-  monthProgress,
   todayInSaoPaulo,
 } from './period'
 export type {
