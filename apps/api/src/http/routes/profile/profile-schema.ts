@@ -3,10 +3,10 @@ import {
   ADVICE_STYLES,
   HOUSEHOLDS,
   INCOME_RANGES,
+  incomeRangeFor,
   MAIN_PRIORITIES,
   MAX_DEPENDENTS,
   MAX_INCOME_CENTS,
-  incomeRangeFor,
 } from '@myfinances/core/onboarding'
 import { z } from 'zod'
 
