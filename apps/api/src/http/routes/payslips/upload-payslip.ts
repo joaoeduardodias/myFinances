@@ -17,7 +17,7 @@ import { competence, payslipSchema, payslipSelect, payslipType, serializePayslip
 
 const fieldsSchema = z.object({ competence, type: payslipType })
 
-const NOT_A_PAYSLIP_FILE = 'Envie um PDF ou PNG'
+const NOT_A_PAYSLIP_FILE = 'Envie um PDF, PNG ou JPEG'
 const DUPLICATE = 'Este holerite já foi enviado.'
 const MAX_FILE_NAME_LENGTH = 200
 
@@ -58,7 +58,7 @@ export async function uploadPayslip(app: FastifyInstance) {
       {
         schema: {
           tags: ['Payslips'],
-          summary: 'Upload a payslip PDF or PNG (multipart: file, competence, type).',
+          summary: 'Upload a payslip PDF, PNG or JPEG (multipart: file, competence, type).',
           operationId: 'uploadPayslip',
           security: [{ bearerAuth: [] }],
           consumes: ['multipart/form-data'],

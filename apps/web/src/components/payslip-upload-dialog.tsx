@@ -33,6 +33,8 @@ const MAX_BYTES = 5 * 1024 * 1024
 const ACCEPTED_FILES = [
   { type: 'application/pdf', extension: '.pdf' },
   { type: 'image/png', extension: '.png' },
+  { type: 'image/jpeg', extension: '.jpg' },
+  { type: 'image/jpeg', extension: '.jpeg' },
 ]
 
 const isAcceptedFile = (file: File) =>
@@ -45,10 +47,10 @@ const schema = z.object({
   file: z
     .custom<FileList>()
     .refine((files) => files?.length > 0, {
-      message: 'Selecione o arquivo PDF ou PNG',
+      message: 'Selecione o arquivo PDF, PNG ou JPEG',
     })
     .refine((files) => !files?.[0] || isAcceptedFile(files[0]), {
-      message: 'O arquivo precisa ser um PDF ou PNG',
+      message: 'O arquivo precisa ser um PDF, PNG ou JPEG',
     })
     .refine((files) => !files?.[0] || files[0].size <= MAX_BYTES, {
       message: 'O arquivo excede o limite de 5 MB',
@@ -120,7 +122,8 @@ export function PayslipUploadDialog() {
         <DialogHeader>
           <DialogTitle>Enviar holerite</DialogTitle>
           <DialogDescription>
-            Envie o PDF ou um print em PNG do holerite (até 5 MB).
+            Envie o PDF, um print em PNG ou uma foto em JPEG do holerite (até 5
+            MB).
           </DialogDescription>
         </DialogHeader>
         <form
@@ -129,11 +132,11 @@ export function PayslipUploadDialog() {
           noValidate
         >
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="payslip-file">Arquivo (PDF ou PNG)</Label>
+            <Label htmlFor="payslip-file">Arquivo (PDF, PNG ou JPEG)</Label>
             <Input
               id="payslip-file"
               type="file"
-              accept="application/pdf,image/png"
+              accept="application/pdf,image/png,image/jpeg"
               {...register('file')}
             />
             {errors.file && (

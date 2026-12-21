@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 
 import fastifyMultipart from '@fastify/multipart'
 import type { FastifyInstance } from 'fastify'
+import sharp from 'sharp'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
@@ -191,6 +192,46 @@ describe('POST /payslips', () => {
     expect(data).toMatchObject({ status: 'RECOGNIZED', grossCents: 627024, netCents: 297000, fileName: 'holerite.png' })
   }, 30_000)
 
+  it('foto em JPEG é guardada como imagem e lida por OCR', async () => {
+    const jpeg = await sharp(await readFile(BASE_FRIGOSUL_PAYSLIP_PNG)).jpeg({ quality: 90 }).toBuffer()
+    prismaMock.payslip.findUnique.mockResolvedValue(null)
+    prismaMock.payslip.create.mockResolvedValue({ ...row, status: 'RECOGNIZED', fileName: 'holerite.jpg' })
+
+    const res = await upload(uploadParts({ file: jpeg, filename: 'holerite.jpg' }))
+
+    expect(res.statusCode).toBe(201)
+    expect(storageMock.payslipKey).toHaveBeenCalledWith(userA, 'jpg')
+    expect(storageMock.putFile.mock.calls[0][2]).toBe('image/jpeg')
+    const data = prismaMock.payslip.create.mock.calls[0][0].data
+    expect(data).toMatchObject({ status: 'RECOGNIZED', grossCents: 627024, netCents: 297000 })
+  }, 30_000)
+
+  it('foto em pé com orientação EXIF é endireitada antes do OCR', async () => {
+    const upright = await sharp(await readFile(BASE_FRIGOSUL_PAYSLIP_PNG)).rotate(-90).jpeg().withMetadata({ orientation: 6 }).toBuffer()
+    prismaMock.payslip.findUnique.mockResolvedValue(null)
+    prismaMock.payslip.create.mockResolvedValue({ ...row, status: 'RECOGNIZED', fileName: 'foto.jpg' })
+
+    const res = await upload(uploadParts({ file: upright, filename: 'foto.jpg' }))
+
+    expect(res.statusCode).toBe(201)
+    const data = prismaMock.payslip.create.mock.calls[0][0].data
+    expect(data).toMatchObject({ status: 'RECOGNIZED' })
+  }, 30_000)
+
+  it('JPEG acima de 25 MP não chega a ser decodificado', async () => {
+    const huge = await sharp({ create: { width: 6000, height: 5000, channels: 3, background: '#fff' } })
+      .jpeg({ quality: 1 })
+      .toBuffer()
+    prismaMock.payslip.findUnique.mockResolvedValue(null)
+    prismaMock.payslip.create.mockResolvedValue(row)
+
+    const res = await upload(uploadParts({ file: huge, filename: 'enorme.jpg' }))
+
+    expect(res.statusCode).toBe(201)
+    const data = prismaMock.payslip.create.mock.calls[0][0].data
+    expect(data).toMatchObject({ status: 'UNRECOGNIZED' })
+  }, 30_000)
+
   it('PDF é guardado sob uma chave .pdf', async () => {
     prismaMock.payslip.findUnique.mockResolvedValue(null)
     prismaMock.payslip.create.mockResolvedValue(row)
@@ -212,14 +253,14 @@ describe('POST /payslips', () => {
   it('texto renomeado para .pdf dá 400', async () => {
     const res = await upload(uploadParts({ file: Buffer.from('só um texto'), filename: 'falso.pdf' }))
     expect(res.statusCode).toBe(400)
-    expect(res.json().message).toBe('Envie um PDF ou PNG')
+    expect(res.json().message).toBe('Envie um PDF, PNG ou JPEG')
     expect(storageMock.putFile).not.toHaveBeenCalled()
   })
 
   it('sem arquivo dá 400', async () => {
     const res = await upload(uploadParts().slice(0, 2))
     expect(res.statusCode).toBe(400)
-    expect(res.json().message).toBe('Envie um PDF ou PNG')
+    expect(res.json().message).toBe('Envie um PDF, PNG ou JPEG')
   })
 
   it('arquivo de 6 MB dá 413', async () => {

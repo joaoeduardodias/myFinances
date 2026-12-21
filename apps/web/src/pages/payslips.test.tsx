@@ -93,7 +93,7 @@ describe('Payslips', () => {
     renderPage()
     await openDialog(user)
     await user.upload(
-      await screen.findByLabelText('Arquivo (PDF ou PNG)'),
+      await screen.findByLabelText('Arquivo (PDF, PNG ou JPEG)'),
       pdf(6 * 1024 * 1024),
     )
     await user.type(screen.getByLabelText('Competência'), '2026-10')
@@ -102,17 +102,19 @@ describe('Payslips', () => {
     expect(uploadPayslip).not.toHaveBeenCalled()
   })
 
-  it('rejects a file that is neither PDF nor PNG before calling the API', async () => {
+  it('rejects a file that is not PDF, PNG or JPEG before calling the API', async () => {
     const user = userEvent.setup({ applyAccept: false })
     renderPage()
     await openDialog(user)
     await user.upload(
-      await screen.findByLabelText('Arquivo (PDF ou PNG)'),
-      new File(['x'], 'foto.jpg', { type: 'image/jpeg' }),
+      await screen.findByLabelText('Arquivo (PDF, PNG ou JPEG)'),
+      new File(['x'], 'foto.gif', { type: 'image/gif' }),
     )
     await user.type(screen.getByLabelText('Competência'), '2026-10')
     await user.click(screen.getByRole('button', { name: 'Enviar' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent(/PDF ou PNG/)
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'O arquivo precisa ser um PDF, PNG ou JPEG',
+    )
     expect(uploadPayslip).not.toHaveBeenCalled()
   })
 
@@ -123,7 +125,7 @@ describe('Payslips', () => {
     await openDialog(user)
     const file = pdf()
     await user.upload(
-      await screen.findByLabelText('Arquivo (PDF ou PNG)'),
+      await screen.findByLabelText('Arquivo (PDF, PNG ou JPEG)'),
       file,
     )
     await user.type(screen.getByLabelText('Competência'), '2026-10')
@@ -146,7 +148,26 @@ describe('Payslips', () => {
     await openDialog(user)
     const file = new File(['x'], 'holerite.png', { type: 'image/png' })
     await user.upload(
-      await screen.findByLabelText('Arquivo (PDF ou PNG)'),
+      await screen.findByLabelText('Arquivo (PDF, PNG ou JPEG)'),
+      file,
+    )
+    await user.type(screen.getByLabelText('Competência'), '2026-10')
+    await user.click(screen.getByRole('button', { name: 'Enviar' }))
+    await waitFor(() =>
+      expect(uploadPayslip).toHaveBeenCalledWith(
+        expect.objectContaining({ file }),
+      ),
+    )
+  })
+
+  it('uploads a JPEG photo', async () => {
+    const user = userEvent.setup()
+    vi.mocked(uploadPayslip).mockResolvedValue(payslip({ id: 'foto' }))
+    renderPage()
+    await openDialog(user)
+    const file = new File(['x'], 'holerite.jpeg', { type: 'image/jpeg' })
+    await user.upload(
+      await screen.findByLabelText('Arquivo (PDF, PNG ou JPEG)'),
       file,
     )
     await user.type(screen.getByLabelText('Competência'), '2026-10')
@@ -164,7 +185,7 @@ describe('Payslips', () => {
     renderPage()
     await openDialog(user)
     await user.upload(
-      await screen.findByLabelText('Arquivo (PDF ou PNG)'),
+      await screen.findByLabelText('Arquivo (PDF, PNG ou JPEG)'),
       pdf(),
     )
     await user.type(screen.getByLabelText('Competência'), '2026-10')
