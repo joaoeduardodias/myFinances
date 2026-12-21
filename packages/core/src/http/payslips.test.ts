@@ -2,6 +2,7 @@ import { HTTPError, type KyInstance } from 'ky'
 import { describe, expect, it, vi } from 'vitest'
 
 import { configureApi } from './client'
+import { getApiErrorMessage } from './get-api-error-message'
 import {
   DuplicatePayslipError,
   UnreadablePayslipError,
@@ -60,6 +61,14 @@ describe('uploadPayslip', () => {
   it('rethrows the original HTTPError on other 400s', async () => {
     const error = rejectWith(400, { code: 'OTHER' })
     await expect(uploadPayslip(baseInput)).rejects.toBe(error)
+  })
+
+  it('keeps the error body readable after rethrowing other 400s', async () => {
+    const error = rejectWith(400, { message: 'Envie um PDF, PNG ou JPEG' })
+    await expect(uploadPayslip(baseInput)).rejects.toBe(error)
+    expect(await getApiErrorMessage(error, 'fallback')).toBe(
+      'Envie um PDF, PNG ou JPEG',
+    )
   })
 
   it('keeps DuplicatePayslipError on 409', async () => {

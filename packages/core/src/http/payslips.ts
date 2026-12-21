@@ -108,6 +108,18 @@ export async function listPayslips() {
   return payslips
 }
 
+/** Reads a clone, so the rethrown error keeps its body for the message helper. */
+async function readErrorBody(
+  error: HTTPError,
+): Promise<{ code?: unknown; payslipId?: unknown }> {
+  try {
+    const body: unknown = await error.response.clone().json()
+    return typeof body === 'object' && body !== null ? body : {}
+  } catch {
+    return {}
+  }
+}
+
 export async function uploadPayslip(input: UploadPayslipInput) {
   // FormData: o ky/fetch define o Content-Type com o boundary sozinho.
   const body = new FormData()
@@ -124,16 +136,14 @@ export async function uploadPayslip(input: UploadPayslipInput) {
     return payslip
   } catch (error) {
     if (error instanceof HTTPError && error.response.status === 400) {
-      const data = await error.response
-        .json<{ code?: string }>()
-        .catch(() => ({}) as { code?: string })
+      const data = await readErrorBody(error)
       if (data.code === 'PAYSLIP_UNREADABLE') throw new UnreadablePayslipError()
     }
     if (error instanceof HTTPError && error.response.status === 409) {
-      const data = await error.response
-        .json<{ payslipId?: string }>()
-        .catch(() => ({}) as { payslipId?: string })
-      if (data.payslipId) throw new DuplicatePayslipError(data.payslipId)
+      const data = await readErrorBody(error)
+      if (typeof data.payslipId === 'string' && data.payslipId) {
+        throw new DuplicatePayslipError(data.payslipId)
+      }
     }
     throw error
   }
