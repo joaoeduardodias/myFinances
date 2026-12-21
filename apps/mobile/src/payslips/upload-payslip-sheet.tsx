@@ -8,7 +8,7 @@ import {
   uploadPayslip,
 } from '@myfinances/core/http/payslips'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { type Href, router } from 'expo-router'
+import { router } from 'expo-router'
 import { useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { Alert, Text, View } from 'react-native'
@@ -69,8 +69,7 @@ function retakeLabel(source: PayslipSource) {
 }
 
 function openPayslip(id: string) {
-  // The detail route is created by a later task; this cast goes with it.
-  router.push(`/payslip/${id}` as Href)
+  router.push(`/payslip/${id}`)
 }
 
 /** Sends a payslip by photo, gallery image or PDF; an unreadable image asks for a better one. */

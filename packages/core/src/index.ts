@@ -149,6 +149,14 @@ export {
   payslipToFormValues,
 } from './payslip-form'
 export {
+  formatCompetence,
+  PAYSLIP_DELETE_CONFIRM,
+  PAYSLIP_REPROCESS_CONFIRM,
+  PAYSLIP_STATUS_LABELS,
+  payslipFileLabel,
+  payslipReconciliationLabel,
+} from './payslip-presentation'
+export {
   currentMonthRange,
   dueLabel,
   monthProgress,

@@ -1,7 +1,11 @@
 import {
   formatBRL,
-  formatDate,
+  formatCompetence,
   getApiErrorMessage,
+  PAYSLIP_DELETE_CONFIRM,
+  PAYSLIP_REPROCESS_CONFIRM,
+  payslipFileLabel,
+  payslipReconciliationLabel,
   type Sort,
   sortRows,
   toggleSort,
@@ -42,7 +46,6 @@ import {
   type PayslipLine,
   reprocessPayslip,
 } from '@/http/payslips'
-import { formatCompetence } from '@/lib/payslip'
 
 type LineSortColumn = 'description' | 'reference' | 'amount'
 
@@ -188,6 +191,9 @@ export function PayslipDetail() {
 
   const payslip = data?.payslip
   const editable = payslip?.status !== 'RECOGNIZED'
+  const reconciliation = data
+    ? payslipReconciliationLabel(data.payslip.status, data.reconciliation)
+    : null
 
   // Lido de novo, o holerite troca as linhas lançadas à mão: só depois de confirmar.
   function readAgain() {
@@ -240,9 +246,7 @@ export function PayslipDetail() {
                   onClick={openPdf}
                 >
                   <Download aria-hidden />
-                  {payslip.fileName.toLowerCase().endsWith('.png')
-                    ? 'Baixar imagem'
-                    : 'Baixar PDF'}
+                  {payslipFileLabel(payslip.fileName)}
                 </Button>
                 <Button
                   variant="outline"
@@ -257,18 +261,18 @@ export function PayslipDetail() {
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <span>{PAYSLIP_TYPE_LABELS[payslip.type]}</span>
               <PayslipStatusBadge status={payslip.status} />
-              {payslip.status !== 'UNRECOGNIZED' &&
-                (data.reconciliation.matched &&
-                data.reconciliation.transaction ? (
-                  <Badge
-                    variant="outline"
-                    className="border-income/50 text-income"
-                  >
-                    {`Líquido conferido com o depósito de ${formatDate(data.reconciliation.transaction.date)}`}
-                  </Badge>
-                ) : (
-                  <Badge variant="outline">Depósito não encontrado</Badge>
-                ))}
+              {reconciliation && (
+                <Badge
+                  variant="outline"
+                  className={
+                    reconciliation.matched
+                      ? 'border-income/50 text-income'
+                      : undefined
+                  }
+                >
+                  {reconciliation.text}
+                </Badge>
+              )}
             </div>
             <dl className="grid grid-cols-2 gap-4 rounded-lg border p-4 text-sm">
               <div>
@@ -326,15 +330,17 @@ export function PayslipDetail() {
       <AlertDialog open={confirmReprocess} onOpenChange={setConfirmReprocess}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Ler o holerite de novo?</AlertDialogTitle>
+            <AlertDialogTitle>
+              {PAYSLIP_REPROCESS_CONFIRM.title}
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              Os valores lançados à mão serão trocados pelos que estão no PDF.
+              {PAYSLIP_REPROCESS_CONFIRM.message}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancelar</AlertDialogCancel>
             <AlertDialogAction onClick={() => reprocess.mutate()}>
-              Ler de novo
+              {PAYSLIP_REPROCESS_CONFIRM.action}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -343,16 +349,15 @@ export function PayslipDetail() {
       <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Excluir este holerite?</AlertDialogTitle>
+            <AlertDialogTitle>{PAYSLIP_DELETE_CONFIRM.title}</AlertDialogTitle>
             <AlertDialogDescription>
-              O arquivo e os valores lançados serão removidos. Esta ação não
-              pode ser desfeita.
+              {PAYSLIP_DELETE_CONFIRM.message}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancelar</AlertDialogCancel>
             <AlertDialogAction onClick={() => remove.mutate()}>
-              Excluir
+              {PAYSLIP_DELETE_CONFIRM.action}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

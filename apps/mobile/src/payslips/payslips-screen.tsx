@@ -1,12 +1,15 @@
-import { formatBRL } from '@myfinances/core'
+import {
+  formatBRL,
+  formatCompetence,
+  PAYSLIP_STATUS_LABELS,
+} from '@myfinances/core'
 import {
   listPayslips,
   PAYSLIP_TYPE_LABELS,
   type Payslip,
-  type PayslipStatus,
 } from '@myfinances/core/http/payslips'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { type Href, router } from 'expo-router'
+import { router } from 'expo-router'
 import { useState } from 'react'
 import {
   ActivityIndicator,
@@ -22,26 +25,13 @@ import { SubmitButton } from '@/components/submit-button'
 
 import { UploadPayslipSheet } from './upload-payslip-sheet'
 
-const STATUS_LABELS: Record<PayslipStatus, string> = {
-  UNRECOGNIZED: 'Não reconhecido',
-  RECOGNIZED: 'Reconhecido',
-  MANUAL: 'Manual',
-}
-
-/** '2026-10' as '10/2026'. */
-function formatCompetence(competence: string) {
-  const [year, month] = competence.split('-')
-  return `${month}/${year}`
-}
-
 function PayslipRow({ payslip }: { payslip: Payslip }) {
   const competence = formatCompetence(payslip.competence)
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`Holerite ${competence}`}
-      // The detail route is created by a later task; this cast goes with it.
-      onPress={() => router.push(`/payslip/${payslip.id}` as Href)}
+      onPress={() => router.push(`/payslip/${payslip.id}`)}
       className="min-h-14 flex-row items-center justify-between gap-3 rounded-lg border border-border bg-card px-4 py-3 active:opacity-80"
     >
       <View className="gap-0.5">
@@ -57,7 +47,7 @@ function PayslipRow({ payslip }: { payslip: Payslip }) {
           {payslip.netCents === null ? '—' : formatBRL(payslip.netCents)}
         </Text>
         <Text className="font-label text-sm text-muted-foreground">
-          {STATUS_LABELS[payslip.status]}
+          {PAYSLIP_STATUS_LABELS[payslip.status]}
         </Text>
       </View>
     </Pressable>
