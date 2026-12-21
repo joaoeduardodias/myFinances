@@ -9,7 +9,7 @@ export function FinoAvatar({ size = 64 }: { size?: number }) {
       source={fino}
       accessibilityLabel="Fino, mascote do FINORA"
       accessibilityRole="image"
-      className="rounded-full border-2 border-border bg-white"
+      className="rounded-full border-2 border-primary/30 bg-white"
       style={{ width: size, height: size }}
     />
   )

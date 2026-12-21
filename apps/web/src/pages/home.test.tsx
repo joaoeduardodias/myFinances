@@ -229,6 +229,11 @@ describe('Home', () => {
     const card = await screen.findByRole('region', {
       name: 'Conte sobre você (2 min)',
     })
+    expect(
+      within(card).getByText(
+        '4 perguntas rápidas sobre renda, família e prioridade ajustam sua reserva de emergência e as dicas do consultor.',
+      ),
+    ).toBeInTheDocument()
     expect(within(card).getByRole('link', { name: 'Começar' })).toHaveAttribute(
       'href',
       '/boas-vindas',

@@ -6,6 +6,7 @@ import {
   MAIN_PRIORITIES,
   MAX_DEPENDENTS,
   MAX_INCOME_CENTS,
+  incomeRangeFor,
 } from '@myfinances/core/onboarding'
 import { z } from 'zod'
 
@@ -26,10 +27,17 @@ export const answersSchema = z.object({
 })
 
 /** Uma etapa por vez: só os campos que vieram mudam. */
-export const profileUpdateSchema = answersSchema.partial().extend({
-  complete: z.literal(true).optional(),
-  dismiss: z.literal(true).optional(),
-})
+export const profileUpdateSchema = answersSchema
+  .partial()
+  .extend({
+    complete: z.literal(true).optional(),
+    dismiss: z.literal(true).optional(),
+  })
+  .refine(
+    ({ monthlyIncomeCents, incomeRange }) =>
+      monthlyIncomeCents == null || incomeRange == null || incomeRangeFor(monthlyIncomeCents) === incomeRange,
+    { message: 'A renda informada não está na faixa escolhida.', path: ['incomeRange'] },
+  )
 
 export const profileResponseSchema = z.object({
   answers: answersSchema,

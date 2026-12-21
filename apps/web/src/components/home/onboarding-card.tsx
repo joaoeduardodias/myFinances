@@ -37,8 +37,8 @@ export function OnboardingCard() {
           Conte sobre você (2 min)
         </h2>
         <p className="text-muted-foreground text-sm">
-          Algumas perguntas ajustam sua reserva de emergência e o jeito do
-          consultor falar com você.
+          4 perguntas rápidas sobre renda, família e prioridade ajustam sua
+          reserva de emergência e as dicas do consultor.
         </p>
         {error && (
           <p role="alert" className="text-destructive text-sm">

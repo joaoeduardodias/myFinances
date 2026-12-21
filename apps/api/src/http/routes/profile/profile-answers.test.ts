@@ -144,12 +144,22 @@ describe('PATCH /profile', () => {
     expect(update.dismissedAt).toBeInstanceOf(Date)
   })
 
+  it('accepts an income at the top of its range', async () => {
+    const res = await call('PATCH', { monthlyIncomeCents: 350_000, incomeRange: 'UP_TO_3500' })
+    expect(res.statusCode).toBe(200)
+  })
+
   it.each([
     ['21 dependents', { dependentsCount: 21 }, 'Informe de 0 a 20 dependentes.'],
     ['negative dependents', { dependentsCount: -1 }, 'Informe de 0 a 20 dependentes.'],
     ['a zero income', { monthlyIncomeCents: 0 }, 'Informe um valor entre R$ 0,01 e R$ 1.000.000,00.'],
     ['a too high income', { monthlyIncomeCents: 100_000_001 }, 'Informe um valor entre R$ 0,01 e R$ 1.000.000,00.'],
     ['a repeated activity', { activities: ['FREELANCE', 'FREELANCE'] }, 'Marque cada atividade uma vez.'],
+    [
+      'an income outside its range',
+      { monthlyIncomeCents: 1_035_000, incomeRange: 'UP_TO_3500' },
+      'A renda informada não está na faixa escolhida.',
+    ],
     ['an unknown range', { incomeRange: 'LOTTERY' }, null],
     ['an unknown household', { household: 'CASTLE' }, null],
     ['an unknown priority', { mainPriority: 'NOTHING' }, null],

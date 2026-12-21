@@ -32,6 +32,45 @@ export function renderTokensCss(): string {
   return `${header}${root}\n${dark}`
 }
 
+const HEX_COLOR = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i
+
+/** "61 190 143" for #3DBE8F; null for a value that is not a solid hex color. */
+function rgbChannels(value: string): string | null {
+  const match = HEX_COLOR.exec(value)
+  if (!match) return null
+  return match
+    .slice(1)
+    .map((pair) => Number.parseInt(pair, 16))
+    .join(' ')
+}
+
+const isSolid = (name: TokenName) =>
+  rgbChannels(themes.light[name]) !== null &&
+  rgbChannels(themes.dark[name]) !== null
+
+/**
+ * The app's variables (NativeWind `vars`): each solid token also gets its rgb
+ * channels, which `tailwindColors` reads so `bg-primary/10` can apply alpha.
+ */
+export function toNativeVariables(
+  theme: Record<TokenName, string>,
+): Record<string, string> {
+  const channels = tokenNames
+    .filter(isSolid)
+    .map((name) => [`--${name}-rgb`, rgbChannels(theme[name])])
+  return { ...toCssVariables(theme), ...Object.fromEntries(channels) }
+}
+
+/**
+ * Tailwind 3 (the app) cannot apply an opacity modifier to `var(--x)`: the
+ * class is dropped and a border falls back to black. Solid tokens go through
+ * their channels; tokens that already carry alpha stay plain.
+ */
 export const tailwindColors: Record<TokenName, string> = Object.fromEntries(
-  tokenNames.map((name) => [name, `var(--${name})`]),
+  tokenNames.map((name) => [
+    name,
+    isSolid(name)
+      ? `rgb(var(--${name}-rgb) / <alpha-value>)`
+      : `var(--${name})`,
+  ]),
 ) as Record<TokenName, string>

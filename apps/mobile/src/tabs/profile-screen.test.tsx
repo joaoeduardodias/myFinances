@@ -67,8 +67,13 @@ describe('Profile tab', () => {
     const { store } = createMemoryStore({ [REFRESH_TOKEN_KEY]: 'refresh-1' })
     await renderTabsApp(store, '/profile')
 
+    expect(
+      await screen.findByText(
+        'Renda, família e prioridade: ajustam a reserva e o consultor',
+      ),
+    ).toBeTruthy()
     await fireEvent.press(
-      await screen.findByRole('button', { name: 'Suas respostas' }),
+      screen.getByRole('button', { name: 'Suas respostas' }),
     )
 
     expect(screen).toHavePathname('/onboarding')
