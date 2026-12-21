@@ -232,6 +232,58 @@ describe('POST /payslips', () => {
     expect(data).toMatchObject({ status: 'UNRECOGNIZED' })
   }, 30_000)
 
+  it('com requireRecognized, imagem sem leitura dá 400 e não grava nada', async () => {
+    const blank = await sharp({ create: { width: 100, height: 100, channels: 3, background: '#fff' } })
+      .png()
+      .toBuffer()
+    prismaMock.payslip.findUnique.mockResolvedValue(null)
+
+    const res = await upload([
+      ...uploadParts({ file: blank, filename: 'branco.png' }),
+      { name: 'requireRecognized', value: 'true' },
+    ])
+
+    expect(res.statusCode).toBe(400)
+    expect(res.json()).toMatchObject({
+      message: 'Não deu para ler o holerite nesta imagem.',
+      code: 'PAYSLIP_UNREADABLE',
+    })
+    expect(storageMock.putFile).not.toHaveBeenCalled()
+    expect(prismaMock.payslip.create).not.toHaveBeenCalled()
+  }, 30_000)
+
+  it('com requireRecognized, imagem lida nasce RECOGNIZED', async () => {
+    const png = await readFile(BASE_FRIGOSUL_PAYSLIP_PNG)
+    prismaMock.payslip.findUnique.mockResolvedValue(null)
+    prismaMock.payslip.create.mockResolvedValue({ ...row, status: 'RECOGNIZED', fileName: 'holerite.png' })
+
+    const res = await upload([
+      ...uploadParts({ file: png, filename: 'holerite.png' }),
+      { name: 'requireRecognized', value: 'true' },
+    ])
+
+    expect(res.statusCode).toBe(201)
+    expect(res.json().payslip.status).toBe('RECOGNIZED')
+    expect(prismaMock.payslip.create.mock.calls[0][0].data).toMatchObject({ status: 'RECOGNIZED' })
+  }, 30_000)
+
+  it('com requireRecognized, arquivo repetido dá 409 antes da leitura', async () => {
+    prismaMock.payslip.findUnique.mockResolvedValue({ id: existingId })
+
+    const res = await upload([...uploadParts(), { name: 'requireRecognized', value: 'true' }])
+
+    expect(res.statusCode).toBe(409)
+    expect(res.json()).toMatchObject({ payslipId: existingId })
+    expect(storageMock.putFile).not.toHaveBeenCalled()
+  })
+
+  it('requireRecognized com valor desconhecido dá 400', async () => {
+    const res = await upload([...uploadParts(), { name: 'requireRecognized', value: 'sim' }])
+
+    expect(res.statusCode).toBe(400)
+    expect(storageMock.putFile).not.toHaveBeenCalled()
+  })
+
   it('PDF é guardado sob uma chave .pdf', async () => {
     prismaMock.payslip.findUnique.mockResolvedValue(null)
     prismaMock.payslip.create.mockResolvedValue(row)
