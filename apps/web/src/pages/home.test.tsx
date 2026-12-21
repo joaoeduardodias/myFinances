@@ -391,6 +391,47 @@ describe('Home', () => {
     expect(screen.queryByText(/via Pluggy/)).not.toBeInTheDocument()
   })
 
+  it('eye hides every money value on the page', async () => {
+    localStorage.setItem(HIDE_VALUES_STORAGE_KEY, 'true')
+    vi.mocked(getAdvisor).mockResolvedValue({
+      summary: {
+        day: '2026-10-22',
+        points: ['Sobra R$ 1.234,56 este mês'],
+      },
+      questionsAvailable: true,
+      messages: [
+        { role: 'USER', text: 'posso gastar R$ 300?', proposals: null },
+        {
+          role: 'ASSISTANT',
+          text: 'Pode, sobram R$ 1.234,56.',
+          proposals: [
+            { kind: 'CATEGORY', category: 'Delivery', targetCents: 30000 },
+          ],
+        },
+      ],
+      profile: { household: null, dependentsCount: null, adviceStyle: null },
+      goals: [
+        {
+          id: 'g1',
+          target: { kind: 'CATEGORY', category: 'Mercado', targetCents: 80000 },
+          startMonth: '2026-09',
+          months: [
+            { month: '2026-09', value: 70000, met: true, partial: false },
+            { month: '2026-10', value: 45000, met: true, partial: true },
+          ],
+        },
+      ],
+    })
+    const { container } = renderHome()
+    const left = await screen.findByRole('region', { name: 'Sobra do mês' })
+    await screen.findByText('Sobra R$ ••••• este mês')
+    expect(screen.getByText(/Mercado até R\$ •••••/)).toBeInTheDocument()
+    expect(left.textContent).not.toMatch(/R\$\s?\d/)
+    expect(within(left).getByText('Contas do mês (4)')).toBeInTheDocument()
+    expect(container.innerHTML).not.toMatch(/R\$\s?\d/)
+    expect(container.textContent).not.toMatch(/R\$\s?\d/)
+  })
+
   it('shows the month credits, debits and card purchases against the previous month', async () => {
     renderHome()
     const month = await screen.findByRole('region', {

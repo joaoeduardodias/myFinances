@@ -23,7 +23,7 @@ export function MonthLeftCard({ data }: { data: Dashboard }) {
       aria-labelledby="month-left-title"
       className="gap-4 px-6 py-5"
     >
-      <h2 id="month-left-title" className={`${label} flex items-center gap-2`}>
+      <h2 id="month-left-title" className={label}>
         Sobra do mês
       </h2>
       <p className="text-4xl font-semibold tabular-nums">
