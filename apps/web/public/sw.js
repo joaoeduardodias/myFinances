@@ -26,7 +26,7 @@ self.addEventListener('notificationclick', (event) => {
         includeUncontrolled: true,
       })
       if (tabs.length > 0) return tabs[0].focus()
-      return self.clients.openWindow('/')
+      return self.clients.openWindow('/avisos')
     })(),
   )
 })

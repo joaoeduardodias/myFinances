@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
@@ -41,7 +42,12 @@ function setup(unreadCount: number, notifications: AppNotification[]) {
   })
   render(
     <QueryClientProvider client={client}>
-      <NotificationsBell />
+      <MemoryRouter>
+        <Routes>
+          <Route path="/" element={<NotificationsBell />} />
+          <Route path="/avisos" element={<p>Página de avisos</p>} />
+        </Routes>
+      </MemoryRouter>
     </QueryClientProvider>,
   )
 }
@@ -65,13 +71,58 @@ describe('NotificationsBell', () => {
     expect(screen.queryByTestId('notifications-badge')).not.toBeInTheDocument()
   })
 
-  it('abrir o menu lista os avisos e marca como lidos uma vez', async () => {
+  it('abrir o menu não marca como lidos', async () => {
     setup(2, [item({}), item({ id: 'n2', title: 'Lazer estourou' })])
     await screen.findByText('2')
     await userEvent.click(screen.getByRole('button', { name: /^Avisos/ }))
     expect(await screen.findByText('Mercado em 80%')).toBeInTheDocument()
     expect(screen.getByText('Lazer estourou')).toBeInTheDocument()
+    expect(markNotificationsRead).not.toHaveBeenCalled()
+  })
+
+  it('mostra só os 5 mais recentes', async () => {
+    setup(
+      0,
+      Array.from({ length: 7 }, (_, i) =>
+        item({ id: `n${i}`, title: `Aviso ${i}`, read: true }),
+      ),
+    )
+    await waitFor(() => expect(getNotifications).toHaveBeenCalled())
+    await userEvent.click(screen.getByRole('button', { name: /^Avisos/ }))
+    expect(await screen.findByText('Aviso 0')).toBeInTheDocument()
+    expect(screen.getByText('Aviso 4')).toBeInTheDocument()
+    expect(screen.queryByText('Aviso 5')).not.toBeInTheDocument()
+    expect(screen.queryByText('Aviso 6')).not.toBeInTheDocument()
+  })
+
+  it("'Marcar lidas' marca uma vez", async () => {
+    setup(2, [item({}), item({ id: 'n2', title: 'Lazer estourou' })])
+    await screen.findByText('2')
+    await userEvent.click(screen.getByRole('button', { name: /^Avisos/ }))
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: 'Marcar lidas' }),
+    )
     await waitFor(() => expect(markNotificationsRead).toHaveBeenCalledTimes(1))
+  })
+
+  it("não oferece 'Marcar lidas' com 0 não lidos", async () => {
+    setup(0, [item({ read: true })])
+    await waitFor(() => expect(getNotifications).toHaveBeenCalled())
+    await userEvent.click(screen.getByRole('button', { name: /^Avisos/ }))
+    await screen.findByText('Mercado em 80%')
+    expect(
+      screen.queryByRole('menuitem', { name: 'Marcar lidas' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it("'Ver todos' leva a /avisos", async () => {
+    setup(0, [item({ read: true })])
+    await waitFor(() => expect(getNotifications).toHaveBeenCalled())
+    await userEvent.click(screen.getByRole('button', { name: /^Avisos/ }))
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: 'Ver todos' }),
+    )
+    expect(await screen.findByText('Página de avisos')).toBeInTheDocument()
   })
 
   it('não marca como lidos com 0 não lidos', async () => {
