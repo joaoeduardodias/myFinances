@@ -44,6 +44,7 @@ export function SessionStack() {
         <Stack.Screen name="cards" />
         <Stack.Screen name="card/[id]" />
         <Stack.Screen name="recurring" />
+        <Stack.Screen name="payslips" />
         <Stack.Screen name="recurrence/[id]" />
         <Stack.Screen name="recurrence-form" />
         <Stack.Screen name="holdings" />

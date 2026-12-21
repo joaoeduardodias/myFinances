@@ -109,6 +109,19 @@ export function ProfileScreen() {
       </Pressable>
       <Pressable
         accessibilityRole="button"
+        accessibilityLabel="Holerites"
+        onPress={() => router.push('/payslips')}
+        className="min-h-12 justify-center rounded-lg border border-border bg-card px-4"
+      >
+        <Text className="font-label-strong text-base text-foreground">
+          Holerites
+        </Text>
+        <Text className="font-label text-sm text-muted-foreground">
+          Envie por foto ou PDF e confira o líquido
+        </Text>
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
         accessibilityLabel="Patrimônio e dívidas"
         onPress={() => router.push('/holdings')}
         className="min-h-12 justify-center rounded-lg border border-border bg-card px-4"

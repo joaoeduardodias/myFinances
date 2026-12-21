@@ -29,6 +29,7 @@ import GoalDetailRoute from '../../app/goal/[id]'
 import GoalNewRoute from '../../app/goal-new'
 import HoldingsRoute from '../../app/holdings'
 import OnboardingRoute from '../../app/onboarding'
+import PayslipsRoute from '../../app/payslips'
 import PlanningRoute from '../../app/planning'
 import RecurrenceDetailRoute from '../../app/recurrence/[id]'
 import RecurrenceFormRoute from '../../app/recurrence-form'
@@ -137,6 +138,7 @@ const tabRoutes = {
   cards: CardsRoute,
   'card/[id]': CardDetailRoute,
   recurring: RecurringRoute,
+  payslips: PayslipsRoute,
   'recurrence/[id]': RecurrenceDetailRoute,
   'recurrence-form': RecurrenceFormRoute,
   holdings: HoldingsRoute,
