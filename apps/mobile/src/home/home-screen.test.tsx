@@ -167,6 +167,7 @@ interface Answers {
   profile?: () => Response
   advisor?: () => Response
   goals?: unknown[]
+  notifications?: () => Response
   profileAnswers?: () => Response
 }
 
@@ -222,6 +223,12 @@ function handle(answers: Answers = {}) {
         goals: answers.goals ?? [],
         freeSurplusCents: null,
       })
+    }
+    if (path.endsWith('/notifications')) {
+      return (
+        answers.notifications?.() ??
+        jsonResponse(200, { notifications: [], unreadCount: 0 })
+      )
     }
     if (path.endsWith('/sync')) return jsonResponse(200, { synced: 0 })
     return jsonResponse(404, { message: 'not found' })
@@ -752,5 +759,66 @@ describe('Home tab', () => {
     await screen.findByRole('button', { name: 'Mostrar valores' })
     expect(card.queryAllByText(/R\$\s?\d/)).toHaveLength(0)
     expect(card.getByText('40,5%')).toBeOnTheScreen()
+  })
+
+  describe('notifications bell', () => {
+    const unread = (unreadCount: number) => () =>
+      jsonResponse(200, { notifications: [], unreadCount })
+
+    it('shows the unread count on the badge', async () => {
+      await renderHome({ notifications: unread(3) })
+
+      const bell = await screen.findByLabelText('Avisos (3 não lidos)')
+      expect(within(bell).getByText('3')).toBeOnTheScreen()
+    })
+
+    it('caps the badge at 9+', async () => {
+      await renderHome({ notifications: unread(12) })
+
+      const bell = await screen.findByLabelText('Avisos (12 não lidos)')
+      expect(within(bell).getByText('9+')).toBeOnTheScreen()
+    })
+
+    it('shows no badge without unread notifications', async () => {
+      const { stub } = await renderHome({ notifications: unread(0) })
+
+      const bell = await screen.findByLabelText('Avisos')
+      await waitFor(() =>
+        expect(stub.calls.some((c) => c.path.endsWith('/notifications'))).toBe(
+          true,
+        ),
+      )
+      expect(within(bell).queryByText('0')).toBeNull()
+      expect(screen.queryByLabelText(/não lidos/)).toBeNull()
+    })
+
+    it('opens the notifications center when pressed', async () => {
+      const { app } = await renderHome({ notifications: unread(1) })
+
+      await fireEvent.press(
+        await screen.findByLabelText('Avisos (1 não lidos)'),
+      )
+
+      expect(app.getPathname()).toBe('/notifications')
+    })
+
+    it('keeps the greeting and a badge-less bell when the request fails', async () => {
+      const { stub } = await renderHome({
+        notifications: () => jsonResponse(500, { message: 'boom' }),
+      })
+
+      expect(
+        await screen.findByRole('header', {
+          name: /^(Bom dia|Boa tarde|Boa noite), João$/,
+        }),
+      ).toBeOnTheScreen()
+      await waitFor(() =>
+        expect(stub.calls.some((c) => c.path.endsWith('/notifications'))).toBe(
+          true,
+        ),
+      )
+      expect(screen.getByLabelText('Avisos')).toBeOnTheScreen()
+      expect(screen.queryByLabelText(/não lidos/)).toBeNull()
+    })
   })
 })
