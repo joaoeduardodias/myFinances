@@ -43,12 +43,21 @@ const INVALIDATED_KEYS = ['recurrences', 'recurrence', 'dashboard']
 
 function useRecurrenceMutation<T, R = unknown>(
   run: (arg: T) => Promise<R>,
-  { failure, onDone }: { failure: string; onDone?: (result: R) => void },
+  {
+    failure,
+    onDone,
+    beforeInvalidate,
+  }: {
+    failure: string
+    onDone?: (result: R) => void
+    beforeInvalidate?: () => void
+  },
 ) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (arg: T) => run(arg),
     onSuccess: async (result) => {
+      beforeInvalidate?.()
       await Promise.all(
         INVALIDATED_KEYS.map((key) =>
           queryClient.invalidateQueries({ queryKey: [key] }),
@@ -145,9 +154,11 @@ export function RecurrenceDetailScreen() {
   const queryClient = useQueryClient()
   const [refreshing, setRefreshing] = useState(false)
   const [sheet, setSheet] = useState<'pick' | 'linked' | null>(null)
+  const [deleted, setDeleted] = useState(false)
   const { data, isPending, isError, refetch } = useQuery({
     queryKey: ['recurrence', id],
     queryFn: () => getRecurrence(id),
+    enabled: !deleted,
   })
 
   const unlink = useRecurrenceMutation(
@@ -177,6 +188,12 @@ export function RecurrenceDetailScreen() {
   const remove = useRecurrenceMutation(() => deleteRecurrence(id), {
     onDone: () => router.back(),
     failure: 'Não foi possível apagar. Tente novamente.',
+    // The screen stays mounted until the back navigation ends: drop the deleted
+    // recurrence before invalidating, or it is refetched (404) and flashes an error.
+    beforeInvalidate: () => {
+      setDeleted(true)
+      queryClient.removeQueries({ queryKey: ['recurrence', id] })
+    },
   })
 
   const busy =

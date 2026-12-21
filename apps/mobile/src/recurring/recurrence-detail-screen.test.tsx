@@ -403,9 +403,14 @@ describe('RecurrenceDetailScreen', () => {
     buttons.find((b) => b.text === 'Apagar')?.onPress?.()
 
     await waitFor(() => expect(router.back).toHaveBeenCalled())
+    // One GET (initial load) + one DELETE: the deleted recurrence is never
+    // refetched (it would 404 and flash an error).
     expect(
-      stub.calls.filter((c) => c.path === '/recurrences/rent').length,
-    ).toBeGreaterThan(1)
+      stub.calls.filter((c) => c.path === '/recurrences/rent'),
+    ).toHaveLength(2)
+    expect(
+      screen.queryByText('Não foi possível carregar o detalhe.'),
+    ).not.toBeOnTheScreen()
   })
 
   it('does not delete when the confirmation is cancelled', async () => {
