@@ -44,10 +44,20 @@ export interface FlowMonth {
   cardCents: number
 }
 
+/** Dinheiro que sobra no mês: caixa + investimentos − faturas − contas ainda não pagas. */
+export interface MonthLeft {
+  totalCents: number
+  cashCents: number
+  investmentsCents: number
+  cardBillsCents: number
+  billsCents: number
+  billsCount: number
+}
+
 export interface Dashboard {
   today: IsoDate
   balanceCents: number
-  netWorthCents: number
+  monthLeft: MonthLeft
   nextIncome: {
     recurrenceId: string
     description: string
