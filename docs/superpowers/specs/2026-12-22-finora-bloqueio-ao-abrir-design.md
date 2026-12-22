@@ -18,7 +18,7 @@ O João quer que o app peça o desbloqueio a cada abertura. Face ID no iPhone fi
 - Aparelho sem senha nem biometria cadastrada: a opção aparece desabilitada com o motivo.
 - Com a opção ligada e sessão ativa, o app fica coberto pela tela de bloqueio:
   - ao abrir do zero;
-  - ao voltar do segundo plano depois de **1 minuto ou mais** fora (proposta minha: o iPhone mantém o app vivo por dias, e travar só no início do zero quase nunca travaria). Trocar de app por segundos não trava.
+  - ao voltar do segundo plano depois de **3 minutos ou mais** fora (decisão do João; o iPhone mantém o app vivo por dias, e travar só no início do zero quase nunca travaria). Trocar de app por segundos não trava.
 - A tela de bloqueio pede o desbloqueio sozinha ao aparecer; cancelou ou falhou, fica com "Desbloquear" e "Sair" (sair encerra a sessão, como no Perfil).
 - Sem sessão (login, boas-vindas) não há bloqueio.
 - A preferência fica no aparelho (AsyncStorage, como o tema e o olho). Enquanto não foi lida, o app fica coberto (falha fechada, como o olho).
