@@ -26,7 +26,7 @@ function ServerUnavailable({ onRetry }: { onRetry: () => void }) {
 /** Portão de sessão: sem sessão só o grupo `(auth)` existe; com ela, o app. */
 export function SessionStack() {
   const { status, retry } = useAuth()
-  const { locked } = useAppLock()
+  const { locked, covered } = useAppLock()
 
   if (status === 'restoring') {
     return (
@@ -64,7 +64,7 @@ export function SessionStack() {
           <Stack.Screen name="(auth)" />
         </Stack.Protected>
       </Stack>
-      {signedIn && locked ? <LockScreen /> : null}
+      {signedIn && (locked || covered) ? <LockScreen /> : null}
     </>
   )
 }

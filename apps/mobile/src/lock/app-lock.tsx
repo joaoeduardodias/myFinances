@@ -22,6 +22,8 @@ interface AppLockContextValue {
   enabled: boolean
   /** True while the app must stay covered (also before the preference is read). */
   locked: boolean
+  /** Covered without asking: away from the screen with the option on. */
+  covered: boolean
   /** Whether the device has a passcode or biometrics; null until known. */
   available: boolean | null
   unlock(): Promise<void>
@@ -33,6 +35,7 @@ interface AppLockContextValue {
 const DEFAULT_VALUE: AppLockContextValue = {
   enabled: false,
   locked: false,
+  covered: false,
   available: null,
   unlock: async () => {},
   setEnabled: async () => false,
@@ -67,6 +70,9 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
   // A cold start begins locked; an unlock lasts until the next long trip away.
   const [lockedUntilUnlock, setLockedUntilUnlock] = useState(true)
   const [available, setAvailable] = useState<boolean | null>(null)
+  // Leaving the screen covers it at once, so the app switcher snapshot and the
+  // first frame back never show values; whether to ask is decided on return.
+  const [covered, setCovered] = useState(false)
   const enabledRef = useRef(false)
   // The system prompt itself sends the app to the background on iOS: while it
   // is open, leaving and coming back must not count as a trip away.
@@ -98,8 +104,9 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {
       if (promptOpen.current) return
-      if (state === 'background') {
-        backgroundedAt.current = Date.now()
+      if (state === 'background' || state === 'inactive') {
+        if (state === 'background') backgroundedAt.current = Date.now()
+        if (enabledRef.current) setCovered(true)
         return
       }
       if (state !== 'active') return
@@ -108,6 +115,7 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
         shouldLockOnReturn(backgroundedAt.current, Date.now())
       backgroundedAt.current = null
       if (lock) setLockedUntilUnlock(true)
+      setCovered(false)
     })
     return () => subscription.remove()
   }, [])
@@ -144,11 +152,20 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
     () => ({
       enabled,
       locked: !loaded || (enabled && lockedUntilUnlock),
+      covered,
       available,
       unlock,
       setEnabled,
     }),
-    [enabled, loaded, lockedUntilUnlock, available, unlock, setEnabled],
+    [
+      enabled,
+      loaded,
+      lockedUntilUnlock,
+      covered,
+      available,
+      unlock,
+      setEnabled,
+    ],
   )
 
   return (

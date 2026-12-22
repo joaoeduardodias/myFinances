@@ -192,4 +192,45 @@ describe('app lock', () => {
     expect(screen.queryByText('FINORA bloqueado')).not.toBeOnTheScreen()
     expect(authenticate).not.toHaveBeenCalled()
   })
+
+  it('draws the lock screen in its own modal, above any open sheet', async () => {
+    authenticate.mockResolvedValueOnce({ success: false, error: 'user_cancel' })
+    await AsyncStorage.setItem(APP_LOCK_STORAGE_KEY, 'true')
+    await openSignedIn()
+    await screen.findByText('FINORA bloqueado')
+
+    const cover = screen.getByTestId('app-lock-cover')
+    expect(cover.type).toBe('Modal')
+    expect(cover.props.visible).toBe(true)
+  })
+
+  it('covers the app without asking while it is away', async () => {
+    await AsyncStorage.setItem(APP_LOCK_STORAGE_KEY, 'true')
+    await openSignedIn()
+    await screen.findByText('Tela inicial')
+    expect(screen.queryByTestId('app-lock-cover')).not.toBeOnTheScreen()
+
+    await act(async () => {
+      for (const handler of appStateHandlers) handler('inactive')
+    })
+
+    expect(screen.getByTestId('app-lock-cover')).toBeOnTheScreen()
+    expect(screen.queryByText('FINORA bloqueado')).not.toBeOnTheScreen()
+    expect(authenticate).toHaveBeenCalledTimes(1)
+
+    await goAway(1_000_000)
+    await comeBack(1_060_000)
+
+    expect(screen.queryByTestId('app-lock-cover')).not.toBeOnTheScreen()
+    expect(authenticate).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not cover the app when the option is off', async () => {
+    await openSignedIn()
+    await screen.findByText('Tela inicial')
+
+    await goAway(1_000_000)
+
+    expect(screen.queryByTestId('app-lock-cover')).not.toBeOnTheScreen()
+  })
 })
