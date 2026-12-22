@@ -26,3 +26,11 @@ jest.mock('expo-image-picker', () => ({
   launchImageLibraryAsync: jest.fn(),
 }))
 jest.mock('expo-document-picker', () => ({ getDocumentAsync: jest.fn() }))
+
+// Device unlock is a native module; tests set the result of each call. The
+// default device has a passcode and accepts the unlock.
+jest.mock('expo-local-authentication', () => ({
+  SecurityLevel: { NONE: 0, SECRET: 1, BIOMETRIC_WEAK: 2, BIOMETRIC_STRONG: 3 },
+  getEnrolledLevelAsync: jest.fn(async () => 1),
+  authenticateAsync: jest.fn(async () => ({ success: true })),
+}))
