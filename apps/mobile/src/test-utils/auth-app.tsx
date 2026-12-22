@@ -11,6 +11,7 @@ import {
 } from '@/auth/session'
 import { SessionStack } from '@/auth/session-stack'
 import { HideValuesProvider } from '@/components/hide-values'
+import { AppLockProvider } from '@/lock/app-lock'
 import { ThemeProvider } from '@/theme/theme-provider'
 import * as AuthLayout from '../../app/(auth)/_layout'
 import LoginRoute from '../../app/(auth)/login'
@@ -185,9 +186,11 @@ function renderApp(
       <ThemeProvider>
         <HideValuesProvider>
           <QueryClientProvider client={queryClient}>
-            <AuthProvider session={session}>
-              <SessionStack />
-            </AuthProvider>
+            <AppLockProvider>
+              <AuthProvider session={session}>
+                <SessionStack />
+              </AuthProvider>
+            </AppLockProvider>
           </QueryClientProvider>
         </HideValuesProvider>
       </ThemeProvider>
