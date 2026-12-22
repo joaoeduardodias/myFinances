@@ -9,6 +9,7 @@ import { SessionStack } from '@/auth/session-stack'
 import { HideValuesProvider } from '@/components/hide-values'
 import { session } from '@/http/api'
 import { queryClient } from '@/http/query-client'
+import { AppLockProvider } from '@/lock/app-lock'
 import { fontAssets } from '@/theme/fonts'
 import { ThemeProvider, useTheme } from '@/theme/theme-provider'
 
@@ -23,9 +24,11 @@ function ThemedStack() {
       <StatusBar style={resolved === 'dark' ? 'light' : 'dark'} />
       <HideValuesProvider>
         <QueryClientProvider client={queryClient}>
-          <AuthProvider session={session}>
-            <SessionStack />
-          </AuthProvider>
+          <AppLockProvider>
+            <AuthProvider session={session}>
+              <SessionStack />
+            </AuthProvider>
+          </AppLockProvider>
         </QueryClientProvider>
       </HideValuesProvider>
     </>

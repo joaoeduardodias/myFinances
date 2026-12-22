@@ -2,6 +2,8 @@ import { Stack } from 'expo-router'
 import { ActivityIndicator, Text, View } from 'react-native'
 
 import { SubmitButton } from '@/components/submit-button'
+import { useAppLock } from '@/lock/app-lock'
+import { LockScreen } from '@/lock/lock-screen'
 import { useAuth } from './auth-provider'
 
 function ServerUnavailable({ onRetry }: { onRetry: () => void }) {
@@ -24,6 +26,7 @@ function ServerUnavailable({ onRetry }: { onRetry: () => void }) {
 /** Portão de sessão: sem sessão só o grupo `(auth)` existe; com ela, o app. */
 export function SessionStack() {
   const { status, retry } = useAuth()
+  const { locked, covered } = useAppLock()
 
   if (status === 'restoring') {
     return (
@@ -37,28 +40,31 @@ export function SessionStack() {
 
   const signedIn = status === 'signedIn'
   return (
-    <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Protected guard={signedIn}>
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="connections" />
-        <Stack.Screen name="cards" />
-        <Stack.Screen name="card/[id]" />
-        <Stack.Screen name="recurring" />
-        <Stack.Screen name="notifications" />
-        <Stack.Screen name="payslips" />
-        <Stack.Screen name="payslip/[id]" />
-        <Stack.Screen name="recurrence/[id]" />
-        <Stack.Screen name="recurrence-form" />
-        <Stack.Screen name="holdings" />
-        <Stack.Screen name="planning" />
-        <Stack.Screen name="report" />
-        <Stack.Screen name="goal-new" />
-        <Stack.Screen name="goal/[id]" />
-        <Stack.Screen name="onboarding" />
-      </Stack.Protected>
-      <Stack.Protected guard={!signedIn}>
-        <Stack.Screen name="(auth)" />
-      </Stack.Protected>
-    </Stack>
+    <>
+      <Stack screenOptions={{ headerShown: false }}>
+        <Stack.Protected guard={signedIn}>
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="connections" />
+          <Stack.Screen name="cards" />
+          <Stack.Screen name="card/[id]" />
+          <Stack.Screen name="recurring" />
+          <Stack.Screen name="notifications" />
+          <Stack.Screen name="payslips" />
+          <Stack.Screen name="payslip/[id]" />
+          <Stack.Screen name="recurrence/[id]" />
+          <Stack.Screen name="recurrence-form" />
+          <Stack.Screen name="holdings" />
+          <Stack.Screen name="planning" />
+          <Stack.Screen name="report" />
+          <Stack.Screen name="goal-new" />
+          <Stack.Screen name="goal/[id]" />
+          <Stack.Screen name="onboarding" />
+        </Stack.Protected>
+        <Stack.Protected guard={!signedIn}>
+          <Stack.Screen name="(auth)" />
+        </Stack.Protected>
+      </Stack>
+      {signedIn && (locked || covered) ? <LockScreen /> : null}
+    </>
   )
 }

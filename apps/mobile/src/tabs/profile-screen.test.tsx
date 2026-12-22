@@ -1,7 +1,9 @@
 import { EMPTY_ONBOARDING_ANSWERS } from '@myfinances/core'
 import AsyncStorage from '@react-native-async-storage/async-storage'
+import * as LocalAuthentication from 'expo-local-authentication'
 import { fireEvent, screen } from 'expo-router/testing-library'
 import { REFRESH_TOKEN_KEY } from '@/auth/session'
+import { APP_LOCK_STORAGE_KEY } from '@/lock/app-lock'
 import {
   createMemoryStore,
   jsonResponse,
@@ -192,5 +194,87 @@ describe('Profile tab', () => {
 
     expect(await screen.findByText('Começar agora')).toBeOnTheScreen()
     expect(app.queryClient.getQueryCache().getAll()).toEqual([])
+  })
+})
+
+describe('Profile tab, lock on open', () => {
+  const authenticate = jest.mocked(LocalAuthentication.authenticateAsync)
+  const enrolledLevel = jest.mocked(LocalAuthentication.getEnrolledLevelAsync)
+
+  beforeEach(async () => {
+    await AsyncStorage.removeItem(APP_LOCK_STORAGE_KEY)
+    authenticate.mockReset()
+    authenticate.mockResolvedValue({ success: true })
+    enrolledLevel.mockReset()
+    enrolledLevel.mockResolvedValue(LocalAuthentication.SecurityLevel.SECRET)
+  })
+
+  afterEach(() => AsyncStorage.removeItem(APP_LOCK_STORAGE_KEY))
+
+  async function openProfile() {
+    withFetch(handle)
+    const { store } = createMemoryStore({ [REFRESH_TOKEN_KEY]: 'refresh-1' })
+    await renderTabsApp(store, '/profile')
+    return screen.findByRole('switch', { name: 'Bloquear ao abrir' })
+  }
+
+  it('turns the lock on after the device confirms', async () => {
+    const toggle = await openProfile()
+    expect(toggle).not.toBeChecked()
+    expect(
+      screen.getByText('Pede a senha do celular ao abrir o app.'),
+    ).toBeOnTheScreen()
+
+    await fireEvent(toggle, 'valueChange', true)
+
+    expect(authenticate).toHaveBeenCalledTimes(1)
+    expect(
+      await screen.findByRole('switch', { name: 'Bloquear ao abrir' }),
+    ).toBeChecked()
+    expect(await AsyncStorage.getItem(APP_LOCK_STORAGE_KEY)).toBe('true')
+  })
+
+  it('keeps the lock off when the confirmation is cancelled', async () => {
+    authenticate.mockResolvedValueOnce({ success: false, error: 'user_cancel' })
+    const toggle = await openProfile()
+
+    await fireEvent(toggle, 'valueChange', true)
+
+    expect(
+      await screen.findByText('Não foi possível confirmar o desbloqueio.'),
+    ).toBeOnTheScreen()
+    expect(
+      screen.getByRole('switch', { name: 'Bloquear ao abrir' }),
+    ).not.toBeChecked()
+    expect(await AsyncStorage.getItem(APP_LOCK_STORAGE_KEY)).not.toBe('true')
+  })
+
+  it('turns the lock off without asking', async () => {
+    await AsyncStorage.setItem(APP_LOCK_STORAGE_KEY, 'true')
+    const toggle = await openProfile()
+    expect(toggle).toBeChecked()
+    expect(authenticate).toHaveBeenCalledTimes(1)
+
+    await fireEvent(toggle, 'valueChange', false)
+
+    expect(authenticate).toHaveBeenCalledTimes(1)
+    expect(
+      await screen.findByRole('switch', { name: 'Bloquear ao abrir' }),
+    ).not.toBeChecked()
+    expect(await AsyncStorage.getItem(APP_LOCK_STORAGE_KEY)).toBe('false')
+  })
+
+  it('disables the option on a device without a passcode', async () => {
+    enrolledLevel.mockResolvedValue(LocalAuthentication.SecurityLevel.NONE)
+    await openProfile()
+
+    expect(
+      await screen.findByText(
+        'Cadastre uma senha no celular para usar o bloqueio.',
+      ),
+    ).toBeOnTheScreen()
+    expect(
+      screen.getByRole('switch', { name: 'Bloquear ao abrir' }),
+    ).toBeDisabled()
   })
 })
