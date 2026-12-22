@@ -1,8 +1,10 @@
 import { router } from 'expo-router'
-import { Pressable, Text, View } from 'react-native'
+import { useState } from 'react'
+import { Pressable, ScrollView, Switch, Text, View } from 'react-native'
 
 import { useAuth } from '@/auth/auth-provider'
 import { SubmitButton } from '@/components/submit-button'
+import { useAppLock } from '@/lock/app-lock'
 import { type ThemePreference, useTheme } from '@/theme/theme-provider'
 
 const THEME_OPTIONS: { value: ThemePreference; label: string }[] = [
@@ -11,12 +13,58 @@ const THEME_OPTIONS: { value: ThemePreference; label: string }[] = [
   { value: 'system', label: 'Sistema' },
 ]
 
+function LockOnOpenOption() {
+  const { enabled, available, setEnabled } = useAppLock()
+  const [saving, setSaving] = useState(false)
+  const [failed, setFailed] = useState(false)
+
+  async function change(next: boolean) {
+    setSaving(true)
+    setFailed(false)
+    const isOn = await setEnabled(next)
+    setSaving(false)
+    if (next && !isOn) setFailed(true)
+  }
+
+  return (
+    <View className="gap-1">
+      <View className="min-h-12 flex-row items-center justify-between gap-3">
+        <Text className="font-label-strong text-base text-foreground">
+          Bloquear ao abrir
+        </Text>
+        <Switch
+          accessibilityLabel="Bloquear ao abrir"
+          value={enabled}
+          disabled={available === false || saving}
+          onValueChange={(next) => void change(next)}
+        />
+      </View>
+      <Text className="font-label text-sm text-muted-foreground">
+        {available === false
+          ? 'Cadastre uma senha no celular para usar o bloqueio.'
+          : 'Pede a senha do celular ao abrir o app.'}
+      </Text>
+      {failed ? (
+        <Text
+          accessibilityRole="alert"
+          className="font-label text-sm text-destructive"
+        >
+          Não foi possível confirmar o desbloqueio.
+        </Text>
+      ) : null}
+    </View>
+  )
+}
+
 export function ProfileScreen() {
   const { theme, setTheme } = useTheme()
   const { signOut } = useAuth()
 
   return (
-    <View className="flex-1 gap-8 bg-background px-6 py-12">
+    <ScrollView
+      className="flex-1 bg-background"
+      contentContainerClassName="gap-8 px-6 py-12"
+    >
       <Text
         accessibilityRole="header"
         className="font-display text-2xl text-foreground"
@@ -55,6 +103,7 @@ export function ProfileScreen() {
           })}
         </View>
       </View>
+      <LockOnOpenOption />
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Suas respostas"
@@ -160,6 +209,6 @@ export function ProfileScreen() {
         </Text>
       </Pressable>
       <SubmitButton label="Sair" onPress={() => void signOut()} />
-    </View>
+    </ScrollView>
   )
 }
