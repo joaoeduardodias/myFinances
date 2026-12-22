@@ -47,7 +47,14 @@ vi.mock('@/http/profile', () => ({
 const base: Dashboard = {
   today: '2026-10-22',
   balanceCents: 250000,
-  netWorthCents: 250000,
+  monthLeft: {
+    totalCents: 320000,
+    cashCents: 410000,
+    investmentsCents: 250000,
+    cardBillsCents: 189000,
+    billsCents: 151000,
+    billsCount: 4,
+  },
   nextIncome: {
     recurrenceId: 'r1',
     description: 'Salário',
@@ -258,39 +265,42 @@ describe('Home', () => {
     ).toBeNull()
   })
 
-  it('shows what can be spent and the per-day line', async () => {
+  it('shows the month leftover with its breakdown', async () => {
     renderHome()
-    expect(await screen.findByText('R$ 700,00')).toBeInTheDocument()
-    expect(
-      screen.getByText('R$ 46,66/dia até Salário (05/11/2026)'),
-    ).toBeInTheDocument()
+    const left = await screen.findByRole('region', { name: 'Sobra do mês' })
+    expect(within(left).getByText('R$ 3.200,00')).toBeInTheDocument()
+    expect(within(left).getByText('Tem')).toBeInTheDocument()
+    expect(within(left).getByText('Contas e Carteira')).toBeInTheDocument()
+    expect(within(left).getByText('R$ 4.100,00')).toBeInTheDocument()
+    expect(within(left).getByText('Investimentos')).toBeInTheDocument()
+    expect(within(left).getByText('R$ 2.500,00')).toBeInTheDocument()
+    expect(within(left).getByText('Falta')).toBeInTheDocument()
+    expect(within(left).getByText('Faturas')).toBeInTheDocument()
+    expect(within(left).getByText('R$ 1.890,00')).toBeInTheDocument()
+    expect(within(left).getByText('Contas do mês (4)')).toBeInTheDocument()
+    expect(within(left).getByText('R$ 1.510,00')).toBeInTheDocument()
   })
 
-  it('shows the net worth and the month result', async () => {
-    renderHome()
-    const worth = await screen.findByRole('region', { name: 'Seu patrimônio' })
-    expect(within(worth).getByText('R$ 2.500,00')).toBeInTheDocument()
-    expect(within(worth).getByText('+R$ 3.350,00 este mês')).toHaveClass(
-      'text-income',
-    )
-    expect(within(worth).getByText('Saldo em contas')).toBeInTheDocument()
-    expect(within(worth).getByText('R$ 1.009,40')).toBeInTheDocument()
-    expect(within(worth).getByText('Cartões')).toBeInTheDocument()
-    expect(within(worth).getByText('R$ 4.885,39')).toBeInTheDocument()
-    expect(within(worth).getByText('84% do limite usado')).toBeInTheDocument()
+  it('shows a negative leftover as an alert', async () => {
+    renderHome({ monthLeft: { ...base.monthLeft, totalCents: -50000 } })
+    const left = await screen.findByRole('region', { name: 'Sobra do mês' })
+    expect(within(left).getByText('-R$ 500,00')).toHaveClass('text-destructive')
   })
 
-  it('signs a negative month result with a minus', async () => {
-    renderHome({
-      flow: [
-        ...base.flow.slice(0, -1),
-        { month: '2026-10', creditCents: 0, debitCents: 20000, cardCents: 0 },
-      ],
-    })
-    const worth = await screen.findByRole('region', { name: 'Seu patrimônio' })
-    expect(within(worth).getByText('-R$ 200,00 este mês')).toHaveClass(
+  it('does not colour a positive leftover as an alert', async () => {
+    renderHome()
+    const left = await screen.findByRole('region', { name: 'Sobra do mês' })
+    expect(within(left).getByText('R$ 3.200,00')).not.toHaveClass(
       'text-destructive',
     )
+  })
+
+  it('no longer shows how much can be spent', async () => {
+    renderHome()
+    await screen.findByRole('region', { name: 'Sobra do mês' })
+    expect(
+      screen.queryByRole('region', { name: 'Quanto posso gastar' }),
+    ).not.toBeInTheDocument()
   })
 
   it('bank card links to the statement filtered by its accounts', async () => {
@@ -339,8 +349,7 @@ describe('Home', () => {
         })),
       },
     })
-    const worth = await screen.findByRole('region', { name: 'Seu patrimônio' })
-    expect(within(worth).queryByText(/do limite usado/)).not.toBeInTheDocument()
+    await screen.findByRole('region', { name: 'Sobra do mês' })
     const accounts = screen.getByRole('region', { name: 'Contas conectadas' })
     expect(within(accounts).getByRole('link', { name: /gold/ })).toBeVisible()
     expect(within(accounts).queryByText(/^Limite /)).not.toBeInTheDocument()
@@ -396,24 +405,6 @@ describe('Home', () => {
     expect(screen.queryByText(/via Pluggy/)).not.toBeInTheDocument()
   })
 
-  it('shows elapsed days and how much can be spent per day', async () => {
-    renderHome()
-    const spend = await screen.findByRole('region', {
-      name: 'Quanto posso gastar',
-    })
-    expect(within(spend).getByText('R$ 700,00')).toBeInTheDocument()
-    expect(
-      within(spend).getByText('Dias decorridos: 22/31'),
-    ).toBeInTheDocument()
-    expect(within(spend).getByRole('progressbar')).toHaveAttribute(
-      'aria-valuenow',
-      '22',
-    )
-    expect(
-      within(spend).getByText('R$ 46,66/dia até Salário (05/11/2026)'),
-    ).toBeInTheDocument()
-  })
-
   it('eye hides every money value on the page', async () => {
     localStorage.setItem(HIDE_VALUES_STORAGE_KEY, 'true')
     vi.mocked(getAdvisor).mockResolvedValue({
@@ -446,10 +437,11 @@ describe('Home', () => {
       ],
     })
     const { container } = renderHome()
-    await screen.findByRole('region', { name: 'Seu patrimônio' })
-    await screen.findByText('Dias decorridos: 22/31')
+    const left = await screen.findByRole('region', { name: 'Sobra do mês' })
     await screen.findByText('Sobra R$ ••••• este mês')
     expect(screen.getByText(/Mercado até R\$ •••••/)).toBeInTheDocument()
+    expect(left.textContent).not.toMatch(/R\$\s?\d/)
+    expect(within(left).getByText('Contas do mês (4)')).toBeInTheDocument()
     expect(container.innerHTML).not.toMatch(/R\$\s?\d/)
     expect(container.textContent).not.toMatch(/R\$\s?\d/)
   })
@@ -529,19 +521,6 @@ describe('Home', () => {
     ).toBeInTheDocument()
   })
 
-  it('paints a negative amount as destructive', async () => {
-    renderHome({ availableCents: -5000 })
-    const value = await screen.findByText('-R$ 50,00')
-    expect(value).toHaveClass('text-destructive')
-  })
-
-  it('does not paint a positive amount as destructive', async () => {
-    renderHome()
-    expect(await screen.findByText('R$ 700,00')).not.toHaveClass(
-      'text-destructive',
-    )
-  })
-
   it('warns when no income is configured and falls back to end of month', async () => {
     renderHome({
       noIncomeConfigured: true,
@@ -557,9 +536,6 @@ describe('Home', () => {
       'href',
       '/recorrentes',
     )
-    expect(
-      screen.getByText('R$ 46,66/dia até o fim do mês (31/10/2026)'),
-    ).toBeInTheDocument()
   })
 
   it('warns about cards missing a cycle', async () => {
@@ -597,12 +573,14 @@ describe('Home', () => {
     await user.click(
       await screen.findByRole('button', { name: 'Tentar novamente' }),
     )
-    expect(await screen.findByText('R$ 700,00')).toBeInTheDocument()
+    expect(
+      await screen.findByRole('region', { name: 'Sobra do mês' }),
+    ).toBeInTheDocument()
   })
 
   it('syncs once on mount and refetches when it ends', async () => {
     renderHome()
-    await screen.findByText('R$ 700,00')
+    await screen.findByRole('region', { name: 'Sobra do mês' })
     await waitFor(() => expect(getDashboard).toHaveBeenCalledTimes(2))
     expect(syncAll).toHaveBeenCalledTimes(1)
   })
@@ -647,7 +625,7 @@ describe('Home', () => {
   it('forces a sync from the button', async () => {
     const user = userEvent.setup()
     renderHome()
-    await screen.findByText('R$ 700,00')
+    await screen.findByRole('region', { name: 'Sobra do mês' })
     await user.click(screen.getByRole('button', { name: 'Sincronizar' }))
     await waitFor(() => expect(syncAll).toHaveBeenCalledWith(true))
   })
@@ -703,7 +681,7 @@ describe('Home', () => {
       goals: [goalFixture({ status: 'COMPLETED' })],
     })
     renderHome()
-    await screen.findByRole('region', { name: 'Seu patrimônio' })
+    await screen.findByRole('region', { name: 'Sobra do mês' })
     await waitFor(() => expect(listGoals).toHaveBeenCalled())
     expect(
       screen.queryByRole('region', { name: 'Metas em andamento' }),

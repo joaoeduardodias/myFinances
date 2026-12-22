@@ -21,7 +21,14 @@ afterEach(restoreFetch)
 const dashboard = {
   today: '2026-10-22',
   balanceCents: 250000,
-  netWorthCents: 250000,
+  monthLeft: {
+    totalCents: 320000,
+    cashCents: 410000,
+    investmentsCents: 250000,
+    cardBillsCents: 189000,
+    billsCents: 151000,
+    billsCount: 4,
+  },
   nextIncome: {
     recurrenceId: 'r1',
     description: 'Salário',
@@ -446,41 +453,31 @@ describe('Home tab', () => {
     ).toBeOnTheScreen()
   })
 
-  it('shows the net worth and the month result', async () => {
+  it('shows the month leftover with its breakdown', async () => {
     await renderHome()
 
-    await screen.findByTestId('net-worth-card')
-    const worth = section('net-worth-card')
-    expect(worth.getByText('R$ 2.500,00')).toBeOnTheScreen()
-    expect(worth.getByText('+R$ 3.350,00 este mês')).toBeOnTheScreen()
-    expect(worth.getByText('Saldo em contas')).toBeOnTheScreen()
-    expect(worth.getByText('R$ 1.500,50')).toBeOnTheScreen()
-    expect(worth.getByText('Cartões')).toBeOnTheScreen()
-    expect(worth.getByText('R$ 4.885,39')).toBeOnTheScreen()
-    expect(worth.getByText('84% do limite usado')).toBeOnTheScreen()
+    await screen.findByTestId('month-left-card')
+    const left = section('month-left-card')
+    expect(left.getByText('Sobra do mês')).toBeOnTheScreen()
+    expect(left.getByText('R$ 3.200,00')).toBeOnTheScreen()
+    expect(left.getByText('Tem')).toBeOnTheScreen()
+    expect(left.getByText('Contas e Carteira')).toBeOnTheScreen()
+    expect(left.getByText('R$ 4.100,00')).toBeOnTheScreen()
+    expect(left.getByText('Investimentos')).toBeOnTheScreen()
+    expect(left.getByText('R$ 2.500,00')).toBeOnTheScreen()
+    expect(left.getByText('Falta')).toBeOnTheScreen()
+    expect(left.getByText('Faturas')).toBeOnTheScreen()
+    expect(left.getByText('R$ 1.890,00')).toBeOnTheScreen()
+    expect(left.getByText('Contas do mês (4)')).toBeOnTheScreen()
+    expect(left.getByText('R$ 1.510,00')).toBeOnTheScreen()
   })
 
-  it('signs a negative month result with a minus', async () => {
-    await renderHome({
-      dashboard: () =>
-        jsonResponse(200, {
-          ...dashboard,
-          flow: [
-            ...dashboard.flow.slice(0, -1),
-            {
-              month: '2026-10',
-              creditCents: 0,
-              debitCents: 20000,
-              cardCents: 0,
-            },
-          ],
-        }),
-    })
+  it('no longer shows the net worth or how much can be spent', async () => {
+    await renderHome()
 
-    await screen.findByTestId('net-worth-card')
-    expect(
-      section('net-worth-card').getByText('-R$ 200,00 este mês'),
-    ).toBeOnTheScreen()
+    await screen.findByTestId('month-left-card')
+    expect(screen.queryByTestId('net-worth-card')).toBeNull()
+    expect(screen.queryByTestId('spend-card')).toBeNull()
   })
 
   it('hides the limit lines when no card has a limit', async () => {
@@ -500,8 +497,7 @@ describe('Home tab', () => {
         }),
     })
 
-    await screen.findByTestId('net-worth-card')
-    expect(screen.queryByText(/do limite usado/)).not.toBeOnTheScreen()
+    await screen.findByTestId('month-left-card')
     expect(screen.queryByText(/^Limite /)).not.toBeOnTheScreen()
     expect(screen.getByRole('button', { name: /gold/ })).toBeOnTheScreen()
   })
@@ -539,23 +535,6 @@ describe('Home tab', () => {
       accountId: 'k1',
       at: expect.any(String),
     })
-  })
-
-  it('shows elapsed days and how much can be spent per day', async () => {
-    await renderHome()
-
-    await screen.findByTestId('spend-card')
-    const spend = section('spend-card')
-    expect(spend.getByText('R$ 700,00')).toBeOnTheScreen()
-    expect(spend.getByText('Dias decorridos: 22/31')).toBeOnTheScreen()
-    expect(spend.getByRole('progressbar')).toHaveProp('accessibilityValue', {
-      min: 0,
-      max: 31,
-      now: 22,
-    })
-    expect(
-      spend.getByText('R$ 46,66/dia até Salário (05/11/2026)'),
-    ).toBeOnTheScreen()
   })
 
   it('shows the month credits, debits and card purchases against the previous month', async () => {
@@ -616,18 +595,24 @@ describe('Home tab', () => {
         }),
     })
 
-    await screen.findByText('Dias decorridos: 22/31')
+    await screen.findByTestId('month-left-card')
     await screen.findByRole('button', { name: 'Mostrar valores' })
     await screen.findByText('Sobra R$ ••••• este mês')
 
     expect(screen.queryAllByText(/R\$\s?\d/)).toHaveLength(0)
+    expect(section('month-left-card').queryAllByText(/R\$\s?\d/)).toHaveLength(
+      0,
+    )
+    expect(
+      section('month-left-card').getByText('Contas do mês (4)'),
+    ).toBeOnTheScreen()
     const chart = screen.getByLabelText(/Gráfico da evolução mensal/)
     expect(chart.props.accessibilityLabel).not.toMatch(/R\$\s?\d/)
   })
 
   it('eye button hides the values on press', async () => {
     await renderHome()
-    await screen.findByText('Dias decorridos: 22/31')
+    await screen.findByTestId('month-left-card')
     expect(screen.queryAllByText(/R\$\s?\d/).length).toBeGreaterThan(0)
 
     await fireEvent.press(

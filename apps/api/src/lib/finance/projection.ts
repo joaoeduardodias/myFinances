@@ -81,7 +81,7 @@ function isCashAccount(type: AccountType): boolean {
  * quitado já não se paga, o descontado em folha já veio abatido do salário e
  * o de cartão está na fatura. Sem conta conta como dinheiro.
  */
-function affectsCash(rec: ProjectionRecurrence): boolean {
+export function affectsCash(rec: ProjectionRecurrence): boolean {
   if (rec.kind === 'EXTERNAL' || rec.paidOff || rec.payrollDeduction) return false
   return rec.accountType === null || isCashAccount(rec.accountType)
 }

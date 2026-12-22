@@ -58,6 +58,7 @@ const recurrence = (fields: Record<string, unknown>) => ({
 
 beforeEach(() => {
   resetPrismaMocks(prismaMock)
+  prismaMock.investment.findMany.mockResolvedValue([])
   prismaMock.account.findMany.mockResolvedValue([bank, card, noCycle])
   prismaMock.transaction.findMany.mockResolvedValue([
     {
@@ -145,7 +146,7 @@ describe('GET /dashboard', () => {
     expect(cards.items.map((c: { id: string }) => c.id)).toEqual([cardId, noCycleId])
   })
 
-  it('net worth is accounts plus wallet minus card bills', async () => {
+  const monthLeftAccounts = () => {
     // Card balances are stored as positive amounts owed (same as Pluggy and the web card view).
     const checking = { ...bank, balanceCents: 500000, connection: { institutionCode: '260' } }
     const wallet = {
@@ -160,12 +161,42 @@ describe('GET /dashboard', () => {
     }
     const bill = { ...card, creditLimitCents: null, balanceCents: 90000 }
     prismaMock.account.findMany.mockResolvedValue([checking, wallet, bill])
+  }
 
+  const getBody = async () => {
     const app = await buildTestApp(getDashboard)
     const token = await signToken(app, { sub: userA })
     const response = await app.inject({ method: 'GET', url: '/dashboard', headers: authHeaders(token) })
-
     expect(response.statusCode).toBe(200)
-    expect(response.json().netWorthCents).toBe(420_000)
+    return response.json()
+  }
+
+  it('month left adds investments and subtracts unpaid bills', async () => {
+    monthLeftAccounts()
+    prismaMock.investment.findMany.mockResolvedValue([{ balanceCents: 250000 }])
+
+    const body = await getBody()
+
+    expect(body.monthLeft).toEqual({
+      totalCents: 520000,
+      cashCents: 510000,
+      investmentsCents: 250000,
+      cardBillsCents: 90000,
+      billsCents: 150000,
+      billsCount: 1,
+    })
+    expect(body.netWorthCents).toBeUndefined()
+    expect(prismaMock.investment.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { userId: userA } }),
+    )
+  })
+
+  it('month left without investments', async () => {
+    monthLeftAccounts()
+    prismaMock.investment.findMany.mockResolvedValue([])
+
+    const body = await getBody()
+
+    expect(body.monthLeft.investmentsCents).toBe(0)
   })
 })

@@ -30,13 +30,19 @@ function median(values: number[]): number {
   return sorted.length % 2 === 1 ? sorted[middle] : Math.round((sorted[middle - 1] + sorted[middle]) / 2)
 }
 
+/** Soma dos investimentos do usuário. */
+export async function loadInvestmentsCents(userId: string): Promise<number> {
+  const investments = await prisma.investment.findMany({ where: { userId }, select: { balanceCents: true } })
+  return investments.reduce((sum, row) => sum + row.balanceCents, 0)
+}
+
 /** O que dá para usar numa emergência hoje. */
 export async function loadSavedCents(userId: string): Promise<number> {
-  const [accounts, investments] = await Promise.all([
+  const [accounts, investmentsCents] = await Promise.all([
     prisma.account.findMany({ where: { userId, type: { in: ['BANK', 'WALLET'] } }, select: { balanceCents: true } }),
-    prisma.investment.findMany({ where: { userId }, select: { balanceCents: true } }),
+    loadInvestmentsCents(userId),
   ])
-  return [...accounts, ...investments].reduce((sum, row) => sum + row.balanceCents, 0)
+  return accounts.reduce((sum, row) => sum + row.balanceCents, 0) + investmentsCents
 }
 
 export async function loadReserveTarget(userId: string): Promise<{ months: number; reasons: ReserveReason[] }> {

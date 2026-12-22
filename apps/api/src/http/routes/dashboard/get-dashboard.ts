@@ -4,10 +4,12 @@ import { z } from 'zod'
 
 import { auth } from '@/http/middlewares/auth'
 import { accountsOverview } from '@/lib/finance/accounts-overview'
+import { monthLeft } from '@/lib/finance/month-left'
 import { monthlyFlow } from '@/lib/finance/monthly-flow'
 import { computeProjection } from '@/lib/finance/projection'
 import { todayIso } from '@/lib/today'
 import { loadFinanceSnapshot } from '@/services/load-finance-snapshot'
+import { loadInvestmentsCents } from '@/services/reserve'
 
 import { cardsMissingCycleSchema } from '../cards/card-schema'
 
@@ -44,8 +46,15 @@ const dashboardSchema = z.object({
   payableTotalCents: z.number().int(),
   availableCents: z.number().int(),
   perDayCents: z.number().int(),
-  /** Accounts plus Carteira minus what is owed on cards (card balances are positive amounts owed). */
-  netWorthCents: z.number().int(),
+  /** Cash plus investments minus card bills and the month's unpaid bills. */
+  monthLeft: z.object({
+    totalCents: z.number().int(),
+    cashCents: z.number().int(),
+    investmentsCents: z.number().int(),
+    cardBillsCents: z.number().int(),
+    billsCents: z.number().int(),
+    billsCount: z.number().int(),
+  }),
   cardsMissingCycle: cardsMissingCycleSchema,
   banks: z.object({
     totalCents: z.number().int(),
@@ -94,8 +103,8 @@ export async function getDashboard(app: FastifyInstance) {
       async (request, reply) => {
         const userId = await request.getCurrentUserId()
         const today = todayIso()
-        const { accounts, cardBills, cardsMissingCycle, recurrences, transactions } =
-          await loadFinanceSnapshot(userId, today)
+        const [{ accounts, cardBills, cardsMissingCycle, recurrences, transactions }, investmentsCents] =
+          await Promise.all([loadFinanceSnapshot(userId, today), loadInvestmentsCents(userId)])
 
         const cardNames = Object.fromEntries(
           accounts.filter((a) => a.type === 'CREDIT').map((a) => [a.id, a.name]),
@@ -113,7 +122,7 @@ export async function getDashboard(app: FastifyInstance) {
           ...projection,
           cardsMissingCycle,
           ...overview,
-          netWorthCents: overview.banks.totalCents - overview.cards.totalCents,
+          monthLeft: monthLeft({ today, accounts, investmentsCents, recurrences, transactions }),
           flow: monthlyFlow({ today, accounts, transactions }),
         })
       },

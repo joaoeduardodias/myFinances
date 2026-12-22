@@ -39,15 +39,6 @@ export function currentMonthRange(now = new Date()): {
   return monthRange(year, month)
 }
 
-/** Dia do mês e total de dias do mês de uma data. */
-export function monthProgress(today: IsoDate): {
-  day: number
-  daysInMonth: number
-} {
-  const [year, month, day] = today.split('-').map(Number)
-  return { day, daysInMonth: daysInMonth(year, month) }
-}
-
 /** Dias de calendário de `from` até `to` (negativo se `to` for anterior). */
 export function daysBetween(from: IsoDate, to: IsoDate): number {
   const toUtc = (date: IsoDate) => {

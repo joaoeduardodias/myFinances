@@ -17,10 +17,9 @@ import { FlowChart } from './flow-chart'
 import { FlowSummary } from './flow-summary'
 import { GoalsCard } from './goals-card'
 import { HomeHeader } from './home-header'
-import { NetWorthCard } from './net-worth-card'
+import { MonthLeftCard } from './month-left-card'
 import { OnboardingCard } from './onboarding-card'
 import { PayablesCard } from './payables-card'
-import { SpendCard } from './spend-card'
 
 function CenteredMessage({ children }: { children: string }) {
   return (
@@ -107,11 +106,10 @@ export function HomeScreen() {
   } else {
     content = (
       <View className="gap-4">
-        <NetWorthCard data={data} />
+        <MonthLeftCard data={data} />
         <AccountsCarousel banks={data.banks} cards={data.cards} />
         <AdvisorSummaryCard today={data.today} />
         <FlowSummary flow={data.flow} />
-        <SpendCard data={data} />
         <FlowChart flow={data.flow} />
         <PayablesCard
           payables={data.payables}

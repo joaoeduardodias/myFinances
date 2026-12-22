@@ -7,9 +7,8 @@ import { ConnectedAccounts } from '@/components/accounts-overview'
 import { AdvisorCard } from '@/components/advisor-card'
 import { GoalsCard } from '@/components/home/goals-card'
 import { HomeHeader } from '@/components/home/home-header'
-import { NetWorthCard } from '@/components/home/net-worth-card'
+import { MonthLeftCard } from '@/components/home/month-left-card'
 import { OnboardingCard } from '@/components/home/onboarding-card'
-import { SpendCard } from '@/components/home/spend-card'
 import { FlowChart, FlowSummary } from '@/components/monthly-flow'
 import { PayablesOverview } from '@/components/payables-overview'
 import { Button } from '@/components/ui/button'
@@ -58,7 +57,7 @@ function DashboardContent({ data }: { data: Dashboard }) {
     <div className="flex flex-col gap-4 xl:grid xl:grid-cols-[minmax(0,1fr)_400px] xl:items-start xl:gap-6">
       <div className="contents xl:flex xl:min-w-0 xl:flex-col xl:gap-6">
         <div className="order-1 xl:order-none">
-          <NetWorthCard data={data} />
+          <MonthLeftCard data={data} />
         </div>
         <div className="order-3 xl:order-none">
           <AdvisorCard today={data.today} />
@@ -85,9 +84,6 @@ function DashboardContent({ data }: { data: Dashboard }) {
             today={data.today}
             windowEnd={data.windowEnd}
           />
-        </div>
-        <div className="order-5 xl:order-none">
-          <SpendCard data={data} />
         </div>
         <div className="order-8 xl:order-none empty:hidden">
           <GoalsCard />

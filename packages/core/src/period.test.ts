@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  currentMonthRange,
-  dueLabel,
-  monthProgress,
-  todayInSaoPaulo,
-} from './period'
+import { currentMonthRange, dueLabel, todayInSaoPaulo } from './period'
 
 describe('period', () => {
   it('uses the São Paulo calendar day, not UTC', () => {
@@ -36,12 +31,5 @@ describe('dueLabel', () => {
   it('labels overdue dates', () => {
     expect(dueLabel('2026-12-08', '2026-12-09')).toBe('vencida ontem')
     expect(dueLabel('2026-12-06', '2026-12-09')).toBe('vencida há 3 dias')
-  })
-})
-
-describe('monthProgress', () => {
-  it('returns the day and the month length', () => {
-    expect(monthProgress('2026-02-10')).toEqual({ day: 10, daysInMonth: 28 })
-    expect(monthProgress('2028-02-29')).toEqual({ day: 29, daysInMonth: 29 })
   })
 })
